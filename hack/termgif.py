@@ -6,7 +6,8 @@ Writes the GIF next to each .cast file. Needs Pillow (pip install pillow).
 
 A .cast file is plain text, one instruction per line:
 
-    # title: kubectl get pods -w      window title (first lines only)
+    # title: kubectl get pods -w      window title
+    # rows: 16                        terminal height in lines (default 12)
     $ kubectl get pods                a command, typed character by character
     NAME   READY   STATUS             output, shown at once
     web    0/1     [red]Error[/]      [red] [green] [amber] [blue] [dim] color a span
@@ -70,11 +71,11 @@ def spans(line):
 
 
 class Screen:
-    def __init__(self, title, fnt):
-        self.title, self.font = title, fnt
+    def __init__(self, title, fnt, rows=ROWS):
+        self.title, self.font, self.rows = title, fnt, rows
         self.char_w = fnt.getbbox("M")[2]
         self.w = PAD * 2 + self.char_w * COLS
-        self.h = BAR_H + PAD * 2 + LINE_H * ROWS
+        self.h = BAR_H + PAD * 2 + LINE_H * rows
         self.lines = []
         self.frames, self.durations = [], []
 
@@ -86,7 +87,7 @@ class Screen:
             x = PAD + i * 18
             d.ellipse([x, BAR_H / 2 - 5, x + 10, BAR_H / 2 + 5], fill=c)
         d.text((PAD + 64, BAR_H / 2), self.title, font=self.font, fill=COLORS["dim"], anchor="lm")
-        visible = self.lines[-ROWS:]
+        visible = self.lines[-self.rows:]
         for row, line in enumerate(visible):
             x, y = PAD, BAR_H + PAD + row * LINE_H
             for text, color in spans(line):
@@ -108,7 +109,8 @@ class Screen:
 def play(cast, fnt):
     lines = cast.read_text().splitlines()
     title = next((l.split(":", 1)[1].strip() for l in lines if l.startswith("# title:")), cast.stem)
-    s = Screen(title, fnt)
+    rows = next((int(l.split(":", 1)[1]) for l in lines if l.startswith("# rows:")), ROWS)
+    s = Screen(title, fnt, rows)
     s.lines.append("[green]$[/] ")
     s.snap(600)
     for line in lines:
@@ -120,7 +122,9 @@ def play(cast, fnt):
             s.lines = ["[green]$[/] "]
             s.snap(300)
         elif line.startswith("$ "):
-            if s.lines and s.lines[-1] != "[green]$[/] ":
+            if s.lines and s.lines[-1] == "":
+                s.lines[-1] = "[green]$[/] "  # the previous command printed nothing
+            elif s.lines and s.lines[-1] != "[green]$[/] ":
                 s.lines.append("[green]$[/] ")
             for ch in line[2:]:
                 s.lines[-1] += ch
@@ -147,7 +151,7 @@ def main(paths):
     for p in map(Path, paths):
         s = play(p, fnt)
         out = p.with_suffix(".gif")
-        frames = [f.quantize(colors=32, method=Image.Quantize.MEDIANCUT) for f in s.frames]
+        frames = [f.quantize(colors=64, method=Image.Quantize.MEDIANCUT) for f in s.frames]
         frames[0].save(out, save_all=True, append_images=frames[1:], duration=s.durations, loop=0, optimize=True, disposal=1)
         print(f"{out}: {len(frames)} frames, {out.stat().st_size // 1024} KiB")
 

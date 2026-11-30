@@ -32,6 +32,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /readyz", s.ready)
 
 	mux.HandleFunc("GET /api/v1/me", s.withUser(s.me))
+	mux.HandleFunc("GET /api/v1/me/activity", s.withUser(s.activity))
+	mux.HandleFunc("GET /api/v1/leaderboard", s.withUser(s.leaderboard))
 	mux.HandleFunc("GET /api/v1/tracks", s.withUser(s.tracks))
 	mux.HandleFunc("POST /api/v1/lessons/{lesson}/attempts", s.withUser(s.startAttempt))
 	mux.HandleFunc("POST /api/v1/attempts/{attempt}/answers", s.withUser(s.answer))
@@ -79,20 +81,122 @@ func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
 }
 
 type meResponse struct {
-	ID             string `json:"id"`
-	XP             int64  `json:"xp"`
-	Streak         int    `json:"streak"`
-	LongestStreak  int    `json:"longestStreak"`
-	PracticedToday bool   `json:"practicedToday"`
+	ID             string      `json:"id"`
+	XP             int64       `json:"xp"`
+	Streak         int         `json:"streak"`
+	LongestStreak  int         `json:"longestStreak"`
+	PracticedToday bool        `json:"practicedToday"`
+	Today          *todayStats `json:"today,omitempty"`
+}
+
+type todayStats struct {
+	XP      int `json:"xp"`
+	GoalXP  int `json:"goalXp"`
+	Lessons int `json:"lessons"`
 }
 
 func (s *Server) me(w http.ResponseWriter, r *http.Request) {
-	u, err := s.Store.User(r.Context(), userID(r.Context()))
+	ctx := r.Context()
+	u, err := s.Store.User(ctx, userID(ctx))
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, s.meFrom(u))
+	start := s.startOfToday()
+	days, err := s.Store.XPByDay(ctx, u.ID, start, s.Location)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	lessons, err := s.Store.LessonsCompletedSince(ctx, u.ID, start)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	resp := s.meFrom(u)
+	resp.Today = &todayStats{GoalXP: learning.DailyGoalXP, Lessons: lessons}
+	for _, d := range days {
+		resp.Today.XP += d.XP
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+type activityDay struct {
+	Date string `json:"date"`
+	XP   int    `json:"xp"`
+}
+
+type activityEvent struct {
+	Lesson      string    `json:"lesson"`
+	Title       string    `json:"title"`
+	XP          int       `json:"xp"`
+	CompletedAt time.Time `json:"completedAt"`
+}
+
+// activity returns XP per day for the last 14 weeks and the latest completed lessons.
+func (s *Server) activity(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	id := userID(ctx)
+	since := s.startOfToday().AddDate(0, 0, -97)
+	days, err := s.Store.XPByDay(ctx, id, since, s.Location)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	recent, err := s.Store.RecentCompletions(ctx, id, 8)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	out := struct {
+		Days   []activityDay   `json:"days"`
+		Recent []activityEvent `json:"recent"`
+	}{Days: []activityDay{}, Recent: []activityEvent{}}
+	for _, d := range days {
+		out.Days = append(out.Days, activityDay{Date: d.Day.Format(time.DateOnly), XP: d.XP})
+	}
+	loc := locale(r)
+	for _, c := range recent {
+		title := c.Lesson
+		if l, err := s.Catalog.RawLesson(ctx, c.Lesson); err == nil {
+			title = l.Spec.Title.In(loc)
+		}
+		out.Recent = append(out.Recent, activityEvent{Lesson: c.Lesson, Title: title, XP: c.XP, CompletedAt: c.CompletedAt})
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+type leaderboardEntry struct {
+	Rank int    `json:"rank"`
+	User string `json:"user"`
+	XP   int    `json:"xp"`
+	Me   bool   `json:"me"`
+}
+
+// leaderboard ranks learners by XP earned since Monday.
+func (s *Server) leaderboard(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	start := learning.WeekStart(s.Now(), s.Location)
+	entries, err := s.Store.Leaderboard(ctx, start, 30)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	resets := start.AddDate(0, 0, 7)
+	out := struct {
+		Entries         []leaderboardEntry `json:"entries"`
+		ResetsAt        time.Time          `json:"resetsAt"`
+		ResetsInSeconds int                `json:"resetsInSeconds"`
+	}{Entries: []leaderboardEntry{}, ResetsAt: resets, ResetsInSeconds: int(resets.Sub(s.Now()).Seconds())}
+	for i, e := range entries {
+		out.Entries = append(out.Entries, leaderboardEntry{Rank: i + 1, User: e.UserID, XP: e.XP, Me: e.UserID == userID(ctx)})
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) startOfToday() time.Time {
+	y, m, d := s.Now().In(s.Location).Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, s.Location)
 }
 
 func (s *Server) meFrom(u store.User) meResponse {

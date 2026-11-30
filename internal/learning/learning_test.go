@@ -84,3 +84,25 @@ func TestDayUsesLocation(t *testing.T) {
 		t.Fatalf("01:30 UTC should still be the 29th in São Paulo, got %v", got)
 	}
 }
+
+func TestWeekStart(t *testing.T) {
+	sp, err := time.LoadLocation("America/Sao_Paulo")
+	if err != nil {
+		t.Skip("timezone data unavailable")
+	}
+	cases := map[string]time.Time{
+		"sunday night belongs to the week that started on monday": time.Date(2026, 11, 29, 23, 0, 0, 0, sp),
+		"monday morning starts a new week":                        time.Date(2026, 11, 30, 0, 30, 0, 0, sp),
+	}
+	want := map[string]time.Time{
+		"sunday night belongs to the week that started on monday": time.Date(2026, 11, 23, 0, 0, 0, 0, sp),
+		"monday morning starts a new week":                        time.Date(2026, 11, 30, 0, 0, 0, 0, sp),
+	}
+	for name, at := range cases {
+		t.Run(name, func(t *testing.T) {
+			if got := WeekStart(at, sp); !got.Equal(want[name]) {
+				t.Fatalf("WeekStart(%v) = %v, want %v", at, got, want[name])
+			}
+		})
+	}
+}

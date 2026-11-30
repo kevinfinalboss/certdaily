@@ -101,3 +101,14 @@ func CurrentStreak(stored int, lastActive *time.Time, today time.Time) int {
 	}
 	return 0
 }
+
+// DailyGoalXP is the XP target that meets the daily SLO.
+const DailyGoalXP = 30
+
+// WeekStart returns the instant the week containing t began in loc (Monday 00:00).
+func WeekStart(t time.Time, loc *time.Location) time.Time {
+	local := t.In(loc)
+	offset := (int(local.Weekday()) + 6) % 7
+	y, m, d := local.AddDate(0, 0, -offset).Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, loc)
+}

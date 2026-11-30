@@ -89,7 +89,7 @@ func (r *TrackReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl
 	if err := r.Status().Patch(ctx, &track, patch); err != nil {
 		return ctrl.Result{}, err
 	}
-	log.Info("track syllabus updated", "lessons", count)
+	log.Info("Updated Track syllabus", "lessons", count)
 	return ctrl.Result{}, nil
 }
 

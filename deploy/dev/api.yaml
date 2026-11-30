@@ -13,6 +13,9 @@ rules:
   - apiGroups: ["content.certdaily.io"]
     resources: ["tracks", "lessons"]
     verbs: ["get", "list", "watch"]
+  - apiGroups: ["labs.certdaily.io"]
+    resources: ["labtemplates"]
+    verbs: ["get", "list", "watch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -69,6 +72,8 @@ spec:
               value: certdaily-content
             - name: TIMEZONE
               value: America/Sao_Paulo
+            - name: LABS_NAMESPACE
+              value: certdaily-labs
           ports:
             - containerPort: 8080
           readinessProbe:

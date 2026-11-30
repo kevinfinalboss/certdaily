@@ -48,3 +48,14 @@ spec:
       allowedRoutes:
         namespaces:
           from: Same
+    # Lab previews: the operator attaches one HTTPRoute per session from its namespace.
+    - name: labs
+      protocol: HTTP
+      port: 80
+      hostname: "*.labs.certdaily.localhost"
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              certdaily.io/lab-namespace: "true"

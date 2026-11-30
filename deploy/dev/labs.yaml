@@ -1,0 +1,81 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: certdaily-labs
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+# Runs LabTemplate setup scripts; bound to "edit" inside each lab namespace by the operator.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: lab-setup
+  namespace: certdaily-labs
+---
+# Runs LabTemplate checks; bound to "view" inside each lab namespace by the operator.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: lab-checker
+  namespace: certdaily-labs
+---
+# Bound to the terminal gateway inside each lab namespace by the operator.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: certdaily-lab-terminal
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["pods/exec"]
+    verbs: ["get", "create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: certdaily-api-labs
+  namespace: certdaily-labs
+rules:
+  - apiGroups: ["labs.certdaily.io"]
+    resources: ["labsessions"]
+    verbs: ["get", "list", "watch", "create", "patch", "update", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: certdaily-api-labs
+  namespace: certdaily-labs
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: certdaily-api-labs
+subjects:
+  - kind: ServiceAccount
+    name: api
+    namespace: certdaily
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: certdaily-terminal-sessions
+  namespace: certdaily-labs
+rules:
+  - apiGroups: ["labs.certdaily.io"]
+    resources: ["labsessions"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: certdaily-terminal-sessions
+  namespace: certdaily-labs
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: certdaily-terminal-sessions
+subjects:
+  - kind: ServiceAccount
+    name: terminal-gateway
+    namespace: certdaily

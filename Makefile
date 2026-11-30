@@ -264,11 +264,14 @@ endef
 
 DEV_CLUSTER ?= certdaily
 ENVOY_GATEWAY_VERSION ?= v1.10.0
+CILIUM_VERSION ?= 1.20.5
 
 .PHONY: dev-cluster
 dev-cluster: ## Create the kind cluster with Envoy Gateway.
 	@kind get clusters | grep -qx $(DEV_CLUSTER) || kind create cluster --config deploy/kind/cluster.yaml
 	kubectl config use-context kind-$(DEV_CLUSTER)
+	helm upgrade --install cilium cilium --repo https://helm.cilium.io --version $(CILIUM_VERSION) \
+		-n kube-system --set ipam.mode=kubernetes --set operator.replicas=1 --wait
 	helm upgrade --install eg oci://docker.io/envoyproxy/gateway-helm --version $(ENVOY_GATEWAY_VERSION) \
 		-n envoy-gateway-system --create-namespace --wait
 	kubectl apply -f deploy/gateway/gateway.yaml

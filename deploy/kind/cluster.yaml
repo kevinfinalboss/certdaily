@@ -1,6 +1,9 @@
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 name: certdaily
+networking:
+  # Cilium replaces kindnet so NetworkPolicy is actually enforced in lab namespaces.
+  disableDefaultCNI: true
 nodes:
   - role: control-plane
     extraPortMappings:

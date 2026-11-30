@@ -1,0 +1,89 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: docker-images-and-registries
+spec:
+  trackRef:
+    name: docker
+  unit: images
+  order: 1
+  title:
+    en: Images and registries
+    pt-BR: Imagens e registries
+  concepts: [docker-image, docker-registry]
+  exercises:
+    - id: default-tag
+      type: choice
+      prompt:
+        en: Which image does `docker pull nginx` download?
+        pt-BR: Qual imagem o `docker pull nginx` baixa?
+      options:
+        - en: "docker.io/library/nginx:latest"
+        - en: The newest stable release, whatever its tag
+          pt-BR: A versão estável mais nova, seja qual for a tag
+        - en: The version already on your machine
+          pt-BR: A versão que já está na sua máquina
+        - en: Nothing, a tag is required
+          pt-BR: Nada, a tag é obrigatória
+      answer: 0
+      explanation:
+        en: "No registry means Docker Hub, and no tag means `latest`, which is just a name that the publisher may or may not keep current."
+        pt-BR: "Sem registry, o Docker usa o Docker Hub, e sem tag usa `latest`, que é só um nome que o autor pode ou não manter atualizado."
+    - id: retag
+      type: build
+      prompt:
+        en: Give api:1.4 a name in your registry, registry.acme.io/shop.
+        pt-BR: Dê à imagem api:1.4 um nome no seu registry, registry.acme.io/shop.
+      tokens: ["docker", "tag", "api:1.4", "registry.acme.io/shop/api:1.4", "push", "build"]
+      answerTokens: ["docker", "tag", "api:1.4", "registry.acme.io/shop/api:1.4"]
+      explanation:
+        en: "A tag is just another name for the same image ID; the registry host is part of the name. Then `docker push registry.acme.io/shop/api:1.4`."
+        pt-BR: "Uma tag é só mais um nome para o mesmo ID de imagem; o host do registry faz parte do nome. Depois, `docker push registry.acme.io/shop/api:1.4`."
+    - id: digest
+      type: choice
+      prompt:
+        en: Why pin `nginx@sha256:…` in production instead of `nginx:1.27`?
+        pt-BR: Por que fixar `nginx@sha256:…` em produção em vez de `nginx:1.27`?
+      options:
+        - en: A tag can be moved to other content; a digest always means the same bytes
+          pt-BR: Uma tag pode passar a apontar para outro conteúdo; um digest sempre é os mesmos bytes
+        - en: Digests download faster
+          pt-BR: Digests baixam mais rápido
+        - en: Tags only work on Docker Hub
+          pt-BR: Tags só funcionam no Docker Hub
+        - en: Digests are required for private registries
+          pt-BR: Digests são obrigatórios em registries privados
+      answer: 0
+      explanation:
+        en: "Publishers re-push tags like `1.27` with patches. A digest is a hash of the content, so builds and deploys are reproducible."
+        pt-BR: "Os autores publicam de novo tags como `1.27` com correções. O digest é um hash do conteúdo, então builds e deploys ficam reproduzíveis."
+    - id: push-auth
+      type: fill
+      prompt:
+        en: "`docker push` failed with `unauthorized`. Sign in to the registry first."
+        pt-BR: "O `docker push` falhou com `unauthorized`. Entre no registry primeiro."
+      before: docker
+      after: registry.acme.io
+      options:
+        - en: login
+        - en: auth
+        - en: connect
+        - en: pull
+      answer: 0
+      explanation:
+        en: "`docker login` stores credentials for that host. In CI, pass the token with `--password-stdin` so it never shows up in the process list."
+        pt-BR: "`docker login` guarda as credenciais para aquele host. No CI, passe o token com `--password-stdin` para ele não aparecer na lista de processos."
+    - id: list-images
+      type: choice
+      prompt:
+        en: Which command lists the images on your machine with their size?
+        pt-BR: Qual comando lista as imagens da sua máquina com o tamanho?
+      options:
+        - en: docker images
+        - en: docker ps -a
+        - en: docker image history
+        - en: docker search
+      answer: 0
+      explanation:
+        en: "`docker images` (or `docker image ls`) lists local images. `docker search` looks on Docker Hub, and `history` shows the layers of one image."
+        pt-BR: "`docker images` (ou `docker image ls`) lista as imagens locais. `docker search` procura no Docker Hub, e `history` mostra as camadas de uma imagem."

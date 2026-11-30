@@ -1,0 +1,170 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: docker-lifecycle
+spec:
+  trackRef:
+    name: docker
+  unit: basics
+  order: 2
+  readingMinutes: 5
+  title:
+    en: Container lifecycle
+    pt-BR: Ciclo de vida do container
+  summary:
+    en: How a container is created, started, stopped and removed, and what the exit code tells you.
+    pt-BR: Como um container é criado, iniciado, parado e removido, e o que o código de saída diz.
+  related: [docker-container, docker-in-production, docker-dockerfile]
+  body:
+    en: |
+      ## The states
+
+      ```diagram
+      nodes:
+        - {id: created, icon: file, label: created, at: [0, 0]}
+        - {id: running, icon: process, label: running, note: PID 1 alive, at: [1.6, 0]}
+        - {id: exited, icon: container, label: exited, note: exit code, at: [3.2, 0]}
+        - {id: paused, icon: process, label: paused, note: frozen, at: [1.6, 1.4]}
+        - {id: removed, icon: alert, label: removed, note: layer deleted, at: [3.2, 1.4]}
+      edges:
+        - {id: start, from: created, to: running, label: start}
+        - {id: stop, from: running, to: exited, label: "stop · start", both: true}
+        - {id: pause, from: running, to: paused, label: "pause · unpause", both: true}
+        - {id: rm, from: exited, to: removed, label: rm}
+      steps:
+        - caption: "docker create sets up the container: filesystem, network, config. Nothing runs yet."
+          hide: [paused, removed]
+          states: {created: new, running: dim, exited: dim}
+        - caption: "docker start runs the main process as PID 1. docker run is create plus start."
+          hide: [paused, removed]
+          states: {running: ok}
+          flows: [start]
+        - caption: "docker stop sends SIGTERM and, after 10 seconds, SIGKILL. The container keeps its exit code and its writable layer."
+          hide: [removed]
+          states: {exited: pending}
+          flows: [stop]
+        - caption: "docker pause freezes every process without stopping them. Rarely needed."
+          hide: [removed]
+          states: {running: ok, paused: new}
+          flows: [pause]
+        - caption: "docker rm deletes the stopped container and everything written inside it. Volumes stay."
+          states: {exited: dim, removed: bad}
+          flows: [rm]
+      ```
+
+      ## Stopping well: signals and PID 1
+
+      `docker stop` sends **SIGTERM** to PID 1 and waits (10 seconds by default, `-t` to change), then sends **SIGKILL**. A well-behaved app catches SIGTERM, finishes in-flight requests and exits.
+
+      Two things often break this:
+
+      - **Shell form** in the Dockerfile: `CMD npm start` runs `/bin/sh -c "npm start"`, and the shell does not pass SIGTERM on. Use the exec form: `CMD ["node", "server.js"]`.
+      - **No init**: PID 1 has special duties, like reaping zombie processes. If your app is not built for it, run with `--init` to put a tiny init in front.
+
+      ## Exit codes
+
+      | Code | Usually means |
+      |---|---|
+      | 0 | finished normally |
+      | 1 | the app reported an error |
+      | 125 | `docker run` itself failed, e.g. a bad flag |
+      | 126 | the command is not executable |
+      | 127 | the command is not in the image |
+      | 137 | killed by SIGKILL, often for exceeding the memory limit |
+      | 143 | stopped by SIGTERM, a normal `docker stop` |
+
+      ```bash
+      docker ps -a                                   # STATUS: Exited (137) 2 minutes ago
+      docker inspect -f '{{.State.ExitCode}} {{.State.OOMKilled}}' web
+      ```
+
+      ## Restart policies
+
+      | `--restart` | Restarts when |
+      |---|---|
+      | `no` (default) | never |
+      | `on-failure[:5]` | it exits with a non-zero code, up to 5 times |
+      | `always` | it exits, and when the daemon starts, even if you stopped it |
+      | `unless-stopped` | like `always`, except after you stopped it yourself |
+
+      ## Common mistakes
+
+      - Using `docker kill` by habit: the app never gets to clean up.
+      - A `stop` that always takes exactly 10 seconds: your app ignores SIGTERM. Check the shell form and PID 1.
+      - Forgetting `--rm` on throwaway containers and filling `docker ps -a`.
+    pt-BR: |
+      ## Os estados
+
+      ```diagram
+      nodes:
+        - {id: created, icon: file, label: created, at: [0, 0]}
+        - {id: running, icon: process, label: running, note: PID 1 vivo, at: [1.6, 0]}
+        - {id: exited, icon: container, label: exited, note: código de saída, at: [3.2, 0]}
+        - {id: paused, icon: process, label: paused, note: congelado, at: [1.6, 1.4]}
+        - {id: removed, icon: alert, label: removed, note: camada apagada, at: [3.2, 1.4]}
+      edges:
+        - {id: start, from: created, to: running, label: start}
+        - {id: stop, from: running, to: exited, label: "stop · start", both: true}
+        - {id: pause, from: running, to: paused, label: "pause · unpause", both: true}
+        - {id: rm, from: exited, to: removed, label: rm}
+      steps:
+        - caption: "docker create prepara o container: sistema de arquivos, rede, configuração. Nada roda ainda."
+          hide: [paused, removed]
+          states: {created: new, running: dim, exited: dim}
+        - caption: "docker start roda o processo principal como PID 1. O docker run é create mais start."
+          hide: [paused, removed]
+          states: {running: ok}
+          flows: [start]
+        - caption: "docker stop manda SIGTERM e, depois de 10 segundos, SIGKILL. O container guarda o código de saída e a camada gravável."
+          hide: [removed]
+          states: {exited: pending}
+          flows: [stop]
+        - caption: "docker pause congela todos os processos sem parar nenhum. Raramente necessário."
+          hide: [removed]
+          states: {running: ok, paused: new}
+          flows: [pause]
+        - caption: "docker rm apaga o container parado e tudo que foi gravado dentro dele. Os volumes ficam."
+          states: {exited: dim, removed: bad}
+          flows: [rm]
+      ```
+
+      ## Parar direito: sinais e PID 1
+
+      O `docker stop` manda **SIGTERM** para o PID 1 e espera (10 segundos por padrão, mude com `-t`), depois manda **SIGKILL**. Um app bem feito captura o SIGTERM, termina as requisições em andamento e sai.
+
+      Duas coisas costumam quebrar isso:
+
+      - **Formato shell** no Dockerfile: `CMD npm start` roda `/bin/sh -c "npm start"`, e o shell não repassa o SIGTERM. Use o formato exec: `CMD ["node", "server.js"]`.
+      - **Sem init**: o PID 1 tem tarefas especiais, como recolher processos zumbis. Se o seu app não foi feito para isso, rode com `--init` para pôr um init pequeno na frente.
+
+      ## Códigos de saída
+
+      | Código | Costuma significar |
+      |---|---|
+      | 0 | terminou normalmente |
+      | 1 | o app reportou um erro |
+      | 125 | o próprio `docker run` falhou, por exemplo uma flag errada |
+      | 126 | o comando não é executável |
+      | 127 | o comando não existe na imagem |
+      | 137 | morto por SIGKILL, muitas vezes por passar do limite de memória |
+      | 143 | parado por SIGTERM, um `docker stop` normal |
+
+      ```bash
+      docker ps -a                                   # STATUS: Exited (137) 2 minutes ago
+      docker inspect -f '{{.State.ExitCode}} {{.State.OOMKilled}}' web
+      ```
+
+      ## Políticas de restart
+
+      | `--restart` | Reinicia quando |
+      |---|---|
+      | `no` (padrão) | nunca |
+      | `on-failure[:5]` | sai com código diferente de zero, até 5 vezes |
+      | `always` | sai, e quando o daemon inicia, mesmo se você tiver parado |
+      | `unless-stopped` | como `always`, menos depois que você mesmo parou |
+
+      ## Erros comuns
+
+      - Usar `docker kill` por hábito: o app nunca consegue se organizar antes de sair.
+      - Um `stop` que sempre leva exatamente 10 segundos: o app ignora o SIGTERM. Confira o formato shell e o PID 1.
+      - Esquecer o `--rm` em containers descartáveis e lotar o `docker ps -a`.

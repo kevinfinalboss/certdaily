@@ -1,0 +1,128 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: docker-build-cache
+spec:
+  trackRef:
+    name: docker
+  unit: images
+  order: 3
+  readingMinutes: 4
+  title:
+    en: Build cache
+    pt-BR: Cache de build
+  summary:
+    en: Why some builds take a second and others take minutes, and how to order a Dockerfile for speed.
+    pt-BR: Por que alguns builds levam um segundo e outros levam minutos, e como ordenar o Dockerfile para ganhar velocidade.
+  related: [docker-dockerfile, docker-image]
+  body:
+    en: |
+      ## How the cache decides
+
+      Before running a step, the builder checks whether it already has a layer made by **the same instruction on top of the same parent layer**. For `COPY` and `ADD` it also compares a checksum of the copied files.
+
+      If it finds one, the step is `CACHED`. The first step that changes, and **every step after it**, runs again.
+
+      ![The first build runs npm ci for 35 seconds. After a one-line code change, the rebuild reuses every layer up to npm ci and finishes in about a second.](media:docker/build-cache.gif "Changing one source file only reruns COPY . . and what follows.")
+
+      ## Order from least to most often changed
+
+      ```dockerfile
+      FROM node:22-alpine
+      WORKDIR /app
+      COPY package*.json ./        # changes when dependencies change
+      RUN npm ci                   # cached until then
+      COPY . .                     # changes on every commit
+      RUN npm run build
+      ```
+
+      Copying `package*.json` alone first is what keeps `npm ci` cached while you edit code. The same idea works for `go.mod`, `requirements.txt`, `pom.xml` and `Gemfile.lock`.
+
+      ## Things that bust the cache by surprise
+
+      - A `COPY . .` near the top, so any file change reruns everything below it.
+      - Files that change on every build, like a `.git` folder or logs, in the context. Use `.dockerignore`.
+      - `ARG` values that change, such as a build number, used before expensive steps.
+
+      ## Things that are cached when they should not be
+
+      `RUN apt-get update` in its own step is cached forever, so a later `apt-get install` uses a stale index. Keep them together:
+
+      ```dockerfile
+      RUN apt-get update \
+       && apt-get install -y --no-install-recommends curl \
+       && rm -rf /var/lib/apt/lists/*
+      ```
+
+      ## Cache mounts
+
+      BuildKit can keep a package manager's download folder between builds without putting it in the image:
+
+      ```dockerfile
+      RUN --mount=type=cache,target=/root/.npm npm ci
+      ```
+
+      Even when the layer has to rebuild, packages come from the cache instead of the network.
+
+      ## Useful flags
+
+      ```bash
+      docker build --no-cache -t api .    # ignore every cached layer
+      docker build --pull -t api .        # check for a newer base image
+      docker builder prune                # free the space used by build cache
+      ```
+    pt-BR: |
+      ## Como o cache decide
+
+      Antes de rodar um passo, o builder confere se já tem uma camada feita pela **mesma instrução em cima da mesma camada anterior**. Para `COPY` e `ADD`, ele também compara um checksum dos arquivos copiados.
+
+      Se achar, o passo fica `CACHED`. O primeiro passo que muda, e **todos os passos depois dele**, rodam de novo.
+
+      ![O primeiro build roda o npm ci por 35 segundos. Depois de mudar uma linha do código, o novo build reaproveita todas as camadas até o npm ci e termina em cerca de um segundo.](media:docker/build-cache.gif "Mudar um arquivo do código só roda de novo o COPY . . e o que vem depois.")
+
+      ## Ordene do que muda menos para o que muda mais
+
+      ```dockerfile
+      FROM node:22-alpine
+      WORKDIR /app
+      COPY package*.json ./        # muda quando as dependências mudam
+      RUN npm ci                   # fica em cache até lá
+      COPY . .                     # muda a cada commit
+      RUN npm run build
+      ```
+
+      Copiar só o `package*.json` primeiro é o que mantém o `npm ci` em cache enquanto você mexe no código. A mesma ideia vale para `go.mod`, `requirements.txt`, `pom.xml` e `Gemfile.lock`.
+
+      ## Coisas que quebram o cache sem você perceber
+
+      - Um `COPY . .` lá em cima, então qualquer mudança de arquivo refaz tudo o que vem abaixo.
+      - Arquivos que mudam a cada build, como a pasta `.git` ou logs, no contexto. Use o `.dockerignore`.
+      - Valores de `ARG` que mudam, como um número de build, usados antes de passos caros.
+
+      ## Coisas que ficam em cache quando não deveriam
+
+      Um `RUN apt-get update` num passo próprio fica em cache para sempre, então o `apt-get install` seguinte usa um índice velho. Mantenha os dois juntos:
+
+      ```dockerfile
+      RUN apt-get update \
+       && apt-get install -y --no-install-recommends curl \
+       && rm -rf /var/lib/apt/lists/*
+      ```
+
+      ## Cache mounts
+
+      O BuildKit consegue manter a pasta de downloads do gerenciador de pacotes entre builds sem colocar na imagem:
+
+      ```dockerfile
+      RUN --mount=type=cache,target=/root/.npm npm ci
+      ```
+
+      Mesmo quando a camada precisa ser refeita, os pacotes vêm do cache em vez da rede.
+
+      ## Flags úteis
+
+      ```bash
+      docker build --no-cache -t api .    # ignora todas as camadas em cache
+      docker build --pull -t api .        # procura uma versão nova da imagem base
+      docker builder prune                # libera o espaço do cache de build
+      ```

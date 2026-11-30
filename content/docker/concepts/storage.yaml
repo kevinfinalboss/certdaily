@@ -1,0 +1,132 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: docker-storage
+spec:
+  trackRef:
+    name: docker
+  unit: storage
+  order: 1
+  readingMinutes: 4
+  title:
+    en: Volumes and mounts
+    pt-BR: Volumes e mounts
+  summary:
+    en: The three ways to give a container storage that outlives it, and when to use each.
+    pt-BR: As três formas de dar a um container um armazenamento que sobrevive a ele, e quando usar cada uma.
+  related: [docker-container, docker-compose]
+  body:
+    en: |
+      ## Why containers need them
+
+      A container writes to a thin layer that is deleted with it. Databases, uploads and anything else you want to keep must live **outside** the container, mounted into it.
+
+      ```diagram
+      title: Three kinds of mounts
+      nodes:
+        - {id: c, icon: container, label: container, note: postgres, at: [1.5, 1]}
+        - {id: vol, icon: volume, label: named volume, note: pgdata, at: [0, 0]}
+        - {id: bind, icon: file, label: host folder, note: ./initdb, at: [0, 2]}
+        - {id: tmp, icon: process, label: tmpfs, note: in memory, at: [3, 1]}
+      groups:
+        - {label: Docker host, icon: node, nodes: [c, vol, bind, tmp]}
+      edges:
+        - {from: vol, to: c, label: "/var/lib/postgresql/data", both: true}
+        - {from: bind, to: c, label: "/docker-entrypoint-initdb.d", both: true}
+        - {from: tmp, to: c, label: /tmp, both: true}
+      caption: The named volume keeps the data, the bind mount brings a host folder in, and tmpfs holds scratch files only in memory.
+      ```
+
+      ## Which one to use
+
+      | Kind | Lives in | Use it for |
+      |---|---|---|
+      | **named volume** | an area Docker manages | database files and other app data |
+      | **bind mount** | any path on the host | source code in development, config files |
+      | **tmpfs** | memory only | scratch files and secrets that must not touch disk |
+
+      ```bash
+      docker run -d -v pgdata:/var/lib/postgresql/data postgres:17     # named volume
+      docker run -d -v "$PWD":/app -w /app node:22 npm run dev           # bind mount
+      docker run -d --tmpfs /tmp --read-only api:1.4                     # tmpfs
+      ```
+
+      The rule for `-v`: a **name** before the colon is a volume, a **path** (starting with `/` or `.`) is a bind mount. The longer `--mount type=volume,src=pgdata,dst=/var/lib/postgresql/data` says the same thing explicitly.
+
+      ## Things worth knowing
+
+      - An **empty named volume** is filled with whatever the image has at that path the first time. A bind mount always hides it.
+      - Add `:ro` to make a mount read-only inside the container.
+      - Volumes outlive containers: `docker rm` keeps them, `docker rm -v` and `docker volume prune` delete them.
+
+      ## Backing up a volume
+
+      ```bash
+      docker run --rm -v pgdata:/data -v "$PWD":/backup alpine \
+        tar czf /backup/pgdata.tgz -C /data .
+      ```
+
+      For databases, prefer the database's own dump tool (`pg_dump`), which gives a consistent copy while it runs.
+
+      ## Common mistakes
+
+      - No volume on a database: the data disappears with the container.
+      - A bind mount over a folder the image needs, like `node_modules`, hiding what the build installed.
+      - `docker volume prune` without checking `docker volume ls` first.
+    pt-BR: |
+      ## Por que containers precisam deles
+
+      Um container grava numa camada fina que é apagada junto com ele. Bancos de dados, uploads e tudo o que você quer manter precisam ficar **fora** do container, montados nele.
+
+      ```diagram
+      title: Três tipos de mount
+      nodes:
+        - {id: c, icon: container, label: container, note: postgres, at: [1.5, 1]}
+        - {id: vol, icon: volume, label: volume nomeado, note: pgdata, at: [0, 0]}
+        - {id: bind, icon: file, label: pasta do host, note: ./initdb, at: [0, 2]}
+        - {id: tmp, icon: process, label: tmpfs, note: na memória, at: [3, 1]}
+      groups:
+        - {label: host Docker, icon: node, nodes: [c, vol, bind, tmp]}
+      edges:
+        - {from: vol, to: c, label: "/var/lib/postgresql/data", both: true}
+        - {from: bind, to: c, label: "/docker-entrypoint-initdb.d", both: true}
+        - {from: tmp, to: c, label: /tmp, both: true}
+      caption: O volume nomeado guarda os dados, o bind mount traz uma pasta do host para dentro, e o tmpfs guarda arquivos temporários só na memória.
+      ```
+
+      ## Qual usar
+
+      | Tipo | Fica em | Use para |
+      |---|---|---|
+      | **volume nomeado** | uma área que o Docker gerencia | arquivos do banco e outros dados do app |
+      | **bind mount** | qualquer caminho do host | código-fonte no desenvolvimento, arquivos de configuração |
+      | **tmpfs** | só na memória | arquivos temporários e segredos que não podem ir para o disco |
+
+      ```bash
+      docker run -d -v pgdata:/var/lib/postgresql/data postgres:17     # volume nomeado
+      docker run -d -v "$PWD":/app -w /app node:22 npm run dev           # bind mount
+      docker run -d --tmpfs /tmp --read-only api:1.4                     # tmpfs
+      ```
+
+      A regra do `-v`: um **nome** antes dos dois-pontos é um volume, um **caminho** (começando com `/` ou `.`) é um bind mount. O formato mais longo `--mount type=volume,src=pgdata,dst=/var/lib/postgresql/data` diz a mesma coisa de forma explícita.
+
+      ## Vale saber
+
+      - Um **volume nomeado vazio** recebe, na primeira vez, o que a imagem tem naquele caminho. Um bind mount sempre esconde esse conteúdo.
+      - Use `:ro` para deixar o mount só de leitura dentro do container.
+      - Volumes sobrevivem aos containers: `docker rm` mantém, `docker rm -v` e `docker volume prune` apagam.
+
+      ## Backup de um volume
+
+      ```bash
+      docker run --rm -v pgdata:/data -v "$PWD":/backup alpine \
+        tar czf /backup/pgdata.tgz -C /data .
+      ```
+
+      Para bancos de dados, prefira a ferramenta de dump do próprio banco (`pg_dump`), que gera uma cópia consistente com ele rodando.
+
+      ## Erros comuns
+
+      - Banco sem volume: os dados somem junto com o container.
+      - Um bind mount em cima de uma pasta que a imagem precisa, como o `node_modules`, escondendo o que o build instalou.
+      - `docker volume prune` sem conferir o `docker volume ls` antes.

@@ -1,0 +1,94 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: docker-compose-in-practice
+spec:
+  trackRef:
+    name: docker
+  unit: compose
+  order: 2
+  title:
+    en: Compose in practice
+    pt-BR: Compose na prática
+  concepts: [docker-compose]
+  exercises:
+    - id: rebuild
+      type: build
+      prompt:
+        en: You changed the api code. Rebuild its image and restart what changed, in the background.
+        pt-BR: Você mudou o código do api. Reconstrua a imagem e reinicie o que mudou, em segundo plano.
+      tokens: ["docker", "compose", "up", "-d", "--build", "restart", "down"]
+      answerTokens: ["docker", "compose", "up", "-d", "--build"]
+      explanation:
+        en: "`up --build` rebuilds images that have a `build:` section and recreates only the containers whose config or image changed."
+        pt-BR: "`up --build` reconstrói as imagens que têm uma seção `build:` e recria só os containers cuja configuração ou imagem mudou."
+    - id: env-substitution
+      type: choice
+      prompt:
+        en: "compose.yaml says `image: api:${TAG}`. Where does TAG come from when you run `docker compose up`?"
+        pt-BR: "O compose.yaml diz `image: api:${TAG}`. De onde vem o TAG quando você roda `docker compose up`?"
+      options:
+        - en: Your shell, or a .env file next to compose.yaml
+          pt-BR: Do seu shell, ou de um arquivo .env ao lado do compose.yaml
+        - en: The env_file of the api service
+          pt-BR: Do env_file do serviço api
+        - en: The environment inside the container
+          pt-BR: Do ambiente dentro do container
+        - en: The Dockerfile ARG
+          pt-BR: Do ARG do Dockerfile
+      answer: 0
+      explanation:
+        en: "`${VAR}` in compose.yaml is filled in by Compose itself from your shell and `.env`. `env_file:` only sets variables inside the container."
+        pt-BR: "O `${VAR}` no compose.yaml é preenchido pelo próprio Compose a partir do seu shell e do `.env`. O `env_file:` só define variáveis dentro do container."
+    - id: config
+      type: fill
+      prompt:
+        en: Print the final configuration after variables and override files are applied.
+        pt-BR: Mostre a configuração final depois de aplicar as variáveis e os arquivos de override.
+      before: docker compose
+      after: ""
+      options:
+        - en: config
+        - en: ps
+        - en: ls
+        - en: convert --dry-run
+      answer: 0
+      explanation:
+        en: "`docker compose config` resolves `.env`, `compose.override.yaml` and every `-f` file into one document. The first thing to run when Compose does something surprising."
+        pt-BR: "`docker compose config` junta `.env`, `compose.override.yaml` e todos os arquivos `-f` num documento só. É o primeiro comando a rodar quando o Compose faz algo inesperado."
+    - id: scale-port
+      type: bug
+      prompt:
+        en: "`docker compose up --scale worker=3` fails. Tap the line that blocks it."
+        pt-BR: "`docker compose up --scale worker=3` falha. Toque na linha que impede."
+      file: compose.yaml
+      lines:
+        - "services:"
+        - "  worker:"
+        - "    build: ./worker"
+        - "    ports:"
+        - "      - \"9100:9100\""
+        - "    environment:"
+        - "      QUEUE_URL: redis://queue:6379"
+      answer: 4
+      explanation:
+        en: "Three replicas cannot all bind host port 9100. Drop the host side (`- \"9100\"`) or do not publish a worker port at all."
+        pt-BR: "Três réplicas não podem ocupar a mesma porta 9100 do host. Tire o lado do host (`- \"9100\"`) ou não publique porta nenhuma no worker."
+    - id: profiles
+      type: choice
+      prompt:
+        en: "A service has `profiles: [debug]`. When does `docker compose up` start it?"
+        pt-BR: "Um serviço tem `profiles: [debug]`. Quando o `docker compose up` sobe ele?"
+      options:
+        - en: Only with --profile debug
+          pt-BR: Só com --profile debug
+        - en: Always
+          pt-BR: Sempre
+        - en: Only when DEBUG=1 is set
+          pt-BR: Só quando DEBUG=1 está definido
+        - en: Never, profiles are for Swarm
+          pt-BR: Nunca, profiles são do Swarm
+      answer: 0
+      explanation:
+        en: "Profiles keep optional tools, like an admin UI or a mail catcher, out of the default `up`."
+        pt-BR: "Profiles deixam ferramentas opcionais, como uma interface de admin ou um capturador de e-mail, fora do `up` padrão."

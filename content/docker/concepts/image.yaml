@@ -1,0 +1,128 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: docker-image
+spec:
+  trackRef:
+    name: docker
+  unit: images
+  order: 1
+  readingMinutes: 4
+  title:
+    en: Image and layers
+    pt-BR: Imagem e camadas
+  summary:
+    en: A read-only template made of stacked layers, shared by every container that runs it.
+    pt-BR: Um modelo só de leitura feito de camadas empilhadas, compartilhado por todo container que roda a partir dele.
+  related: [docker-dockerfile, docker-build-cache, docker-registry]
+  body:
+    en: |
+      ## What it is
+
+      An **image** is everything a container needs to start: a filesystem plus metadata such as the default command, environment variables and exposed ports. It never changes; you build a new one instead.
+
+      ## Layers
+
+      An image is a stack of read-only **layers**. Each Dockerfile instruction that changes files adds one. When a container starts, Docker puts a thin **writable layer** on top.
+
+      ```diagram
+      nodes:
+        - {id: wa, icon: container, label: container A, note: writable layer, at: [0, 0], state: new}
+        - {id: wb, icon: container, label: container B, note: writable layer, at: [1.4, 0], state: new}
+        - {id: l4, icon: image, label: COPY . ., note: 2 MB, at: [0.7, 1.25]}
+        - {id: l3, icon: image, label: RUN npm ci, note: 180 MB, at: [0.7, 1.95]}
+        - {id: l2, icon: image, label: WORKDIR /app, note: 0 B, at: [0.7, 2.65]}
+        - {id: l1, icon: image, label: node:22-alpine, note: 160 MB, at: [0.7, 3.35]}
+      groups:
+        - {label: "image api:1.4 · read-only", icon: image, nodes: [l4, l3, l2, l1]}
+      edges:
+        - {from: wa, to: l4}
+        - {from: wb, to: l4}
+      caption: Two containers from the same image share every read-only layer on disk. Each one only adds its own writable layer.
+      ```
+
+      That sharing is why ten containers from one image do not use ten times the disk, and why pulling a new version only downloads the layers that changed.
+
+      ## Copy-on-write
+
+      When a container changes a file that lives in an image layer, Docker copies it up to the writable layer first. The image stays untouched, and deleting the container throws the changes away.
+
+      ## Layers only add
+
+      Deleting a file in a later layer hides it but does not shrink the image:
+
+      ```dockerfile
+      RUN curl -o /tmp/sdk.tgz https://example.com/sdk.tgz   # +500 MB, forever
+      RUN rm /tmp/sdk.tgz                                     # still 500 MB
+      ```
+
+      Download, use and delete in the **same** `RUN`, or use a [multi-stage build](man:docker-dockerfile).
+
+      ## Everyday commands
+
+      ```bash
+      docker images                     # local images and sizes
+      docker image history api:1.4      # layers and the instruction behind each
+      docker image inspect api:1.4      # config: CMD, ENV, exposed ports, layers
+      docker image prune                # remove dangling images
+      ```
+
+      ## Common mistakes
+
+      - Expecting files a container wrote to appear in the image. Images are only built, never changed.
+      - Cleaning up in a separate `RUN` and wondering why the image is still big.
+    pt-BR: |
+      ## O que é
+
+      Uma **imagem** é tudo o que um container precisa para iniciar: um sistema de arquivos mais metadados como o comando padrão, as variáveis de ambiente e as portas expostas. Ela nunca muda; você constrói uma nova.
+
+      ## Camadas
+
+      Uma imagem é uma pilha de **camadas** só de leitura. Cada instrução do Dockerfile que muda arquivos acrescenta uma. Quando um container inicia, o Docker coloca uma **camada gravável** fina por cima.
+
+      ```diagram
+      nodes:
+        - {id: wa, icon: container, label: container A, note: camada gravável, at: [0, 0], state: new}
+        - {id: wb, icon: container, label: container B, note: camada gravável, at: [1.4, 0], state: new}
+        - {id: l4, icon: image, label: COPY . ., note: 2 MB, at: [0.7, 1.25]}
+        - {id: l3, icon: image, label: RUN npm ci, note: 180 MB, at: [0.7, 1.95]}
+        - {id: l2, icon: image, label: WORKDIR /app, note: 0 B, at: [0.7, 2.65]}
+        - {id: l1, icon: image, label: node:22-alpine, note: 160 MB, at: [0.7, 3.35]}
+      groups:
+        - {label: "imagem api:1.4 · só leitura", icon: image, nodes: [l4, l3, l2, l1]}
+      edges:
+        - {from: wa, to: l4}
+        - {from: wb, to: l4}
+      caption: Dois containers da mesma imagem compartilham no disco todas as camadas só de leitura. Cada um só acrescenta a própria camada gravável.
+      ```
+
+      É esse compartilhamento que faz dez containers de uma imagem não ocuparem dez vezes o disco, e que faz um pull de versão nova baixar só as camadas que mudaram.
+
+      ## Copy-on-write
+
+      Quando um container altera um arquivo que está numa camada da imagem, o Docker primeiro copia o arquivo para a camada gravável. A imagem fica intacta, e apagar o container joga as mudanças fora.
+
+      ## Camadas só somam
+
+      Apagar um arquivo numa camada seguinte esconde o arquivo, mas não diminui a imagem:
+
+      ```dockerfile
+      RUN curl -o /tmp/sdk.tgz https://example.com/sdk.tgz   # +500 MB, para sempre
+      RUN rm /tmp/sdk.tgz                                     # continua 500 MB
+      ```
+
+      Baixe, use e apague no **mesmo** `RUN`, ou use um [build multi-stage](man:docker-dockerfile).
+
+      ## Comandos do dia a dia
+
+      ```bash
+      docker images                     # imagens locais e tamanhos
+      docker image history api:1.4      # camadas e a instrução por trás de cada uma
+      docker image inspect api:1.4      # configuração: CMD, ENV, portas expostas, camadas
+      docker image prune                # remove imagens órfãs
+      ```
+
+      ## Erros comuns
+
+      - Esperar que arquivos que um container gravou apareçam na imagem. Imagens só são construídas, nunca alteradas.
+      - Limpar num `RUN` separado e não entender por que a imagem continua grande.

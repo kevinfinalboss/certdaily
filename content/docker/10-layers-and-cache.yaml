@@ -1,0 +1,106 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: docker-layers-and-cache
+spec:
+  trackRef:
+    name: docker
+  unit: images
+  order: 3
+  title:
+    en: Layers and build cache
+    pt-BR: Camadas e cache de build
+  concepts: [docker-build-cache, docker-image]
+  exercises:
+    - id: cache-break
+      type: choice
+      prompt:
+        en: You change one source file and rebuild. Which steps run again?
+        pt-BR: Você muda um arquivo do código e constrói de novo. Quais passos rodam de novo?
+      code: |-
+        FROM node:22-alpine
+        WORKDIR /app
+        COPY package*.json ./
+        RUN npm ci
+        COPY . .
+        RUN npm run build
+      options:
+        - en: "COPY . . and everything after it"
+          pt-BR: "O COPY . . e tudo depois dele"
+        - en: Every step
+          pt-BR: Todos os passos
+        - en: Only RUN npm run build
+          pt-BR: Só o RUN npm run build
+        - en: Only COPY . .
+          pt-BR: Só o COPY . .
+      answer: 0
+      explanation:
+        en: "Each instruction is cached until one changes; then that one and every later one rebuild. Dependencies were copied first, so `npm ci` stays cached."
+        pt-BR: "Cada instrução fica em cache até uma mudar; aí ela e todas as seguintes são refeitas. As dependências foram copiadas antes, então o `npm ci` continua em cache."
+    - id: apt-same-layer
+      type: bug
+      prompt:
+        en: This image installs stale packages after a while. Tap the line to change.
+        pt-BR: Esta imagem passa a instalar pacotes desatualizados depois de um tempo. Toque na linha que deve mudar.
+      file: Dockerfile
+      lines:
+        - "FROM debian:12-slim"
+        - "RUN apt-get update"
+        - "RUN apt-get install -y curl"
+        - "COPY app /usr/local/bin/app"
+      answer: 1
+      explanation:
+        en: "`apt-get update` sits in its own cached layer, so later builds reuse an old package index. Use one step: `RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*`."
+        pt-BR: "O `apt-get update` fica numa camada própria em cache, então builds seguintes reaproveitam um índice antigo. Use um passo só: `RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*`."
+    - id: delete-later
+      type: choice
+      prompt:
+        en: A layer downloads a 500 MB file and the next layer deletes it. How big is the image?
+        pt-BR: Uma camada baixa um arquivo de 500 MB e a camada seguinte apaga. Qual o tamanho da imagem?
+      options:
+        - en: Still over 500 MB, because the first layer keeps the file
+          pt-BR: Ainda passa de 500 MB, porque a primeira camada guarda o arquivo
+        - en: Small, because the file was deleted
+          pt-BR: Pequena, porque o arquivo foi apagado
+        - en: Docker compresses it away
+          pt-BR: O Docker comprime e some
+        - en: The build fails
+          pt-BR: O build falha
+      answer: 0
+      explanation:
+        en: "Layers only add. Download, use and delete in the same `RUN`, or do the work in a build stage and copy only the result."
+        pt-BR: "Camadas só somam. Baixe, use e apague no mesmo `RUN`, ou faça o trabalho num estágio de build e copie só o resultado."
+    - id: no-cache
+      type: fill
+      prompt:
+        en: Rebuild ignoring every cached layer.
+        pt-BR: Construa de novo ignorando todas as camadas em cache.
+      before: docker build
+      after: -t api .
+      options:
+        - en: "--no-cache"
+        - en: "--pull"
+        - en: "--squash"
+        - en: "--rm"
+      answer: 0
+      explanation:
+        en: "`--no-cache` runs every step again. Add `--pull` to also fetch a newer base image."
+        pt-BR: "`--no-cache` roda todos os passos de novo. Use também `--pull` para buscar uma versão nova da imagem base."
+    - id: cache-mount
+      type: choice
+      prompt:
+        en: "What does `RUN --mount=type=cache,target=/root/.npm npm ci` do?"
+        pt-BR: "O que o `RUN --mount=type=cache,target=/root/.npm npm ci` faz?"
+      options:
+        - en: Keeps the npm download cache between builds without putting it in the image
+          pt-BR: Mantém o cache de downloads do npm entre builds sem colocar na imagem
+        - en: Copies node_modules from the host
+          pt-BR: Copia o node_modules do host
+        - en: Disables the layer cache for that step
+          pt-BR: Desliga o cache de camadas naquele passo
+        - en: Mounts a volume when the container runs
+          pt-BR: Monta um volume quando o container roda
+      answer: 0
+      explanation:
+        en: "BuildKit cache mounts survive between builds, so even when the layer rebuilds, packages are not downloaded again."
+        pt-BR: "Cache mounts do BuildKit sobrevivem entre builds, então mesmo quando a camada é refeita os pacotes não são baixados de novo."

@@ -1,0 +1,154 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: docker-registry
+spec:
+  trackRef:
+    name: docker
+  unit: images
+  order: 4
+  readingMinutes: 3
+  title:
+    en: Registry, tags and digests
+    pt-BR: Registry, tags e digests
+  summary:
+    en: Where images are stored and how a name like registry.acme.io/shop/api:1.4 points to one.
+    pt-BR: Onde as imagens ficam guardadas e como um nome como registry.acme.io/shop/api:1.4 aponta para uma.
+  related: [docker-image, docker-security]
+  body:
+    en: |
+      ## What it is
+
+      A **registry** stores images so they can be shared: Docker Hub, GitHub Container Registry, Amazon ECR, Google Artifact Registry or your own. You **push** after building and **pull** where you run.
+
+      ```diagram
+      nodes:
+        - {id: dev, icon: laptop, label: your machine, note: docker build, at: [0, 0]}
+        - {id: ci, icon: git, label: CI pipeline, note: docker build, at: [0, 1.3]}
+        - {id: reg, icon: registry, label: registry.acme.io, note: shop/api, at: [1.7, 0.65]}
+        - {id: srv, icon: node, label: server, note: docker pull, at: [3.4, 0.65]}
+      edges:
+        - {id: push-dev, from: dev, to: reg, label: push}
+        - {id: push-ci, from: ci, to: reg, label: push}
+        - {id: pull, from: reg, to: srv, label: pull}
+      steps:
+        - caption: "CI builds the image from a commit and tags it, for example api:1.4."
+          states: {ci: new}
+          hide: [push-ci, pull]
+        - caption: "docker push uploads only the layers the registry does not have yet."
+          states: {ci: ok, reg: new}
+          flows: [push-ci]
+          hide: [pull]
+        - caption: "Servers pull by name and run it. Same bytes everywhere."
+          states: {ci: ok, reg: ok, srv: ok}
+          flows: [pull]
+      ```
+
+      ## Anatomy of an image name
+
+      ```text
+      registry.acme.io/shop/api:1.4
+      └─ registry ───┘ └─repo─┘ tag
+      ```
+
+      | Part | Default when missing |
+      |---|---|
+      | registry | `docker.io` (Docker Hub) |
+      | namespace | `library` on Docker Hub, for official images |
+      | tag | `latest` |
+
+      So `nginx` really means `docker.io/library/nginx:latest`.
+
+      ## Tags move, digests do not
+
+      A **tag** is a label the publisher can move to new content: `nginx:1.27` gets patched and re-pushed. A **digest** is the hash of the content and never changes:
+
+      ```bash
+      docker pull nginx@sha256:4f6a…e9c1
+      docker images --digests
+      ```
+
+      Pin digests where you need the exact same bytes, like production deploys, and let a bot such as Renovate or Dependabot propose updates.
+
+      ## Everyday commands
+
+      ```bash
+      docker login registry.acme.io
+      docker tag api:1.4 registry.acme.io/shop/api:1.4
+      docker push registry.acme.io/shop/api:1.4
+      docker pull registry.acme.io/shop/api:1.4
+      ```
+
+      ## Common mistakes
+
+      - Deploying `latest`: you cannot tell what is running or roll back to a known version.
+      - Reusing a tag for different builds. Use a version or the commit SHA.
+      - Passing the registry password as a flag in CI. Use `--password-stdin`.
+    pt-BR: |
+      ## O que é
+
+      Um **registry** guarda imagens para que possam ser compartilhadas: Docker Hub, GitHub Container Registry, Amazon ECR, Google Artifact Registry ou um seu. Você faz **push** depois de construir e **pull** onde vai rodar.
+
+      ```diagram
+      nodes:
+        - {id: dev, icon: laptop, label: sua máquina, note: docker build, at: [0, 0]}
+        - {id: ci, icon: git, label: pipeline de CI, note: docker build, at: [0, 1.3]}
+        - {id: reg, icon: registry, label: registry.acme.io, note: shop/api, at: [1.7, 0.65]}
+        - {id: srv, icon: node, label: servidor, note: docker pull, at: [3.4, 0.65]}
+      edges:
+        - {id: push-dev, from: dev, to: reg, label: push}
+        - {id: push-ci, from: ci, to: reg, label: push}
+        - {id: pull, from: reg, to: srv, label: pull}
+      steps:
+        - caption: "O CI constrói a imagem a partir de um commit e coloca uma tag, por exemplo api:1.4."
+          states: {ci: new}
+          hide: [push-ci, pull]
+        - caption: "O docker push envia só as camadas que o registry ainda não tem."
+          states: {ci: ok, reg: new}
+          flows: [push-ci]
+          hide: [pull]
+        - caption: "Os servidores fazem pull pelo nome e rodam. Os mesmos bytes em todo lugar."
+          states: {ci: ok, reg: ok, srv: ok}
+          flows: [pull]
+      ```
+
+      ## Anatomia do nome de uma imagem
+
+      ```text
+      registry.acme.io/shop/api:1.4
+      └─ registry ───┘ └─repo─┘ tag
+      ```
+
+      | Parte | Padrão quando falta |
+      |---|---|
+      | registry | `docker.io` (Docker Hub) |
+      | namespace | `library` no Docker Hub, para imagens oficiais |
+      | tag | `latest` |
+
+      Então `nginx` na verdade é `docker.io/library/nginx:latest`.
+
+      ## Tags mudam, digests não
+
+      Uma **tag** é um rótulo que o autor pode mudar de lugar: o `nginx:1.27` recebe correções e é publicado de novo. Um **digest** é o hash do conteúdo e nunca muda:
+
+      ```bash
+      docker pull nginx@sha256:4f6a…e9c1
+      docker images --digests
+      ```
+
+      Fixe digests onde você precisa dos mesmos bytes, como deploys de produção, e deixe um bot como o Renovate ou o Dependabot propor as atualizações.
+
+      ## Comandos do dia a dia
+
+      ```bash
+      docker login registry.acme.io
+      docker tag api:1.4 registry.acme.io/shop/api:1.4
+      docker push registry.acme.io/shop/api:1.4
+      docker pull registry.acme.io/shop/api:1.4
+      ```
+
+      ## Erros comuns
+
+      - Fazer deploy da `latest`: você não sabe o que está rodando nem consegue voltar para uma versão conhecida.
+      - Reaproveitar uma tag para builds diferentes. Use uma versão ou o SHA do commit.
+      - Passar a senha do registry como flag no CI. Use `--password-stdin`.

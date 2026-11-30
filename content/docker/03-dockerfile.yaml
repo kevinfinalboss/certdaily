@@ -6,10 +6,11 @@ spec:
   trackRef:
     name: docker
   unit: images
-  order: 1
+  order: 2
   title:
     en: Your first Dockerfile
     pt-BR: Seu primeiro Dockerfile
+  concepts: [docker-dockerfile]
   exercises:
     - id: build-image
       type: build

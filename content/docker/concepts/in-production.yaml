@@ -1,0 +1,140 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: docker-in-production
+spec:
+  trackRef:
+    name: docker
+  unit: production
+  order: 2
+  readingMinutes: 4
+  title:
+    en: Limits, health and logs
+    pt-BR: Limites, saúde e logs
+  summary:
+    en: What a container needs to behave in production, and where to look when it does not.
+    pt-BR: O que um container precisa para se comportar em produção, e onde olhar quando não se comporta.
+  related: [docker-lifecycle, docker-security, docker-compose]
+  body:
+    en: |
+      ## Resource limits
+
+      Without limits, one leaking container can take the memory of the whole host.
+
+      ```bash
+      docker run -d --memory 512m --cpus 1 --pids-limit 200 api:1.4
+      docker stats                     # live CPU, memory, network per container
+      ```
+
+      | Resource | Over the limit |
+      |---|---|
+      | memory | the kernel kills the process: exit code **137**, `OOMKilled: true` |
+      | CPU | the process is throttled, never killed |
+
+      ## Health checks
+
+      A running process is not the same as a working app. A `HEALTHCHECK` lets Docker tell them apart:
+
+      ```dockerfile
+      HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
+        CMD wget -qO- http://localhost:8080/healthz || exit 1
+      ```
+
+      `docker ps` then shows `(healthy)` or `(unhealthy)`, and Compose can wait for it with `condition: service_healthy`. On its own, Docker **does not restart** an unhealthy container; orchestrators like Swarm and Kubernetes act on health.
+
+      Use a command that exists in the image: slim images often have no `curl`.
+
+      ## Logs
+
+      Write logs to **stdout and stderr**. Docker captures them, and that is what `docker logs` and log collectors read.
+
+      ```bash
+      docker logs --since 15m --tail 200 -f api
+      ```
+
+      The default `json-file` driver keeps logs forever. Rotate them:
+
+      ```bash
+      docker run -d --log-opt max-size=10m --log-opt max-file=3 api:1.4
+      ```
+
+      Or for every container, in `/etc/docker/daemon.json`:
+
+      ```json
+      { "log-driver": "json-file", "log-opts": { "max-size": "10m", "max-file": "3" } }
+      ```
+
+      ## Restarts
+
+      Use `--restart unless-stopped` (or `restart:` in Compose) so services come back after a crash or a reboot. See the [lifecycle](man:docker-lifecycle) for every policy.
+
+      ## When something is wrong
+
+      | Symptom | First command |
+      |---|---|
+      | container keeps exiting | `docker ps -a`, then `docker logs <name>` |
+      | exit code 137 | `docker inspect -f '{{.State.OOMKilled}}' <name>` |
+      | slow host | `docker stats` |
+      | disk full | `docker system df`, then a careful `docker system prune` |
+      | `exec format error` | the image was built for another CPU architecture |
+    pt-BR: |
+      ## Limites de recursos
+
+      Sem limites, um container com vazamento pode tomar a memória do host inteiro.
+
+      ```bash
+      docker run -d --memory 512m --cpus 1 --pids-limit 200 api:1.4
+      docker stats                     # CPU, memória e rede de cada container, ao vivo
+      ```
+
+      | Recurso | Acima do limite |
+      |---|---|
+      | memória | o kernel mata o processo: código de saída **137**, `OOMKilled: true` |
+      | CPU | o processo é desacelerado, nunca morto |
+
+      ## Health checks
+
+      Um processo rodando não é o mesmo que um app funcionando. Um `HEALTHCHECK` deixa o Docker diferenciar os dois:
+
+      ```dockerfile
+      HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
+        CMD wget -qO- http://localhost:8080/healthz || exit 1
+      ```
+
+      O `docker ps` passa a mostrar `(healthy)` ou `(unhealthy)`, e o Compose pode esperar por isso com `condition: service_healthy`. Sozinho, o Docker **não reinicia** um container unhealthy; orquestradores como o Swarm e o Kubernetes agem com base na saúde.
+
+      Use um comando que exista na imagem: imagens slim muitas vezes não têm `curl`.
+
+      ## Logs
+
+      Escreva os logs em **stdout e stderr**. O Docker captura, e é isso que o `docker logs` e os coletores de log leem.
+
+      ```bash
+      docker logs --since 15m --tail 200 -f api
+      ```
+
+      O driver padrão `json-file` guarda os logs para sempre. Faça rotação:
+
+      ```bash
+      docker run -d --log-opt max-size=10m --log-opt max-file=3 api:1.4
+      ```
+
+      Ou para todos os containers, no `/etc/docker/daemon.json`:
+
+      ```json
+      { "log-driver": "json-file", "log-opts": { "max-size": "10m", "max-file": "3" } }
+      ```
+
+      ## Restarts
+
+      Use `--restart unless-stopped` (ou `restart:` no Compose) para os serviços voltarem depois de um crash ou de um reboot. Veja o [ciclo de vida](man:docker-lifecycle) para todas as políticas.
+
+      ## Quando algo está errado
+
+      | Sintoma | Primeiro comando |
+      |---|---|
+      | o container fica saindo | `docker ps -a`, depois `docker logs <nome>` |
+      | código de saída 137 | `docker inspect -f '{{.State.OOMKilled}}' <nome>` |
+      | host lento | `docker stats` |
+      | disco cheio | `docker system df`, depois um `docker system prune` com cuidado |
+      | `exec format error` | a imagem foi construída para outra arquitetura de CPU |

@@ -1,0 +1,94 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: docker-troubleshooting
+spec:
+  trackRef:
+    name: docker
+  unit: production
+  order: 3
+  title:
+    en: Troubleshooting
+    pt-BR: Troubleshooting
+  concepts: [docker-in-production, docker-lifecycle, docker-network]
+  exercises:
+    - id: port-taken
+      type: choice
+      prompt:
+        en: "`docker run -p 8080:80 nginx` fails with `port is already allocated`. What is going on?"
+        pt-BR: "`docker run -p 8080:80 nginx` falha com `port is already allocated`. O que está acontecendo?"
+      options:
+        - en: Something on the host, maybe another container, already uses port 8080
+          pt-BR: Algo no host, talvez outro container, já usa a porta 8080
+        - en: nginx does not listen on port 80
+          pt-BR: O nginx não escuta na porta 80
+        - en: The image is broken
+          pt-BR: A imagem está quebrada
+        - en: Port 80 is reserved inside containers
+          pt-BR: A porta 80 é reservada dentro de containers
+      answer: 0
+      explanation:
+        en: "Only the host side can clash. Find the owner with `docker ps --filter publish=8080`, or pick another host port."
+        pt-BR: "Só o lado do host pode dar conflito. Ache o dono com `docker ps --filter publish=8080`, ou escolha outra porta no host."
+    - id: exec-format
+      type: choice
+      prompt:
+        en: "An image built on an M-series Mac fails on a Linux server with `exec format error`. Why?"
+        pt-BR: "Uma imagem construída num Mac com chip M falha num servidor Linux com `exec format error`. Por quê?"
+      options:
+        - en: It was built for arm64 and the server is amd64
+          pt-BR: Ela foi construída para arm64 e o servidor é amd64
+        - en: The entrypoint script has Windows line endings
+          pt-BR: O script de entrada tem quebras de linha do Windows
+        - en: The server runs an old Docker
+          pt-BR: O servidor roda um Docker antigo
+        - en: The image is too big
+          pt-BR: A imagem é grande demais
+      answer: 0
+      explanation:
+        en: "Build for the target with `docker buildx build --platform linux/amd64`, or for both with `--platform linux/amd64,linux/arm64 --push`."
+        pt-BR: "Construa para o destino com `docker buildx build --platform linux/amd64`, ou para os dois com `--platform linux/amd64,linux/arm64 --push`."
+    - id: disk-usage
+      type: fill
+      prompt:
+        en: The host disk is full. See how much space images, containers, volumes and build cache use.
+        pt-BR: O disco do host encheu. Veja quanto espaço imagens, containers, volumes e cache de build ocupam.
+      before: docker system
+      after: ""
+      options:
+        - en: df
+        - en: prune
+        - en: info
+        - en: events
+      answer: 0
+      explanation:
+        en: "Look first with `docker system df`, then clean with care: `docker system prune` removes stopped containers, unused networks, dangling images and build cache."
+        pt-BR: "Olhe primeiro com `docker system df` e limpe com cuidado: `docker system prune` remove containers parados, redes sem uso, imagens órfãs e cache de build."
+    - id: cannot-resolve
+      type: choice
+      prompt:
+        en: "Two containers started with plain `docker run` cannot reach each other by name. Why?"
+        pt-BR: "Dois containers iniciados com `docker run` simples não se acham pelo nome. Por quê?"
+      options:
+        - en: The default bridge network has no DNS by container name
+          pt-BR: A rede bridge padrão não tem DNS pelo nome do container
+        - en: Containers can never talk to each other
+          pt-BR: Containers nunca conseguem se falar
+        - en: They need -p on both
+          pt-BR: Os dois precisam de -p
+        - en: The host firewall blocks DNS
+          pt-BR: O firewall do host bloqueia o DNS
+      answer: 0
+      explanation:
+        en: "Create a network with `docker network create app` and start both with `--network app`. User-defined networks resolve container names."
+        pt-BR: "Crie uma rede com `docker network create app` e suba os dois com `--network app`. Redes criadas por você resolvem o nome dos containers."
+    - id: first-look
+      type: build
+      prompt:
+        en: A container keeps exiting. See all containers, including stopped ones, to find its exit code.
+        pt-BR: Um container fica saindo. Veja todos os containers, inclusive os parados, para achar o código de saída.
+      tokens: ["docker", "ps", "-a", "images", "-q", "logs"]
+      answerTokens: ["docker", "ps", "-a"]
+      explanation:
+        en: "The STATUS column shows `Exited (1) 3 seconds ago`. Then read why with `docker logs <name>`."
+        pt-BR: "A coluna STATUS mostra `Exited (1) 3 seconds ago`. Depois leia o motivo com `docker logs <nome>`."

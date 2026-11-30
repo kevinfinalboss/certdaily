@@ -10,6 +10,7 @@ spec:
   title:
     en: First commands
     pt-BR: Primeiros comandos
+  concepts: [docker-container]
   exercises:
     - id: list-containers
       type: choice

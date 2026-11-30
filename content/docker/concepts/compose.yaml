@@ -1,0 +1,208 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: docker-compose
+spec:
+  trackRef:
+    name: docker
+  unit: compose
+  order: 1
+  readingMinutes: 5
+  title:
+    en: Docker Compose
+    pt-BR: Docker Compose
+  summary:
+    en: Describe a multi-container app in one file and run it with one command.
+    pt-BR: Descreva um app com vários containers num arquivo só e rode com um comando.
+  related: [docker-network, docker-storage, docker-in-production]
+  body:
+    en: |
+      ## What it is
+
+      **Docker Compose** reads a `compose.yaml` that lists your services, networks and volumes, and creates all of them with `docker compose up`. It replaces long `docker run` commands you would otherwise keep in a README.
+
+      ```yaml
+      services:
+        web:
+          build: ./web
+          ports: ["8080:80"]
+          depends_on: [api]
+        api:
+          build: ./api
+          environment:
+            DATABASE_URL: postgres://shop:secret@db:5432/shop
+          depends_on:
+            db:
+              condition: service_healthy
+        db:
+          image: postgres:17
+          environment:
+            POSTGRES_USER: shop
+            POSTGRES_PASSWORD: secret
+          volumes: [pgdata:/var/lib/postgresql/data]
+          healthcheck:
+            test: ["CMD", "pg_isready", "-U", "shop"]
+            interval: 5s
+      volumes:
+        pgdata:
+      ```
+
+      ## What `docker compose up` does
+
+      ```diagram
+      nodes:
+        - {id: file, icon: file, label: compose.yaml, at: [0, 1]}
+        - {id: db, icon: database, label: db, note: postgres:17, at: [1.6, 2]}
+        - {id: api, icon: container, label: api, note: build ./api, at: [1.6, 1]}
+        - {id: web, icon: container, label: web, note: "8080:80", at: [1.6, 0]}
+        - {id: vol, icon: volume, label: pgdata, at: [3.1, 2]}
+      groups:
+        - {id: net, label: network shop_default, icon: namespace, nodes: [web, api, db]}
+      edges:
+        - {id: mk-db, from: file, to: db, dashed: true}
+        - {id: mk-api, from: file, to: api, dashed: true}
+        - {id: mk-web, from: file, to: web, dashed: true}
+        - {id: data, from: db, to: vol}
+        - {id: web-api, from: web, to: api}
+        - {id: api-db, from: api, to: db}
+      steps:
+        - caption: "docker compose up reads compose.yaml. The project is named after the folder: shop."
+          states: {file: new}
+          hide: [net, web, api, db, vol]
+        - caption: "It creates a network for the project and the pgdata volume, then starts db first."
+          states: {db: pending}
+          flows: [mk-db]
+          hide: [web, api]
+        - caption: "api waits for db's healthcheck (condition: service_healthy), then starts."
+          states: {db: ok, api: pending}
+          flows: [mk-api]
+          hide: [web]
+        - caption: "web starts last. Every service reaches the others by its service name: web calls api, api calls db."
+          states: {db: ok, api: ok, web: ok}
+          flows: [web-api, api-db]
+      ```
+
+      ## Everyday commands
+
+      ```bash
+      docker compose up -d            # create and start everything
+      docker compose up -d --build    # rebuild images that have build:
+      docker compose ps               # services and their state
+      docker compose logs -f api      # follow one service
+      docker compose exec api sh      # a shell in a running service
+      docker compose down             # stop and remove containers and network
+      docker compose down -v          # ... and the volumes, so the data too
+      docker compose config           # the final config after variables and overrides
+      ```
+
+      ## Variables: two different things
+
+      | | Fills in | Comes from |
+      |---|---|---|
+      | `${TAG}` in compose.yaml | the Compose file itself | your shell and a `.env` file next to it |
+      | `env_file:` / `environment:` | variables inside the container | that file or the YAML |
+
+      ## Waiting for dependencies
+
+      Plain `depends_on: [db]` only waits for the db container to **start**, not for Postgres to accept connections. Add a `healthcheck` to db and use `condition: service_healthy`, as above.
+
+      ## Common mistakes
+
+      - `docker compose down -v` when you meant to keep the database.
+      - Publishing `ports:` on services that only other services call.
+      - Fixed `container_name` or host ports on a service you want to `--scale`.
+    pt-BR: |
+      ## O que é
+
+      O **Docker Compose** lê um `compose.yaml` que lista os seus serviços, redes e volumes, e cria tudo com `docker compose up`. Ele substitui aqueles `docker run` compridos que você teria que guardar num README.
+
+      ```yaml
+      services:
+        web:
+          build: ./web
+          ports: ["8080:80"]
+          depends_on: [api]
+        api:
+          build: ./api
+          environment:
+            DATABASE_URL: postgres://shop:secret@db:5432/shop
+          depends_on:
+            db:
+              condition: service_healthy
+        db:
+          image: postgres:17
+          environment:
+            POSTGRES_USER: shop
+            POSTGRES_PASSWORD: secret
+          volumes: [pgdata:/var/lib/postgresql/data]
+          healthcheck:
+            test: ["CMD", "pg_isready", "-U", "shop"]
+            interval: 5s
+      volumes:
+        pgdata:
+      ```
+
+      ## O que o `docker compose up` faz
+
+      ```diagram
+      nodes:
+        - {id: file, icon: file, label: compose.yaml, at: [0, 1]}
+        - {id: db, icon: database, label: db, note: postgres:17, at: [1.6, 2]}
+        - {id: api, icon: container, label: api, note: build ./api, at: [1.6, 1]}
+        - {id: web, icon: container, label: web, note: "8080:80", at: [1.6, 0]}
+        - {id: vol, icon: volume, label: pgdata, at: [3.1, 2]}
+      groups:
+        - {id: net, label: rede shop_default, icon: namespace, nodes: [web, api, db]}
+      edges:
+        - {id: mk-db, from: file, to: db, dashed: true}
+        - {id: mk-api, from: file, to: api, dashed: true}
+        - {id: mk-web, from: file, to: web, dashed: true}
+        - {id: data, from: db, to: vol}
+        - {id: web-api, from: web, to: api}
+        - {id: api-db, from: api, to: db}
+      steps:
+        - caption: "O docker compose up lê o compose.yaml. O projeto leva o nome da pasta: shop."
+          states: {file: new}
+          hide: [net, web, api, db, vol]
+        - caption: "Ele cria uma rede para o projeto e o volume pgdata, e sobe o db primeiro."
+          states: {db: pending}
+          flows: [mk-db]
+          hide: [web, api]
+        - caption: "O api espera o healthcheck do db (condition: service_healthy) e então sobe."
+          states: {db: ok, api: pending}
+          flows: [mk-api]
+          hide: [web]
+        - caption: "O web sobe por último. Cada serviço alcança os outros pelo nome do serviço: o web chama o api, o api chama o db."
+          states: {db: ok, api: ok, web: ok}
+          flows: [web-api, api-db]
+      ```
+
+      ## Comandos do dia a dia
+
+      ```bash
+      docker compose up -d            # cria e sobe tudo
+      docker compose up -d --build    # reconstrói as imagens que têm build:
+      docker compose ps               # serviços e o estado de cada um
+      docker compose logs -f api      # acompanha um serviço
+      docker compose exec api sh      # um shell num serviço rodando
+      docker compose down             # para e remove containers e rede
+      docker compose down -v          # ... e os volumes, ou seja, os dados também
+      docker compose config           # a configuração final depois de variáveis e overrides
+      ```
+
+      ## Variáveis: duas coisas diferentes
+
+      | | Preenche | Vem de |
+      |---|---|---|
+      | `${TAG}` no compose.yaml | o próprio arquivo do Compose | seu shell e um arquivo `.env` ao lado dele |
+      | `env_file:` / `environment:` | variáveis dentro do container | aquele arquivo ou o YAML |
+
+      ## Esperando as dependências
+
+      Um `depends_on: [db]` simples só espera o container do db **iniciar**, não o Postgres aceitar conexões. Coloque um `healthcheck` no db e use `condition: service_healthy`, como acima.
+
+      ## Erros comuns
+
+      - `docker compose down -v` quando você queria manter o banco.
+      - Publicar `ports:` em serviços que só outros serviços chamam.
+      - `container_name` fixo ou portas fixas no host num serviço que você quer escalar com `--scale`.

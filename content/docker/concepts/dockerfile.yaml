@@ -1,0 +1,180 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: docker-dockerfile
+spec:
+  trackRef:
+    name: docker
+  unit: images
+  order: 2
+  readingMinutes: 5
+  title:
+    en: Dockerfile
+    pt-BR: Dockerfile
+  summary:
+    en: The recipe for an image, one instruction per step, including multi-stage builds.
+    pt-BR: A receita de uma imagem, uma instrução por passo, incluindo builds multi-stage.
+  related: [docker-image, docker-build-cache, docker-security]
+  body:
+    en: |
+      ## What it is
+
+      A **Dockerfile** lists the steps to build an [image](man:docker-image). `docker build` runs them in order, and each step that changes files becomes a layer.
+
+      ```dockerfile
+      FROM node:22-alpine
+      WORKDIR /app
+      COPY package*.json ./
+      RUN npm ci --omit=dev
+      COPY . .
+      USER node
+      EXPOSE 3000
+      CMD ["node", "server.js"]
+      ```
+
+      ```bash
+      docker build -t api:1.4 .     # "." is the build context sent to the builder
+      ```
+
+      ## The instructions you will use
+
+      | Instruction | Does |
+      |---|---|
+      | `FROM` | starts from a base image |
+      | `WORKDIR` | sets and creates the working folder |
+      | `COPY` | copies files from the build context |
+      | `RUN` | runs a command at build time and saves the result as a layer |
+      | `ENV` | sets an environment variable, also at runtime |
+      | `ARG` | sets a variable only while building (`--build-arg`) |
+      | `USER` | runs the next steps and the container as this user |
+      | `EXPOSE` | documents a port; it does **not** publish it |
+      | `CMD` | the default command, replaced by arguments to `docker run` |
+      | `ENTRYPOINT` | the fixed executable; `CMD` becomes its default arguments |
+      | `HEALTHCHECK` | a command that tells Docker if the app is healthy |
+
+      ## CMD vs ENTRYPOINT
+
+      ```dockerfile
+      ENTRYPOINT ["curl", "-s"]
+      CMD ["https://example.com"]
+      ```
+
+      `docker run img` runs `curl -s https://example.com`, and `docker run img https://acme.io` runs `curl -s https://acme.io`. Use `CMD` alone for apps; add `ENTRYPOINT` when the image *is* a command.
+
+      Always prefer the **exec form** (`["node", "server.js"]`). The shell form (`CMD node server.js`) wraps your app in `/bin/sh -c`, which swallows stop signals. See [the lifecycle](man:docker-lifecycle).
+
+      ## Multi-stage builds
+
+      Build with every tool you need, then copy only the result into a small final image:
+
+      ```dockerfile
+      FROM golang:1.26 AS build
+      WORKDIR /src
+      COPY . .
+      RUN CGO_ENABLED=0 go build -o /out/api .
+
+      FROM gcr.io/distroless/static
+      COPY --from=build /out/api /api
+      USER nonroot
+      ENTRYPOINT ["/api"]
+      ```
+
+      The compiler and the source code stay in the `build` stage and never ship. Images go from about 1 GB to about 10 MB.
+
+      ## .dockerignore
+
+      Everything in the build context is sent to the builder and can end up in a `COPY . .`. Keep it small and safe:
+
+      ```text
+      .git
+      node_modules
+      .env
+      *.log
+      ```
+
+      ## Common mistakes
+
+      - `COPY . .` before installing dependencies, so every code change reinstalls everything. See [build cache](man:docker-build-cache).
+      - Secrets in `ARG` or `ENV`: they stay in the image history.
+      - Thinking `EXPOSE` makes a port reachable. Publishing is `docker run -p`.
+    pt-BR: |
+      ## O que é
+
+      Um **Dockerfile** lista os passos para construir uma [imagem](man:docker-image). O `docker build` roda os passos em ordem, e cada passo que muda arquivos vira uma camada.
+
+      ```dockerfile
+      FROM node:22-alpine
+      WORKDIR /app
+      COPY package*.json ./
+      RUN npm ci --omit=dev
+      COPY . .
+      USER node
+      EXPOSE 3000
+      CMD ["node", "server.js"]
+      ```
+
+      ```bash
+      docker build -t api:1.4 .     # "." é o contexto de build enviado ao builder
+      ```
+
+      ## As instruções que você vai usar
+
+      | Instrução | Faz |
+      |---|---|
+      | `FROM` | começa a partir de uma imagem base |
+      | `WORKDIR` | define e cria a pasta de trabalho |
+      | `COPY` | copia arquivos do contexto de build |
+      | `RUN` | roda um comando durante o build e salva o resultado como camada |
+      | `ENV` | define uma variável de ambiente, também em execução |
+      | `ARG` | define uma variável só durante o build (`--build-arg`) |
+      | `USER` | roda os próximos passos e o container como este usuário |
+      | `EXPOSE` | documenta uma porta; **não** publica |
+      | `CMD` | o comando padrão, substituído pelos argumentos do `docker run` |
+      | `ENTRYPOINT` | o executável fixo; o `CMD` vira os argumentos padrão dele |
+      | `HEALTHCHECK` | um comando que diz ao Docker se o app está saudável |
+
+      ## CMD vs ENTRYPOINT
+
+      ```dockerfile
+      ENTRYPOINT ["curl", "-s"]
+      CMD ["https://example.com"]
+      ```
+
+      `docker run img` roda `curl -s https://example.com`, e `docker run img https://acme.io` roda `curl -s https://acme.io`. Use só `CMD` para apps; acrescente `ENTRYPOINT` quando a imagem *é* um comando.
+
+      Prefira sempre o **formato exec** (`["node", "server.js"]`). O formato shell (`CMD node server.js`) embrulha o app num `/bin/sh -c`, que engole os sinais de parada. Veja [o ciclo de vida](man:docker-lifecycle).
+
+      ## Builds multi-stage
+
+      Construa com todas as ferramentas que precisar e copie só o resultado para uma imagem final pequena:
+
+      ```dockerfile
+      FROM golang:1.26 AS build
+      WORKDIR /src
+      COPY . .
+      RUN CGO_ENABLED=0 go build -o /out/api .
+
+      FROM gcr.io/distroless/static
+      COPY --from=build /out/api /api
+      USER nonroot
+      ENTRYPOINT ["/api"]
+      ```
+
+      O compilador e o código-fonte ficam no estágio `build` e nunca vão para produção. A imagem sai de cerca de 1 GB para cerca de 10 MB.
+
+      ## .dockerignore
+
+      Tudo no contexto de build é enviado ao builder e pode acabar num `COPY . .`. Mantenha o contexto pequeno e seguro:
+
+      ```text
+      .git
+      node_modules
+      .env
+      *.log
+      ```
+
+      ## Erros comuns
+
+      - `COPY . .` antes de instalar as dependências, então toda mudança de código reinstala tudo. Veja [cache de build](man:docker-build-cache).
+      - Segredos em `ARG` ou `ENV`: eles ficam no histórico da imagem.
+      - Achar que `EXPOSE` deixa a porta acessível. Quem publica é o `docker run -p`.

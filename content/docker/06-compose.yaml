@@ -10,6 +10,7 @@ spec:
   title:
     en: Docker Compose
     pt-BR: Docker Compose
+  concepts: [docker-compose]
   exercises:
     - id: compose-up
       type: build

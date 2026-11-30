@@ -6,10 +6,11 @@ spec:
   trackRef:
     name: docker
   unit: images
-  order: 2
+  order: 4
   title:
     en: Smaller images
     pt-BR: Imagens menores
+  concepts: [docker-dockerfile, docker-build-cache]
   exercises:
     - id: why-multi-stage
       type: choice

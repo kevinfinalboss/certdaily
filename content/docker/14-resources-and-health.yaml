@@ -1,0 +1,93 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: docker-resources-and-health
+spec:
+  trackRef:
+    name: docker
+  unit: production
+  order: 2
+  title:
+    en: Limits, health and logs
+    pt-BR: Limites, saúde e logs
+  concepts: [docker-in-production]
+  exercises:
+    - id: limits
+      type: build
+      prompt:
+        en: Run api limited to 512 MB of memory and one CPU.
+        pt-BR: Rode o api limitado a 512 MB de memória e uma CPU.
+      tokens: ["docker", "run", "-d", "--memory=512m", "--cpus=1", "api:1.4", "--shm-size=512m", "--cpu-shares=1"]
+      answerTokens: ["docker", "run", "-d", "--memory=512m", "--cpus=1", "api:1.4"]
+      explanation:
+        en: "Without limits one container can starve the whole host. Over the memory limit the kernel kills it (exit 137); CPU is only throttled."
+        pt-BR: "Sem limites, um container pode deixar o host inteiro sem recursos. Acima do limite de memória o kernel mata o processo (saída 137); a CPU só é desacelerada."
+    - id: healthcheck
+      type: fill
+      prompt:
+        en: Mark the container unhealthy when its HTTP endpoint stops answering.
+        pt-BR: Marque o container como unhealthy quando o endpoint HTTP parar de responder.
+      before: "HEALTHCHECK --interval=30s"
+      after: "curl -f http://localhost:8080/healthz || exit 1"
+      options:
+        - en: CMD
+        - en: RUN
+        - en: ENTRYPOINT
+        - en: EXEC
+      answer: 0
+      explanation:
+        en: "`docker ps` then shows `healthy` or `unhealthy`, and Compose can wait for it with `condition: service_healthy`."
+        pt-BR: "O `docker ps` passa a mostrar `healthy` ou `unhealthy`, e o Compose pode esperar por isso com `condition: service_healthy`."
+    - id: unhealthy-restart
+      type: choice
+      prompt:
+        en: A plain `docker run` container turns unhealthy. What does Docker do?
+        pt-BR: Um container de um `docker run` comum fica unhealthy. O que o Docker faz?
+      options:
+        - en: Nothing on its own; it only reports the status
+          pt-BR: Nada por conta própria; ele só informa o status
+        - en: Restarts it immediately
+          pt-BR: Reinicia na hora
+        - en: Deletes it
+          pt-BR: Apaga o container
+        - en: Stops sending it traffic
+          pt-BR: Para de mandar tráfego para ele
+      answer: 0
+      explanation:
+        en: "Standalone Docker just records the status. Orchestrators act on it: Swarm replaces the task, and Kubernetes uses its own probes."
+        pt-BR: "O Docker sozinho só registra o status. Os orquestradores agem: o Swarm substitui a tarefa, e o Kubernetes usa as próprias probes."
+    - id: log-rotation
+      type: choice
+      prompt:
+        en: The disk filled up with one container's logs. What prevents it?
+        pt-BR: O disco encheu com os logs de um container. O que evita isso?
+      options:
+        - en: "Rotating the json-file logs with --log-opt max-size=10m --log-opt max-file=3"
+          pt-BR: "Rotacionar os logs json-file com --log-opt max-size=10m --log-opt max-file=3"
+        - en: docker logs --tail 100
+        - en: Writing logs to /tmp
+          pt-BR: Escrever os logs em /tmp
+        - en: Restarting the container every day
+          pt-BR: Reiniciar o container todo dia
+      answer: 0
+      explanation:
+        en: "The default json-file driver keeps everything forever. Set rotation per container or for the whole daemon in daemon.json."
+        pt-BR: "O driver padrão json-file guarda tudo para sempre. Configure a rotação por container ou para o daemon inteiro no daemon.json."
+    - id: stdout
+      type: choice
+      prompt:
+        en: Where should an app in a container write its logs?
+        pt-BR: Onde um app dentro de um container deve escrever os logs?
+      options:
+        - en: To stdout and stderr
+          pt-BR: Em stdout e stderr
+        - en: To a file in /var/log
+          pt-BR: Num arquivo em /var/log
+        - en: To a volume shared with the host
+          pt-BR: Num volume compartilhado com o host
+        - en: Nowhere, containers have no logs
+          pt-BR: Em lugar nenhum, containers não têm logs
+      answer: 0
+      explanation:
+        en: "Docker captures stdout and stderr, which is what `docker logs` and every log collector read. Files inside the container are invisible to them."
+        pt-BR: "O Docker captura stdout e stderr, que é o que o `docker logs` e todo coletor de logs leem. Arquivos dentro do container ficam invisíveis para eles."

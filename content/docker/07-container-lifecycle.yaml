@@ -1,0 +1,93 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: docker-container-lifecycle
+spec:
+  trackRef:
+    name: docker
+  unit: basics
+  order: 2
+  title:
+    en: Lifecycle and signals
+    pt-BR: Ciclo de vida e sinais
+  concepts: [docker-lifecycle]
+  exercises:
+    - id: stop-vs-kill
+      type: choice
+      prompt:
+        en: What does `docker stop web` do?
+        pt-BR: O que o `docker stop web` faz?
+      options:
+        - en: Sends SIGTERM, waits 10 seconds, then sends SIGKILL
+          pt-BR: Manda SIGTERM, espera 10 segundos e depois manda SIGKILL
+        - en: Sends SIGKILL right away
+          pt-BR: Manda SIGKILL na hora
+        - en: Pauses the processes so they can resume later
+          pt-BR: Pausa os processos para continuarem depois
+        - en: Deletes the container
+          pt-BR: Apaga o container
+      answer: 0
+      explanation:
+        en: "`stop` gives the app a chance to shut down cleanly; change the wait with `-t`. `docker kill` sends SIGKILL immediately."
+        pt-BR: "O `stop` dá à aplicação a chance de desligar direito; mude a espera com `-t`. O `docker kill` manda SIGKILL na hora."
+    - id: exit-code
+      type: choice
+      prompt:
+        en: A container exited with code 137. What most likely happened?
+        pt-BR: Um container saiu com código 137. O que provavelmente aconteceu?
+      options:
+        - en: It was killed with SIGKILL, often for running out of memory
+          pt-BR: Foi morto com SIGKILL, muitas vezes por falta de memória
+        - en: The command was not found in the image
+          pt-BR: O comando não existe na imagem
+        - en: It shut down cleanly
+          pt-BR: Ele desligou normalmente
+        - en: The image could not be pulled
+          pt-BR: Não deu para baixar a imagem
+      answer: 0
+      explanation:
+        en: "128 + 9 (SIGKILL) = 137. Check `docker inspect -f '{{.State.OOMKilled}}' web`. A clean stop with SIGTERM gives 143, and 127 means command not found."
+        pt-BR: "128 + 9 (SIGKILL) = 137. Confira com `docker inspect -f '{{.State.OOMKilled}}' web`. Um stop limpo com SIGTERM dá 143, e 127 é comando não encontrado."
+    - id: restart-policy
+      type: fill
+      prompt:
+        en: Restart the container after crashes and after the host reboots, unless you stopped it yourself.
+        pt-BR: Reinicie o container depois de falhas e depois de o host reiniciar, a não ser que você mesmo tenha parado.
+      before: docker run -d --restart
+      after: nginx
+      options:
+        - en: unless-stopped
+        - en: on-failure
+        - en: "no"
+        - en: always
+      answer: 0
+      explanation:
+        en: "`on-failure` only restarts on a non-zero exit. `always` also brings back a container you stopped by hand when the daemon restarts."
+        pt-BR: "`on-failure` só reinicia quando a saída não é zero. `always` também traz de volta um container que você parou na mão quando o daemon reinicia."
+    - id: pid1
+      type: bug
+      prompt:
+        en: "`docker stop` always takes 10 seconds with this image. Tap the line that causes it."
+        pt-BR: "O `docker stop` sempre leva 10 segundos com esta imagem. Toque na linha que causa isso."
+      file: Dockerfile
+      lines:
+        - "FROM node:22-alpine"
+        - "WORKDIR /app"
+        - "COPY . ."
+        - "RUN npm ci --omit=dev"
+        - "USER node"
+        - "CMD npm start"
+      answer: 5
+      explanation:
+        en: "The shell form runs `/bin/sh -c npm start`, and the shell does not pass SIGTERM on to your app. Use the exec form, `CMD [\"node\", \"server.js\"]`, or run with `--init`."
+        pt-BR: "O formato shell roda `/bin/sh -c npm start`, e o shell não repassa o SIGTERM para a sua aplicação. Use o formato exec, `CMD [\"node\", \"server.js\"]`, ou rode com `--init`."
+    - id: remove-on-exit
+      type: build
+      prompt:
+        en: Open an interactive shell in an alpine container that is removed when you exit.
+        pt-BR: Abra um shell interativo num container alpine que é apagado quando você sair.
+      tokens: ["docker", "run", "--rm", "-it", "alpine", "sh", "-d", "exec"]
+      answerTokens: ["docker", "run", "--rm", "-it", "alpine", "sh"]
+      explanation:
+        en: "`-it` attaches your keyboard and a terminal; `--rm` deletes the container on exit, so throwaway shells do not pile up in `docker ps -a`."
+        pt-BR: "`-it` conecta o teclado e um terminal; `--rm` apaga o container ao sair, então shells descartáveis não se acumulam no `docker ps -a`."

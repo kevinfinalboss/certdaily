@@ -1,0 +1,148 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: docker-container
+spec:
+  trackRef:
+    name: docker
+  unit: basics
+  order: 1
+  readingMinutes: 4
+  title:
+    en: Container
+    pt-BR: Container
+  summary:
+    en: An isolated process that runs from an image and shares the host's kernel.
+    pt-BR: Um processo isolado que roda a partir de uma imagem e compartilha o kernel do host.
+  related: [docker-image, docker-lifecycle, docker-storage]
+  body:
+    en: |
+      ## What it is
+
+      A **container** is a normal Linux process that the kernel isolates from the rest of the machine. It sees its own files, its own network and its own process list, and it can be limited in CPU and memory.
+
+      Two kernel features do the work:
+
+      - **namespaces** decide what the process can *see*: files, network, processes, hostname;
+      - **cgroups** decide how much it can *use*: CPU, memory, I/O.
+
+      ## Containers are not small VMs
+
+      ```diagram
+      title: Virtual machines vs containers
+      nodes:
+        - {id: va, icon: process, label: app A, at: [0, 0]}
+        - {id: vb, icon: process, label: app B, at: [1, 0]}
+        - {id: ga, icon: node, label: guest OS, note: own kernel, at: [0, 1]}
+        - {id: gb, icon: node, label: guest OS, note: own kernel, at: [1, 1]}
+        - {id: hv, icon: cluster, label: hypervisor, at: [0.5, 2]}
+        - {id: ca, icon: container, label: app A, at: [2.4, 0.5]}
+        - {id: cb, icon: container, label: app B, at: [3.4, 0.5]}
+        - {id: de, icon: process, label: Docker Engine, at: [2.9, 2]}
+        - {id: host, icon: node, label: host kernel, note: Linux, at: [1.7, 3.2]}
+      groups:
+        - {label: virtual machines, nodes: [va, vb, ga, gb, hv]}
+        - {label: containers, nodes: [ca, cb, de]}
+      edges:
+        - {from: va, to: ga}
+        - {from: vb, to: gb}
+        - {from: ga, to: hv}
+        - {from: gb, to: hv}
+        - {from: hv, to: host}
+        - {from: ca, to: de}
+        - {from: cb, to: de}
+        - {from: de, to: host}
+      caption: Each VM boots its own kernel. Containers are processes on the host kernel, so they start in milliseconds and use far less memory.
+      ```
+
+      The flip side: a container can only run software for the host's kernel. Linux containers need a Linux kernel, which is why Docker Desktop runs a small Linux VM on macOS and Windows.
+
+      ## Your first commands
+
+      ```bash
+      docker run -d --name web -p 8080:80 nginx   # create and start
+      docker ps                                   # running containers
+      docker ps -a                                # including stopped ones
+      docker logs -f web                          # follow the output
+      docker exec -it web sh                      # a shell inside
+      docker rm -f web                            # stop and delete
+      ```
+
+      ## One process per container
+
+      A container lives as long as its main process (PID 1). When it exits, the container stops. Run one service per container, such as the web server or the database, and connect them over a [network](man:docker-network).
+
+      ## Containers are disposable
+
+      Anything written inside a container goes to a thin writable layer that is deleted with it. Data that must survive goes in a [volume](man:docker-storage), and configuration comes in through environment variables or mounted files.
+
+      ## Common mistakes
+
+      - Treating a container like a server: installing tools with `exec` and expecting them to survive a recreate.
+      - Running several services under a process manager inside one container.
+      - Storing data in the container's filesystem.
+    pt-BR: |
+      ## O que é
+
+      Um **container** é um processo Linux comum que o kernel isola do resto da máquina. Ele enxerga os próprios arquivos, a própria rede e a própria lista de processos, e pode ter CPU e memória limitadas.
+
+      Dois recursos do kernel fazem o trabalho:
+
+      - **namespaces** decidem o que o processo *enxerga*: arquivos, rede, processos, hostname;
+      - **cgroups** decidem quanto ele pode *usar*: CPU, memória, I/O.
+
+      ## Containers não são VMs pequenas
+
+      ```diagram
+      title: Máquinas virtuais vs containers
+      nodes:
+        - {id: va, icon: process, label: app A, at: [0, 0]}
+        - {id: vb, icon: process, label: app B, at: [1, 0]}
+        - {id: ga, icon: node, label: SO convidado, note: kernel próprio, at: [0, 1]}
+        - {id: gb, icon: node, label: SO convidado, note: kernel próprio, at: [1, 1]}
+        - {id: hv, icon: cluster, label: hypervisor, at: [0.5, 2]}
+        - {id: ca, icon: container, label: app A, at: [2.4, 0.5]}
+        - {id: cb, icon: container, label: app B, at: [3.4, 0.5]}
+        - {id: de, icon: process, label: Docker Engine, at: [2.9, 2]}
+        - {id: host, icon: node, label: kernel do host, note: Linux, at: [1.7, 3.2]}
+      groups:
+        - {label: máquinas virtuais, nodes: [va, vb, ga, gb, hv]}
+        - {label: containers, nodes: [ca, cb, de]}
+      edges:
+        - {from: va, to: ga}
+        - {from: vb, to: gb}
+        - {from: ga, to: hv}
+        - {from: gb, to: hv}
+        - {from: hv, to: host}
+        - {from: ca, to: de}
+        - {from: cb, to: de}
+        - {from: de, to: host}
+      caption: Cada VM sobe o próprio kernel. Containers são processos no kernel do host, então iniciam em milissegundos e usam muito menos memória.
+      ```
+
+      O outro lado: um container só roda software feito para o kernel do host. Containers Linux precisam de um kernel Linux, e é por isso que o Docker Desktop roda uma pequena VM Linux no macOS e no Windows.
+
+      ## Seus primeiros comandos
+
+      ```bash
+      docker run -d --name web -p 8080:80 nginx   # cria e inicia
+      docker ps                                   # containers rodando
+      docker ps -a                                # incluindo os parados
+      docker logs -f web                          # acompanha a saída
+      docker exec -it web sh                      # um shell lá dentro
+      docker rm -f web                            # para e apaga
+      ```
+
+      ## Um processo por container
+
+      Um container vive enquanto o processo principal (PID 1) vive. Quando ele sai, o container para. Rode um serviço por container, como o servidor web ou o banco, e conecte os dois por uma [rede](man:docker-network).
+
+      ## Containers são descartáveis
+
+      O que é gravado dentro de um container vai para uma camada fina e gravável que é apagada junto com ele. Dados que precisam sobreviver vão num [volume](man:docker-storage), e a configuração entra por variáveis de ambiente ou arquivos montados.
+
+      ## Erros comuns
+
+      - Tratar o container como um servidor: instalar ferramentas com `exec` e esperar que sobrevivam quando ele for recriado.
+      - Rodar vários serviços com um gerenciador de processos dentro de um container só.
+      - Guardar dados no sistema de arquivos do container.

@@ -1,0 +1,146 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: docker-security
+spec:
+  trackRef:
+    name: docker
+  unit: production
+  order: 1
+  readingMinutes: 5
+  title:
+    en: Container security
+    pt-BR: Segurança de containers
+  summary:
+    en: The defaults that make a container hard to abuse, from the image to the run flags.
+    pt-BR: Os padrões que tornam um container difícil de explorar, da imagem às flags do run.
+  related: [docker-dockerfile, docker-registry, docker-in-production]
+  body:
+    en: |
+      ## The idea
+
+      Containers isolate processes, but they share the host kernel, and by default the process inside runs as **root**. Every setting below shrinks what an attacker gets if your app has a bug.
+
+      ## In the image
+
+      **Run as a regular user.**
+
+      ```dockerfile
+      RUN addgroup -S app && adduser -S app -G app
+      USER app
+      ```
+
+      **Start from a small base.** Fewer packages means fewer vulnerabilities. `alpine`, `*-slim` and distroless images ship without shells and package managers you do not need. A [multi-stage build](man:docker-dockerfile) keeps compilers out.
+
+      **Never bake secrets in.** `ARG`, `ENV` and copied files stay in the image history (`docker image history --no-trunc`). For build-time secrets use a secret mount:
+
+      ```dockerfile
+      RUN --mount=type=secret,id=npmrc,target=/root/.npmrc npm ci
+      ```
+
+      ```bash
+      docker build --secret id=npmrc,src=$HOME/.npmrc -t api .
+      ```
+
+      **Pin and scan.** Pin base images by version or digest, and scan in CI:
+
+      ```bash
+      docker scout cves api:1.4      # or: trivy image api:1.4
+      ```
+
+      ## When running
+
+      ```bash
+      docker run -d \
+        --read-only --tmpfs /tmp \
+        --cap-drop ALL \
+        --security-opt no-new-privileges \
+        --memory 512m --pids-limit 200 \
+        api:1.4
+      ```
+
+      | Flag | Protects against |
+      |---|---|
+      | `--read-only` | an attacker writing tools or changing your code |
+      | `--cap-drop ALL` | using kernel privileges root has inside the container |
+      | `no-new-privileges` | gaining privileges through setuid programs |
+      | `--memory`, `--pids-limit` | one container exhausting the host |
+
+      ## The two big mistakes
+
+      | Never | Because |
+      |---|---|
+      | `--privileged` | it removes nearly every isolation; the container can reach host devices |
+      | `-v /var/run/docker.sock:…` | whoever controls the socket controls Docker, which is root on the host |
+
+      ## A short checklist
+
+      - Non-root `USER` in every image.
+      - Small, pinned base image; rebuild often to pick up patches.
+      - No secrets in the image or in `docker inspect` output.
+      - Scanner in CI that fails on critical vulnerabilities.
+      - `--read-only`, `--cap-drop ALL` and limits when running.
+    pt-BR: |
+      ## A ideia
+
+      Containers isolam processos, mas compartilham o kernel do host, e por padrão o processo lá dentro roda como **root**. Cada configuração abaixo diminui o que um atacante consegue se o seu app tiver uma falha.
+
+      ## Na imagem
+
+      **Rode como um usuário comum.**
+
+      ```dockerfile
+      RUN addgroup -S app && adduser -S app -G app
+      USER app
+      ```
+
+      **Comece de uma base pequena.** Menos pacotes significa menos vulnerabilidades. Imagens `alpine`, `*-slim` e distroless vêm sem shell e sem gerenciador de pacotes que você não precisa. Um [build multi-stage](man:docker-dockerfile) deixa os compiladores de fora.
+
+      **Nunca coloque segredos na imagem.** `ARG`, `ENV` e arquivos copiados ficam no histórico da imagem (`docker image history --no-trunc`). Para segredos de build, use um secret mount:
+
+      ```dockerfile
+      RUN --mount=type=secret,id=npmrc,target=/root/.npmrc npm ci
+      ```
+
+      ```bash
+      docker build --secret id=npmrc,src=$HOME/.npmrc -t api .
+      ```
+
+      **Fixe versões e escaneie.** Fixe a imagem base por versão ou digest, e escaneie no CI:
+
+      ```bash
+      docker scout cves api:1.4      # ou: trivy image api:1.4
+      ```
+
+      ## Na hora de rodar
+
+      ```bash
+      docker run -d \
+        --read-only --tmpfs /tmp \
+        --cap-drop ALL \
+        --security-opt no-new-privileges \
+        --memory 512m --pids-limit 200 \
+        api:1.4
+      ```
+
+      | Flag | Protege contra |
+      |---|---|
+      | `--read-only` | um atacante gravar ferramentas ou alterar o seu código |
+      | `--cap-drop ALL` | usar privilégios do kernel que o root tem dentro do container |
+      | `no-new-privileges` | ganhar privilégios por programas setuid |
+      | `--memory`, `--pids-limit` | um container esgotar o host |
+
+      ## Os dois grandes erros
+
+      | Nunca | Porque |
+      |---|---|
+      | `--privileged` | tira quase todo o isolamento; o container alcança os dispositivos do host |
+      | `-v /var/run/docker.sock:…` | quem controla o socket controla o Docker, o que equivale a root no host |
+
+      ## Um checklist curto
+
+      - `USER` não root em toda imagem.
+      - Imagem base pequena e fixada; reconstrua com frequência para receber correções.
+      - Nenhum segredo na imagem ou na saída do `docker inspect`.
+      - Scanner no CI que falha em vulnerabilidades críticas.
+      - `--read-only`, `--cap-drop ALL` e limites na hora de rodar.

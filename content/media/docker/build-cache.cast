@@ -1,0 +1,30 @@
+# title: ~/shop/api — docker build
+# rows: 16
+$ docker build -t api .
+@0.4
+ => [1/5] FROM docker.io/library/node:22-alpine           [dim]3.1s[/]
+@0.3
+ => [2/5] WORKDIR /app                                    [dim]0.1s[/]
+@0.3
+ => [3/5] COPY package*.json ./                           [dim]0.0s[/]
+@0.4
+ => [4/5] RUN npm ci                                     [amber]35.4s[/]
+@2.2
+ => [5/5] COPY . .                                        [dim]0.2s[/]
+@0.3
+[green]Built api in 39.8s[/]
+@1.5
+$ echo "// fix typo" >> src/routes.js
+@0.6
+$ docker build -t api .
+@0.4
+ => [blue]CACHED[/] [2/5] WORKDIR /app
+@0.15
+ => [blue]CACHED[/] [3/5] COPY package*.json ./
+@0.15
+ => [blue]CACHED[/] [4/5] RUN npm ci
+@0.4
+ => [5/5] COPY . .                                        [dim]0.2s[/]
+@0.3
+[green]Built api in 1.4s[/]
+@2.5

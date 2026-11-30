@@ -5,11 +5,12 @@ metadata:
 spec:
   trackRef:
     name: docker
-  unit: basics
-  order: 3
+  unit: networking
+  order: 1
   title:
     en: Container networks
     pt-BR: Redes entre containers
+  concepts: [docker-network]
   exercises:
     - id: create-network
       type: build

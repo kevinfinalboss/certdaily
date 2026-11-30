@@ -1,0 +1,94 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: docker-security
+spec:
+  trackRef:
+    name: docker
+  unit: production
+  order: 1
+  title:
+    en: Container security
+    pt-BR: Segurança de containers
+  concepts: [docker-security]
+  exercises:
+    - id: non-root
+      type: bug
+      prompt:
+        en: The security review flagged this image. Tap the line that is missing.
+        pt-BR: A revisão de segurança barrou esta imagem. Toque na linha que deveria mudar.
+      file: Dockerfile
+      lines:
+        - "FROM python:3.13-slim"
+        - "WORKDIR /app"
+        - "COPY requirements.txt ."
+        - "RUN pip install --no-cache-dir -r requirements.txt"
+        - "COPY . ."
+        - "USER root"
+        - "CMD [\"gunicorn\", \"app:app\"]"
+      answer: 5
+      explanation:
+        en: "The app runs as root, so a bug in it can do anything root can in the container. Create a user and switch to it: `RUN useradd -r app` then `USER app`."
+        pt-BR: "O app roda como root, então uma falha nele pode fazer tudo o que o root faz no container. Crie um usuário e troque para ele: `RUN useradd -r app` e depois `USER app`."
+    - id: build-secret
+      type: choice
+      prompt:
+        en: The build needs a private npm token. What is the safe way to pass it?
+        pt-BR: O build precisa de um token privado do npm. Qual o jeito seguro de passar?
+      options:
+        - en: "RUN --mount=type=secret,id=npmrc with docker build --secret"
+          pt-BR: "RUN --mount=type=secret,id=npmrc com docker build --secret"
+        - en: ARG NPM_TOKEN and --build-arg
+          pt-BR: ARG NPM_TOKEN e --build-arg
+        - en: ENV NPM_TOKEN in the Dockerfile
+          pt-BR: ENV NPM_TOKEN no Dockerfile
+        - en: COPY .npmrc and delete it in the next step
+          pt-BR: COPY .npmrc e apagar no passo seguinte
+      answer: 0
+      explanation:
+        en: "Build args, ENV and copied files end up in the image or its history. A secret mount is only visible during that one `RUN`."
+        pt-BR: "Build args, ENV e arquivos copiados acabam na imagem ou no histórico dela. Um secret mount só existe durante aquele `RUN`."
+    - id: docker-sock
+      type: choice
+      prompt:
+        en: "Why is `-v /var/run/docker.sock:/var/run/docker.sock` dangerous?"
+        pt-BR: "Por que `-v /var/run/docker.sock:/var/run/docker.sock` é perigoso?"
+      options:
+        - en: The container can control Docker, which means root on the host
+          pt-BR: O container passa a controlar o Docker, o que equivale a root no host
+        - en: It slows down the daemon
+          pt-BR: Deixa o daemon mais lento
+        - en: It breaks container networking
+          pt-BR: Quebra a rede dos containers
+        - en: It is only dangerous on Windows
+          pt-BR: Só é perigoso no Windows
+      answer: 0
+      explanation:
+        en: "With the socket, a container can start a privileged container that mounts the host disk. Treat it like `--privileged`: avoid both."
+        pt-BR: "Com o socket, um container consegue subir um container privilegiado que monta o disco do host. Trate como `--privileged`: evite os dois."
+    - id: harden-run
+      type: build
+      prompt:
+        en: Run api with a read-only filesystem and no Linux capabilities.
+        pt-BR: Rode o api com o sistema de arquivos só de leitura e sem capabilities do Linux.
+      tokens: ["docker", "run", "-d", "--read-only", "--cap-drop=ALL", "api:1.4", "--privileged", "--cap-add=ALL"]
+      answerTokens: ["docker", "run", "-d", "--read-only", "--cap-drop=ALL", "api:1.4"]
+      explanation:
+        en: "Most apps need neither. Give a writable `--tmpfs /tmp` if the app writes temporary files, and add back only the capabilities it really uses."
+        pt-BR: "A maioria dos apps não precisa de nenhum dos dois. Dê um `--tmpfs /tmp` gravável se o app escreve arquivos temporários, e devolva só as capabilities que ele realmente usa."
+    - id: scan
+      type: choice
+      prompt:
+        en: How do you find known vulnerabilities in the packages of an image?
+        pt-BR: Como achar vulnerabilidades conhecidas nos pacotes de uma imagem?
+      options:
+        - en: Scan it, for example with docker scout cves or trivy image
+          pt-BR: Escaneando, por exemplo com docker scout cves ou trivy image
+        - en: docker inspect
+        - en: docker image history
+        - en: Running it with --read-only
+          pt-BR: Rodando com --read-only
+      answer: 0
+      explanation:
+        en: "Scanners compare the packages in each layer to vulnerability databases. Run them in CI and rebuild often, so base image patches reach you."
+        pt-BR: "Os scanners comparam os pacotes de cada camada com bases de vulnerabilidades. Rode no CI e reconstrua com frequência, para as correções da imagem base chegarem até você."

@@ -1,0 +1,152 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: docker-network
+spec:
+  trackRef:
+    name: docker
+  unit: networking
+  order: 1
+  readingMinutes: 5
+  title:
+    en: Container networking
+    pt-BR: Rede de containers
+  summary:
+    en: How containers find each other by name and how a port on the host reaches a container.
+    pt-BR: Como containers se acham pelo nome e como uma porta do host chega a um container.
+  related: [docker-compose, docker-container]
+  body:
+    en: |
+      ## Two different questions
+
+      1. How do containers talk **to each other**? Through a Docker network, by container name.
+      2. How does the **outside** reach a container? Through a published port on the host.
+
+      ```diagram
+      nodes:
+        - {id: user, icon: browser, label: your browser, at: [0, 0]}
+        - {id: port, icon: gateway, label: host :8080, note: "-p 8080:80", at: [1.3, 0]}
+        - {id: web, icon: container, label: web, note: ":80", at: [2.6, 0]}
+        - {id: api, icon: container, label: api, note: ":3000", at: [2.6, 1.3]}
+        - {id: db, icon: database, label: db, note: ":5432", at: [3.9, 1.3]}
+      groups:
+        - {label: network shop, icon: namespace, nodes: [web, api, db]}
+      edges:
+        - {id: in, from: user, to: port, label: http}
+        - {id: fwd, from: port, to: web}
+        - {id: call, from: web, to: api, label: "http://api:3000"}
+        - {id: sql, from: api, to: db, label: "db:5432"}
+      steps:
+        - caption: "Your browser opens localhost:8080. Docker forwards that host port to port 80 of web."
+          flows: [in, fwd]
+        - caption: "Inside network shop, web calls api by its name. Docker's built-in DNS answers with api's IP."
+          flows: [call]
+        - caption: "api reaches db the same way. db publishes no port, so nothing outside the network can reach it."
+          flows: [sql]
+          states: {db: ok}
+      ```
+
+      ## Networks and DNS
+
+      ```bash
+      docker network create shop
+      docker run -d --name db  --network shop postgres:17
+      docker run -d --name api --network shop -e DB_HOST=db api:1.4
+      ```
+
+      On a network you create, every container is reachable by its **name**. The default `bridge` network, used when you pass no `--network`, does **not** resolve names, which is the classic "works with IPs, not with names" bug.
+
+      Containers on the same network reach each other on **any** port. `-p` is only about the host.
+
+      ## Publishing ports
+
+      | Flag | Means |
+      |---|---|
+      | `-p 8080:80` | host port 8080, on every interface, to container port 80 |
+      | `-p 127.0.0.1:8080:80` | only reachable from the host itself |
+      | `-p 80` | container port 80 on a random host port (see `docker port`) |
+      | `-P` | every `EXPOSE`d port on random host ports |
+
+      `EXPOSE` in a Dockerfile only documents a port. Nothing is reachable from outside until you publish it.
+
+      ## Network drivers
+
+      | Driver | Use |
+      |---|---|
+      | `bridge` | the default: a private network on one host |
+      | `host` | the container shares the host's network stack; no isolation, no `-p` (Linux only) |
+      | `none` | no network at all |
+      | `overlay` | spans several hosts, for Swarm |
+
+      ## Common mistakes
+
+      - Calling `localhost` to reach another container. Inside a container, `localhost` is the container itself.
+      - Publishing a database port to the whole world when only another container needs it.
+      - Relying on container IPs: they change on every recreate.
+    pt-BR: |
+      ## Duas perguntas diferentes
+
+      1. Como containers falam **entre si**? Por uma rede do Docker, pelo nome do container.
+      2. Como o **mundo de fora** chega a um container? Por uma porta publicada no host.
+
+      ```diagram
+      nodes:
+        - {id: user, icon: browser, label: seu navegador, at: [0, 0]}
+        - {id: port, icon: gateway, label: host :8080, note: "-p 8080:80", at: [1.3, 0]}
+        - {id: web, icon: container, label: web, note: ":80", at: [2.6, 0]}
+        - {id: api, icon: container, label: api, note: ":3000", at: [2.6, 1.3]}
+        - {id: db, icon: database, label: db, note: ":5432", at: [3.9, 1.3]}
+      groups:
+        - {label: rede shop, icon: namespace, nodes: [web, api, db]}
+      edges:
+        - {id: in, from: user, to: port, label: http}
+        - {id: fwd, from: port, to: web}
+        - {id: call, from: web, to: api, label: "http://api:3000"}
+        - {id: sql, from: api, to: db, label: "db:5432"}
+      steps:
+        - caption: "Seu navegador abre localhost:8080. O Docker encaminha essa porta do host para a porta 80 do web."
+          flows: [in, fwd]
+        - caption: "Dentro da rede shop, o web chama o api pelo nome. O DNS embutido do Docker responde com o IP do api."
+          flows: [call]
+        - caption: "O api chega ao db do mesmo jeito. O db não publica porta nenhuma, então nada fora da rede consegue alcançá-lo."
+          flows: [sql]
+          states: {db: ok}
+      ```
+
+      ## Redes e DNS
+
+      ```bash
+      docker network create shop
+      docker run -d --name db  --network shop postgres:17
+      docker run -d --name api --network shop -e DB_HOST=db api:1.4
+      ```
+
+      Numa rede criada por você, todo container é acessível pelo **nome**. A rede padrão `bridge`, usada quando você não passa `--network`, **não** resolve nomes, e esse é o clássico bug do "funciona com IP, não com nome".
+
+      Containers na mesma rede se alcançam em **qualquer** porta. O `-p` só diz respeito ao host.
+
+      ## Publicando portas
+
+      | Flag | Significa |
+      |---|---|
+      | `-p 8080:80` | porta 8080 do host, em todas as interfaces, para a porta 80 do container |
+      | `-p 127.0.0.1:8080:80` | só acessível a partir do próprio host |
+      | `-p 80` | porta 80 do container numa porta aleatória do host (veja `docker port`) |
+      | `-P` | todas as portas do `EXPOSE` em portas aleatórias do host |
+
+      O `EXPOSE` no Dockerfile só documenta uma porta. Nada fica acessível de fora até você publicar.
+
+      ## Drivers de rede
+
+      | Driver | Uso |
+      |---|---|
+      | `bridge` | o padrão: uma rede privada num host |
+      | `host` | o container usa a rede do host; sem isolamento, sem `-p` (só no Linux) |
+      | `none` | sem rede nenhuma |
+      | `overlay` | atravessa vários hosts, para o Swarm |
+
+      ## Erros comuns
+
+      - Chamar `localhost` para falar com outro container. Dentro de um container, `localhost` é o próprio container.
+      - Publicar a porta do banco para o mundo inteiro quando só outro container precisa dela.
+      - Depender do IP dos containers: ele muda a cada vez que o container é recriado.

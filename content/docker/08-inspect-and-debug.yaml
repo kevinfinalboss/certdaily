@@ -1,0 +1,78 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: docker-inspect-and-debug
+spec:
+  trackRef:
+    name: docker
+  unit: basics
+  order: 3
+  title:
+    en: Inspect and debug
+    pt-BR: Inspecionar e depurar
+  concepts: [docker-container, docker-lifecycle]
+  exercises:
+    - id: exec-shell
+      type: build
+      prompt:
+        en: Open a shell inside the running container api.
+        pt-BR: Abra um shell dentro do container api, que está rodando.
+      tokens: ["docker", "exec", "-it", "api", "sh", "run", "attach"]
+      answerTokens: ["docker", "exec", "-it", "api", "sh"]
+      explanation:
+        en: "`exec` runs a new process in a running container. `run` would start a new container instead."
+        pt-BR: "`exec` roda um novo processo num container que já está rodando. O `run` criaria um container novo."
+    - id: recent-logs
+      type: fill
+      prompt:
+        en: Show only the last 50 lines of the api logs and keep following.
+        pt-BR: Mostre só as últimas 50 linhas dos logs do api e continue acompanhando.
+      before: docker logs -f
+      after: 50 api
+      options:
+        - en: "--tail"
+        - en: "--since"
+        - en: "-n50"
+        - en: "--head"
+      answer: 0
+      explanation:
+        en: "`--tail 50` skips old output; `--since 10m` filters by time. Both combine with `-f`."
+        pt-BR: "`--tail 50` pula a saída antiga; `--since 10m` filtra por tempo. Os dois combinam com `-f`."
+    - id: inspect-ip
+      type: choice
+      prompt:
+        en: Which command prints the container's IP addresses?
+        pt-BR: Qual comando mostra os endereços IP do container?
+      options:
+        - en: "docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' api"
+        - en: docker ps --ip api
+        - en: docker logs api | grep ip
+        - en: docker network ls api
+      answer: 0
+      explanation:
+        en: "`docker inspect` prints everything Docker knows about the container as JSON; `-f` picks fields with a Go template."
+        pt-BR: "`docker inspect` mostra em JSON tudo o que o Docker sabe do container; `-f` escolhe campos com um template Go."
+    - id: live-usage
+      type: choice
+      prompt:
+        en: The host is slow. Which command shows CPU and memory use per container?
+        pt-BR: O host está lento. Qual comando mostra o uso de CPU e memória de cada container?
+      options:
+        - en: docker stats
+        - en: docker top
+        - en: docker ps -s
+        - en: docker system df
+      answer: 0
+      explanation:
+        en: "`docker stats` streams live usage. `docker top` lists processes inside one container, and `docker system df` shows disk used by images, containers and volumes."
+        pt-BR: "`docker stats` mostra o uso ao vivo. `docker top` lista os processos dentro de um container, e `docker system df` mostra o disco usado por imagens, containers e volumes."
+    - id: copy-out
+      type: build
+      prompt:
+        en: Copy /app/config.yaml out of the api container to the current folder.
+        pt-BR: Copie o /app/config.yaml do container api para a pasta atual.
+      tokens: ["docker", "cp", "api:/app/config.yaml", ".", "exec", "mv"]
+      answerTokens: ["docker", "cp", "api:/app/config.yaml", "."]
+      explanation:
+        en: "`docker cp` works in both directions and even on stopped containers, which helps when a crash leaves you no shell."
+        pt-BR: "`docker cp` funciona nos dois sentidos e até em containers parados, o que ajuda quando um crash não deixa abrir um shell."

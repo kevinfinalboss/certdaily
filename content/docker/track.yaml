@@ -7,25 +7,39 @@ spec:
     en: Docker
     pt-BR: Docker
   description:
-    en: From your first container to production-ready images.
-    pt-BR: Do primeiro container até imagens próprias prontas para produção.
+    en: From your first container to secure, production-ready images and multi-container apps.
+    pt-BR: Do primeiro container até imagens seguras, prontas para produção, e apps com vários containers.
   level: beginner
   locales: [en, pt-BR]
   units:
     - id: basics
       title:
-        en: Basics
-        pt-BR: Fundamentos
+        en: Containers
+        pt-BR: Containers
       description:
-        en: Run, list and connect containers.
-        pt-BR: Rodar, listar e conectar containers.
+        en: Run, stop, inspect and debug containers.
+        pt-BR: Rodar, parar, inspecionar e depurar containers.
     - id: images
       title:
         en: Images
         pt-BR: Imagens
       description:
-        en: Write Dockerfiles and build images.
-        pt-BR: Escrever Dockerfiles e construir imagens.
+        en: Pull, build, tag and ship images, and keep them small and fast to build.
+        pt-BR: Baixar, construir, versionar e publicar imagens, e mantê-las pequenas e rápidas de construir.
+    - id: storage
+      title:
+        en: Data
+        pt-BR: Dados
+      description:
+        en: Keep data beyond the life of a container.
+        pt-BR: Guardar dados além da vida de um container.
+    - id: networking
+      title:
+        en: Networking
+        pt-BR: Rede
+      description:
+        en: Connect containers to each other and to the outside world.
+        pt-BR: Conectar containers entre si e com o mundo de fora.
     - id: compose
       title:
         en: Compose
@@ -33,3 +47,10 @@ spec:
       description:
         en: Run multi-container apps with one file and one command.
         pt-BR: Rode apps com vários containers usando um arquivo e um comando.
+    - id: production
+      title:
+        en: Production
+        pt-BR: Produção
+      description:
+        en: Secure, limit, monitor and troubleshoot containers.
+        pt-BR: Proteger, limitar, monitorar e resolver problemas de containers.

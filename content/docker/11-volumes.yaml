@@ -1,0 +1,90 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: docker-volumes
+spec:
+  trackRef:
+    name: docker
+  unit: storage
+  order: 1
+  title:
+    en: Volumes, bind mounts and tmpfs
+    pt-BR: Volumes, bind mounts e tmpfs
+  concepts: [docker-storage]
+  exercises:
+    - id: data-lost
+      type: choice
+      prompt:
+        en: You ran Postgres without any volume and then `docker rm -f db`. What happened to the data?
+        pt-BR: Você rodou o Postgres sem volume nenhum e depois `docker rm -f db`. O que aconteceu com os dados?
+      options:
+        - en: It is gone with the container's writable layer
+          pt-BR: Sumiram junto com a camada gravável do container
+        - en: It is kept in the image
+          pt-BR: Ficaram guardados na imagem
+        - en: Docker backed it up automatically
+          pt-BR: O Docker fez backup sozinho
+        - en: It is in a volume named db
+          pt-BR: Estão num volume chamado db
+      answer: 0
+      explanation:
+        en: "Writes inside a container go to a layer that is deleted with it. Anything that must survive goes in a volume."
+        pt-BR: "O que é gravado dentro do container vai para uma camada que é apagada junto com ele. Tudo que precisa sobreviver vai num volume."
+    - id: named-volume
+      type: build
+      prompt:
+        en: Run Postgres keeping its data in a named volume called pgdata.
+        pt-BR: Rode o Postgres guardando os dados num volume nomeado chamado pgdata.
+      tokens: ["docker", "run", "-d", "-v", "pgdata:/var/lib/postgresql/data", "postgres:17", "./pgdata:/var/lib/postgresql/data", "--tmpfs"]
+      answerTokens: ["docker", "run", "-d", "-v", "pgdata:/var/lib/postgresql/data", "postgres:17"]
+      explanation:
+        en: "A bare name before the colon is a named volume that Docker manages. A path like `./pgdata` would be a bind mount of a host folder."
+        pt-BR: "Um nome puro antes dos dois-pontos é um volume nomeado que o Docker gerencia. Um caminho como `./pgdata` seria um bind mount de uma pasta do host."
+    - id: which-mount
+      type: choice
+      prompt:
+        en: During development you want code changes on your laptop to show up in the container instantly. What do you use?
+        pt-BR: Durante o desenvolvimento, você quer que as mudanças no código do seu computador apareçam no container na hora. O que usar?
+      options:
+        - en: A bind mount of the project folder
+          pt-BR: Um bind mount da pasta do projeto
+        - en: A named volume
+          pt-BR: Um volume nomeado
+        - en: A tmpfs mount
+          pt-BR: Um mount tmpfs
+        - en: COPY in the Dockerfile
+          pt-BR: COPY no Dockerfile
+      answer: 0
+      explanation:
+        en: "A bind mount shows a host path inside the container, both ways. Named volumes are for data Docker should manage, and tmpfs lives only in memory."
+        pt-BR: "Um bind mount mostra um caminho do host dentro do container, nos dois sentidos. Volumes nomeados são para dados que o Docker gerencia, e tmpfs vive só na memória."
+    - id: read-only
+      type: fill
+      prompt:
+        en: Mount the nginx config folder so the container cannot change it.
+        pt-BR: Monte a pasta de configuração do nginx de forma que o container não possa alterar.
+      before: docker run -d -v ./conf:/etc/nginx/conf.d
+      after: nginx
+      options:
+        - en: ":ro"
+        - en: ":rw"
+        - en: ":z"
+        - en: ":tmp"
+      answer: 0
+      explanation:
+        en: "`:ro` makes the mount read-only inside the container. It is a cheap way to limit what a compromised app can touch."
+        pt-BR: "`:ro` deixa o mount só de leitura dentro do container. É um jeito barato de limitar o que um app comprometido consegue mexer."
+    - id: volume-cleanup
+      type: choice
+      prompt:
+        en: Which command deletes volumes no container uses anymore?
+        pt-BR: Qual comando apaga os volumes que nenhum container usa mais?
+      options:
+        - en: docker volume prune
+        - en: docker rm -v
+        - en: docker image prune
+        - en: docker volume ls -q
+      answer: 0
+      explanation:
+        en: "`docker volume prune` removes unused volumes, and with them their data, so check `docker volume ls` first."
+        pt-BR: "`docker volume prune` remove volumes sem uso, e com eles os dados, então confira o `docker volume ls` antes."

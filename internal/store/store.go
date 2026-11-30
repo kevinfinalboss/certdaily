@@ -205,23 +205,11 @@ func (s *Store) CompleteAttempt(ctx context.Context, attemptID, userID string, x
 			return ErrAlreadyCompleted
 		}
 
-		u := User{ID: userID}
-		if err := tx.QueryRow(ctx,
-			`SELECT xp, streak, longest_streak, last_active_date FROM users WHERE id = $1 FOR UPDATE`, userID).
-			Scan(&u.XP, &u.Streak, &u.LongestStreak, &u.LastActiveDate); err != nil {
+		u, extended, err := awardXP(ctx, tx, userID, xp, today)
+		if err != nil {
 			return err
 		}
-
-		u.Streak, c.StreakExtended = learning.NextStreak(u.Streak, u.LastActiveDate, today)
-		u.LongestStreak = max(u.LongestStreak, u.Streak)
-		u.XP += int64(xp)
-		u.LastActiveDate = &today
-
-		if _, err := tx.Exec(ctx,
-			`UPDATE users SET xp = $2, streak = $3, longest_streak = $4, last_active_date = $5 WHERE id = $1`,
-			userID, u.XP, u.Streak, u.LongestStreak, today); err != nil {
-			return err
-		}
+		c.StreakExtended = extended
 		if _, err := tx.Exec(ctx,
 			`UPDATE lesson_attempts SET completed_at = now(), xp_awarded = $2 WHERE id = $1::uuid`,
 			attemptID, xp); err != nil {
@@ -231,4 +219,61 @@ func (s *Store) CompleteAttempt(ctx context.Context, attemptID, userID string, x
 		return nil
 	})
 	return c, err
+}
+
+// awardXP adds xp to the user and updates the streak for today, inside tx.
+func awardXP(ctx context.Context, tx pgx.Tx, userID string, xp int, today time.Time) (User, bool, error) {
+	u := User{ID: userID}
+	if err := tx.QueryRow(ctx,
+		`SELECT xp, streak, longest_streak, last_active_date FROM users WHERE id = $1 FOR UPDATE`, userID).
+		Scan(&u.XP, &u.Streak, &u.LongestStreak, &u.LastActiveDate); err != nil {
+		return u, false, err
+	}
+	var extended bool
+	u.Streak, extended = learning.NextStreak(u.Streak, u.LastActiveDate, today)
+	u.LongestStreak = max(u.LongestStreak, u.Streak)
+	u.XP += int64(xp)
+	u.LastActiveDate = &today
+	_, err := tx.Exec(ctx,
+		`UPDATE users SET xp = $2, streak = $3, longest_streak = $4, last_active_date = $5 WHERE id = $1`,
+		userID, u.XP, u.Streak, u.LongestStreak, today)
+	return u, extended, err
+}
+
+// CompleteLab records a passed lab session once and awards its XP.
+// Awarded is false when the session was already recorded.
+func (s *Store) CompleteLab(ctx context.Context, userID, session, lab string, xp int, today time.Time) (c Completion, awarded bool, err error) {
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx,
+			`INSERT INTO lab_completions (session, user_id, lab, xp) VALUES ($1, $2, $3, $4) ON CONFLICT (session) DO NOTHING`,
+			session, userID, lab, xp)
+		if err != nil || tag.RowsAffected() == 0 {
+			return err
+		}
+		u, extended, err := awardXP(ctx, tx, userID, xp, today)
+		if err != nil {
+			return err
+		}
+		c = Completion{User: u, StreakExtended: extended}
+		awarded = true
+		return nil
+	})
+	return c, awarded, err
+}
+
+// PassedLabs returns the labs a user has passed at least once.
+func (s *Store) PassedLabs(ctx context.Context, userID string) (map[string]bool, error) {
+	rows, err := s.pool.Query(ctx, `SELECT DISTINCT lab FROM lab_completions WHERE user_id = $1`, userID)
+	if err != nil {
+		return nil, err
+	}
+	labs, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]bool, len(labs))
+	for _, l := range labs {
+		out[l] = true
+	}
+	return out, nil
 }

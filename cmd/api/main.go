@@ -17,8 +17,10 @@ import (
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/cache"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	contentv1alpha1 "github.com/doublekt-corporate/certdaily/api/content/v1alpha1"
+	labsv1alpha1 "github.com/doublekt-corporate/certdaily/api/labs/v1alpha1"
 	"github.com/doublekt-corporate/certdaily/internal/catalog"
 	"github.com/doublekt-corporate/certdaily/internal/httpapi"
 	"github.com/doublekt-corporate/certdaily/internal/store"
@@ -64,7 +66,13 @@ func run(log *slog.Logger) error {
 
 	scheme := runtime.NewScheme()
 	utilruntime.Must(contentv1alpha1.AddToScheme(scheme))
-	contentCache, err := cache.New(ctrl.GetConfigOrDie(), cache.Options{
+	utilruntime.Must(labsv1alpha1.AddToScheme(scheme))
+	cfg := ctrl.GetConfigOrDie()
+	labsClient, err := client.New(cfg, client.Options{Scheme: scheme})
+	if err != nil {
+		return err
+	}
+	contentCache, err := cache.New(cfg, cache.Options{
 		Scheme:            scheme,
 		DefaultNamespaces: map[string]cache.Config{namespace: {}},
 	})
@@ -83,17 +91,22 @@ func run(log *slog.Logger) error {
 	if _, err := contentCache.GetInformer(ctx, &contentv1alpha1.Lesson{}); err != nil {
 		return err
 	}
+	if _, err := contentCache.GetInformer(ctx, &labsv1alpha1.LabTemplate{}); err != nil {
+		return err
+	}
 	if !contentCache.WaitForCacheSync(ctx) {
 		return errors.New("content cache did not sync")
 	}
 
 	api := &httpapi.Server{
-		Catalog:  catalog.New(contentCache, namespace),
-		Store:    db,
-		Location: loc,
-		DevUser:  env("DEV_USER", "dev"),
-		Now:      time.Now,
-		Log:      log,
+		Catalog:       catalog.New(contentCache, namespace),
+		Store:         db,
+		Labs:          labsClient,
+		LabsNamespace: env("LABS_NAMESPACE", "certdaily-labs"),
+		Location:      loc,
+		DevUser:       env("DEV_USER", "dev"),
+		Now:           time.Now,
+		Log:           log,
 	}
 	srv := &http.Server{
 		Addr:              env("ADDR", ":8080"),

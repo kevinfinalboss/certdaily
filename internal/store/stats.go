@@ -7,6 +7,15 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// events unions everything that earns XP: finished lessons and passed labs.
+const events = `WITH events AS (
+	SELECT user_id, lesson AS item, 'lesson' AS kind, COALESCE(xp_awarded, 0) AS xp, completed_at
+	FROM lesson_attempts WHERE completed_at IS NOT NULL
+	UNION ALL
+	SELECT user_id, lab AS item, 'lab' AS kind, xp, completed_at FROM lab_completions
+)
+`
+
 // DayXP is the XP earned on one calendar day.
 type DayXP struct {
 	Day time.Time
@@ -15,10 +24,9 @@ type DayXP struct {
 
 // XPByDay sums XP per local calendar day from since onwards.
 func (s *Store) XPByDay(ctx context.Context, userID string, since time.Time, loc *time.Location) ([]DayXP, error) {
-	rows, err := s.pool.Query(ctx, `
-		SELECT (completed_at AT TIME ZONE $3)::date AS day, COALESCE(SUM(xp_awarded), 0)::int
-		FROM lesson_attempts
-		WHERE user_id = $1 AND completed_at IS NOT NULL AND completed_at >= $2
+	rows, err := s.pool.Query(ctx, events+`
+		SELECT (completed_at AT TIME ZONE $3)::date AS day, SUM(xp)::int
+		FROM events WHERE user_id = $1 AND completed_at >= $2
 		GROUP BY day ORDER BY day`, userID, since, loc.String())
 	if err != nil {
 		return nil, err
@@ -29,25 +37,24 @@ func (s *Store) XPByDay(ctx context.Context, userID string, since time.Time, loc
 	})
 }
 
-// Completion of a lesson attempt, newest first.
+// CompletedLesson is a finished lesson or passed lab, newest first.
 type CompletedLesson struct {
 	Lesson      string
+	Kind        string
 	XP          int
 	CompletedAt time.Time
 }
 
 func (s *Store) RecentCompletions(ctx context.Context, userID string, limit int) ([]CompletedLesson, error) {
-	rows, err := s.pool.Query(ctx, `
-		SELECT lesson, COALESCE(xp_awarded, 0), completed_at
-		FROM lesson_attempts
-		WHERE user_id = $1 AND completed_at IS NOT NULL
-		ORDER BY completed_at DESC LIMIT $2`, userID, limit)
+	rows, err := s.pool.Query(ctx, events+`
+		SELECT item, kind, xp, completed_at FROM events
+		WHERE user_id = $1 ORDER BY completed_at DESC LIMIT $2`, userID, limit)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (CompletedLesson, error) {
 		var c CompletedLesson
-		return c, r.Scan(&c.Lesson, &c.XP, &c.CompletedAt)
+		return c, r.Scan(&c.Lesson, &c.Kind, &c.XP, &c.CompletedAt)
 	})
 }
 
@@ -60,6 +67,14 @@ func (s *Store) LessonsCompletedSince(ctx context.Context, userID string, since 
 	return n, err
 }
 
+// LabsCompletedSince counts labs passed from since onwards.
+func (s *Store) LabsCompletedSince(ctx context.Context, userID string, since time.Time) (int, error) {
+	var n int
+	err := s.pool.QueryRow(ctx, `
+		SELECT COUNT(*) FROM lab_completions WHERE user_id = $1 AND completed_at >= $2`, userID, since).Scan(&n)
+	return n, err
+}
+
 type LeaderboardEntry struct {
 	UserID string
 	XP     int
@@ -67,11 +82,10 @@ type LeaderboardEntry struct {
 
 // Leaderboard ranks users by XP earned from since onwards.
 func (s *Store) Leaderboard(ctx context.Context, since time.Time, limit int) ([]LeaderboardEntry, error) {
-	rows, err := s.pool.Query(ctx, `
-		SELECT user_id, SUM(xp_awarded)::int AS xp
-		FROM lesson_attempts
+	rows, err := s.pool.Query(ctx, events+`
+		SELECT user_id, SUM(xp)::int AS total FROM events
 		WHERE completed_at >= $1
-		GROUP BY user_id ORDER BY xp DESC, user_id LIMIT $2`, since, limit)
+		GROUP BY user_id ORDER BY total DESC, user_id LIMIT $2`, since, limit)
 	if err != nil {
 		return nil, err
 	}

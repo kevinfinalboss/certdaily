@@ -11,15 +11,20 @@ import (
 	"time"
 
 	contentv1alpha1 "github.com/doublekt-corporate/certdaily/api/content/v1alpha1"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+
 	"github.com/doublekt-corporate/certdaily/internal/catalog"
 	"github.com/doublekt-corporate/certdaily/internal/learning"
 	"github.com/doublekt-corporate/certdaily/internal/store"
 )
 
 type Server struct {
-	Catalog  *catalog.Catalog
-	Store    *store.Store
-	Location *time.Location
+	Catalog *catalog.Catalog
+	Store   *store.Store
+	// Labs reads and writes LabSessions without a cache, so status is always fresh.
+	Labs          client.Client
+	LabsNamespace string
+	Location      *time.Location
 	// DevUser is used while there is no authentication yet.
 	DevUser string
 	Now     func() time.Time
@@ -34,6 +39,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/me", s.withUser(s.me))
 	mux.HandleFunc("GET /api/v1/me/activity", s.withUser(s.activity))
 	mux.HandleFunc("GET /api/v1/leaderboard", s.withUser(s.leaderboard))
+	mux.HandleFunc("GET /api/v1/labs", s.withUser(s.labs))
+	mux.HandleFunc("POST /api/v1/labs/{lab}/sessions", s.withUser(s.startLab))
+	mux.HandleFunc("GET /api/v1/lab-sessions/{session}", s.withUser(s.getLabSession))
+	mux.HandleFunc("POST /api/v1/lab-sessions/{session}/check", s.withUser(s.checkLabSession))
+	mux.HandleFunc("DELETE /api/v1/lab-sessions/{session}", s.withUser(s.stopLabSession))
 	mux.HandleFunc("GET /api/v1/tracks", s.withUser(s.tracks))
 	mux.HandleFunc("POST /api/v1/lessons/{lesson}/attempts", s.withUser(s.startAttempt))
 	mux.HandleFunc("POST /api/v1/attempts/{attempt}/answers", s.withUser(s.answer))
@@ -93,6 +103,7 @@ type todayStats struct {
 	XP      int `json:"xp"`
 	GoalXP  int `json:"goalXp"`
 	Lessons int `json:"lessons"`
+	Labs    int `json:"labs"`
 }
 
 func (s *Server) me(w http.ResponseWriter, r *http.Request) {
@@ -113,8 +124,13 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	labs, err := s.Store.LabsCompletedSince(ctx, u.ID, start)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
 	resp := s.meFrom(u)
-	resp.Today = &todayStats{GoalXP: learning.DailyGoalXP, Lessons: lessons}
+	resp.Today = &todayStats{GoalXP: learning.DailyGoalXP, Lessons: lessons, Labs: labs}
 	for _, d := range days {
 		resp.Today.XP += d.XP
 	}
@@ -127,6 +143,7 @@ type activityDay struct {
 }
 
 type activityEvent struct {
+	Kind        string    `json:"kind"`
 	Lesson      string    `json:"lesson"`
 	Title       string    `json:"title"`
 	XP          int       `json:"xp"`
@@ -158,10 +175,14 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request) {
 	loc := locale(r)
 	for _, c := range recent {
 		title := c.Lesson
-		if l, err := s.Catalog.RawLesson(ctx, c.Lesson); err == nil {
+		if c.Kind == "lab" {
+			if l, err := s.Catalog.Lab(ctx, c.Lesson); err == nil {
+				title = l.Spec.Title.In(loc)
+			}
+		} else if l, err := s.Catalog.RawLesson(ctx, c.Lesson); err == nil {
 			title = l.Spec.Title.In(loc)
 		}
-		out.Recent = append(out.Recent, activityEvent{Lesson: c.Lesson, Title: title, XP: c.XP, CompletedAt: c.CompletedAt})
+		out.Recent = append(out.Recent, activityEvent{Kind: c.Kind, Lesson: c.Lesson, Title: title, XP: c.XP, CompletedAt: c.CompletedAt})
 	}
 	writeJSON(w, http.StatusOK, out)
 }

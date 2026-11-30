@@ -184,6 +184,46 @@ func TestLabSessionsArePrivate(t *testing.T) {
 	getSession(t, ana, v.ID)
 }
 
+func TestPassedSessionDoesNotBlockTheNextLab(t *testing.T) {
+	e := newEnv(t, labTemplate("scale", 50), labTemplate("debug", 40))
+	h := e.as("ana")
+	v := startLab(t, h, "scale", http.StatusCreated)
+	e.setStatus(t, v.ID, func(s *labsv1alpha1.LabSessionStatus) {
+		s.Phase = labsv1alpha1.LabPassed
+		s.PassedAt = &metav1.Time{Time: time.Now()}
+	})
+
+	// The same lab still returns the passed session.
+	if again := startLab(t, h, "scale", http.StatusOK); again.ID != v.ID {
+		t.Fatalf("got session %s, want the passed one %s", again.ID, v.ID)
+	}
+
+	next := startLab(t, h, "debug", http.StatusCreated)
+	if next.ID == v.ID || next.Lab != "debug" {
+		t.Fatalf("next lab: %+v", next)
+	}
+	expect(t, call(t, h, http.MethodGet, "/api/v1/lab-sessions/"+v.ID, nil), http.StatusNotFound)
+
+	// XP from the replaced session was recorded, once.
+	r := call(t, h, http.MethodGet, "/api/v1/me", nil)
+	expect(t, r, http.StatusOK)
+	var me meResponse
+	r.decode(t, &me)
+	if me.XP != 50 {
+		t.Fatalf("XP after replacing a passed session: %d, want 50", me.XP)
+	}
+}
+
+func TestRunningSessionStillBlocksAnotherLab(t *testing.T) {
+	e := newEnv(t, labTemplate("scale", 50), labTemplate("debug", 40))
+	h := e.as("ana")
+	v := startLab(t, h, "scale", http.StatusCreated)
+	e.setStatus(t, v.ID, func(s *labsv1alpha1.LabSessionStatus) { s.Phase = labsv1alpha1.LabReady })
+
+	expect(t, call(t, h, http.MethodPost, "/api/v1/labs/debug/sessions", nil), http.StatusConflict)
+	getSession(t, h, v.ID)
+}
+
 func TestEndedSessionsAreNotActive(t *testing.T) {
 	e := newEnv(t, labTemplate("scale", 50), labTemplate("debug", 40))
 	h := e.as("ana")

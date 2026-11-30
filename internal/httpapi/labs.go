@@ -104,6 +104,19 @@ func (s *Server) startLab(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	// A passed session stays open so the learner can keep exploring, but it
+	// must not block the next lab: record its XP and end it.
+	if active != nil && active.Spec.TemplateRef.Name != tmpl.Name && active.Status.Phase == labsv1alpha1.LabPassed {
+		if _, err := s.sessionView(r, active); err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		if err := s.Labs.Delete(ctx, active); client.IgnoreNotFound(err) != nil {
+			s.fail(w, r, err)
+			return
+		}
+		active = nil
+	}
 	if active != nil {
 		view, err := s.sessionView(r, active)
 		if err != nil {

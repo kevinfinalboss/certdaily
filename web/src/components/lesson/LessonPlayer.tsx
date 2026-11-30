@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { apiFor, ApiError, type AnswerResult, type Completion, type Exercise, type Lesson } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nProvider";
+import { localeTags } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries/en";
 import { setSoundEnabled, sfx } from "@/lib/sound";
 import { RichText } from "@/components/RichText";
@@ -42,7 +43,7 @@ function solutionText(ex: Exercise, r: AnswerResult, t: Dictionary) {
 
 export function LessonPlayer({ lessonName }: { lessonName: string }) {
   const { locale, t } = useI18n();
-  const api = useMemo(() => apiFor(locale), [locale]);
+  const api = useMemo(() => apiFor(localeTags[locale]), [locale]);
   const reduceMotion = useReducedMotion();
   const [phase, setPhase] = useState<Phase>("loading");
   const [error, setError] = useState("");

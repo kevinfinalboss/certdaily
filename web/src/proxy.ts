@@ -1,13 +1,19 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { hasLocale, localeCookie, matchLocale } from "@/i18n/config";
+import { findLocale, hasLocale, localeCookie, matchLocale } from "@/i18n/config";
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const first = pathname.split("/")[1] ?? "";
+  const [, first = "", ...rest] = pathname.split("/");
   if (hasLocale(first)) return;
 
-  const saved = request.cookies.get(localeCookie)?.value;
-  const locale = saved && hasLocale(saved) ? saved : matchLocale(request.headers.get("accept-language"));
+  const canonical = findLocale(first);
+  if (canonical) {
+    request.nextUrl.pathname = `/${[canonical, ...rest].join("/")}`;
+    return NextResponse.redirect(request.nextUrl, 308);
+  }
+
+  const saved = findLocale(request.cookies.get(localeCookie)?.value ?? "");
+  const locale = saved ?? matchLocale(request.headers.get("accept-language"));
   request.nextUrl.pathname = `/${locale}${pathname === "/" ? "" : pathname}`;
   return NextResponse.redirect(request.nextUrl);
 }

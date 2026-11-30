@@ -9,7 +9,7 @@ Daily learning for tech professionals: short lessons, gamification and hands-on 
 | **Operator** | `cmd/main.go`, `internal/controller/` | Reconciles the content CRDs. `Track` builds the ordered syllabus of its lessons; `Lesson` checks that its track and unit exist. Both report missing translations in a `Translated` condition. |
 | **CRDs** | `api/content/v1alpha1/` | `Track` (units) and `Lesson` (exercises). Exercise rules and supported locales are validated with CEL by the API server. |
 | **API** | `cmd/api/`, `internal/httpapi/` | HTTP under `/api/v1`. Reads content from the Kubernetes cache, grades answers server side and stores XP, streaks and progress in Postgres. |
-| **Web** | `web/` | Next.js. Track map and animated lesson player under `/en/...` and `/pt-BR/...`. |
+| **Web** | `web/` | Next.js. Track map and animated lesson player under `/en/...` and `/pt-br/...`. |
 | **Content** | `content/` | Tracks and lessons as YAML, applied as CRDs in the `certdaily-content` namespace. |
 | **Gateway** | `deploy/gateway/`, `deploy/dev/routes.yaml` | Envoy Gateway (Gateway API). `certdaily.localhost/api` goes to the API, everything else to the web app. |
 
@@ -23,7 +23,7 @@ Correct answers never leave the API: the web app only gets the questions, and gr
 | `/{locale}/learn` | Track map |
 | `/{locale}/lesson/{lesson}` | Lesson player |
 
-Locales are `en` and `pt-BR`. UI strings live in `web/src/i18n/dictionaries/`; the Portuguese dictionary is typed against the English one, so a missing key fails the build. The API takes `?locale=` and falls back to English.
+URLs use `en` and `pt-br`; the API and `<html lang>` get the BCP 47 tags `en` and `pt-BR`. UI strings live in `web/src/i18n/dictionaries/`; the Portuguese dictionary is typed against the English one, so a missing key fails the build. The API takes `?locale=` and falls back to English.
 
 ## Running locally
 

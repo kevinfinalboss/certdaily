@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { apiFor, type Me, type Track } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nProvider";
+import { localeTags } from "@/i18n/config";
 import { BoltIcon, CheckIcon, FlameIcon, StarIcon } from "@/components/icons";
 import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 
@@ -11,7 +12,7 @@ const ZIGZAG = [0, 56, 84, 56, 0, -56, -84, -56];
 
 export function TrackMap() {
   const { locale, t } = useI18n();
-  const api = useMemo(() => apiFor(locale), [locale]);
+  const api = useMemo(() => apiFor(localeTags[locale]), [locale]);
   const [me, setMe] = useState<Me | null>(null);
   const [tracks, setTracks] = useState<Track[] | null>(null);
   const [failed, setFailed] = useState(false);

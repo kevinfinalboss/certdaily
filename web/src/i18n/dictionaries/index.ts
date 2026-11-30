@@ -4,4 +4,4 @@ import ptBR from "./pt-BR";
 
 export type { Dictionary };
 
-export const dictionaries: Record<Locale, Dictionary> = { en, "pt-BR": ptBR };
+export const dictionaries: Record<Locale, Dictionary> = { en, "pt-br": ptBR };

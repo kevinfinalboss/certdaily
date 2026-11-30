@@ -1,16 +1,28 @@
-export const locales = ["en", "pt-BR"] as const;
+/** Locales as they appear in URLs. */
+export const locales = ["en", "pt-br"] as const;
 export type Locale = (typeof locales)[number];
+
+/** BCP 47 tags for html lang, hreflang and the API. */
+export const localeTags: Record<Locale, string> = {
+  en: "en",
+  "pt-br": "pt-BR",
+};
 
 export const defaultLocale: Locale = "en";
 export const localeCookie = "NEXT_LOCALE";
 
 export const localeNames: Record<Locale, string> = {
   en: "English",
-  "pt-BR": "Português",
+  "pt-br": "Português",
 };
 
 export function hasLocale(value: string): value is Locale {
   return (locales as readonly string[]).includes(value);
+}
+
+/** Finds a supported locale ignoring case, so /pt-BR maps to /pt-br. */
+export function findLocale(value: string): Locale | undefined {
+  return locales.find((l) => l === value.toLowerCase());
 }
 
 /** Picks the best supported locale for an Accept-Language header. */

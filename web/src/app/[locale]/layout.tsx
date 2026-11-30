@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { JetBrains_Mono, Nunito } from "next/font/google";
-import { hasLocale, locales } from "@/i18n/config";
+import { hasLocale, localeTags, locales } from "@/i18n/config";
 import { I18nProvider } from "@/i18n/I18nProvider";
 import { dictionaries } from "@/i18n/dictionaries";
 import "../globals.css";
@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: LayoutProps<"/[locale]">): Pr
   return {
     title: t.meta.title,
     description: t.meta.description,
-    alternates: { languages: Object.fromEntries(locales.map((l) => [l, `/${l}`])) },
+    alternates: { languages: Object.fromEntries(locales.map((l) => [localeTags[l], `/${l}`])) },
   };
 }
 
@@ -37,7 +37,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
   if (!hasLocale(locale)) notFound();
 
   return (
-    <html lang={locale} className={`${nunito.variable} ${jetbrains.variable}`}>
+    <html lang={localeTags[locale]} className={`${nunito.variable} ${jetbrains.variable}`}>
       <body>
         <I18nProvider locale={locale}>{children}</I18nProvider>
       </body>

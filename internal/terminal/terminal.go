@@ -15,11 +15,11 @@ import (
 
 	"github.com/coder/websocket"
 	corev1 "k8s.io/api/core/v1"
-	"k8s.io/apimachinery/pkg/util/httpstream"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/kubernetes/scheme"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/remotecommand"
+	"k8s.io/streaming/pkg/httpstream"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	labsv1alpha1 "github.com/doublekt-corporate/certdaily/api/labs/v1alpha1"
@@ -60,7 +60,7 @@ func (g *Gateway) serve(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
-	defer conn.CloseNow()
+	defer conn.CloseNow() //nolint:errcheck // best effort once the stream is over
 
 	ctx, cancel := context.WithDeadline(ctx, ls.Status.ExpiresAt.Time)
 	defer cancel()
@@ -68,12 +68,12 @@ func (g *Gateway) serve(w http.ResponseWriter, r *http.Request) {
 	err = g.attach(ctx, conn, labscontroller.NamespaceFor(&ls))
 	switch {
 	case err == nil, errors.Is(err, context.Canceled):
-		conn.Close(websocket.StatusNormalClosure, "session ended")
+		_ = conn.Close(websocket.StatusNormalClosure, "session ended")
 	case errors.Is(err, context.DeadlineExceeded):
-		conn.Close(websocket.StatusNormalClosure, "lab expired")
+		_ = conn.Close(websocket.StatusNormalClosure, "lab expired")
 	default:
 		g.Log.Warn("Terminal stream ended", "session", ls.Name, "err", err)
-		conn.Close(websocket.StatusInternalError, "terminal unavailable")
+		_ = conn.Close(websocket.StatusInternalError, "terminal unavailable")
 	}
 }
 
@@ -119,7 +119,7 @@ func (g *Gateway) attach(ctx context.Context, conn *websocket.Conn, namespace st
 	defer cancel()
 
 	go func() {
-		defer stdinW.Close()
+		defer stdinW.Close() //nolint:errcheck // closing a pipe writer never fails
 		defer close(sizes)
 		for {
 			typ, data, err := conn.Read(ctx)

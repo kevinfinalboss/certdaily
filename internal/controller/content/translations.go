@@ -2,7 +2,7 @@ package content
 
 import (
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -51,7 +51,7 @@ func translatedCondition(fields []field, locales []string, generation int64) met
 	}
 	var missing []string
 	sorted := append([]string(nil), locales...)
-	sort.Strings(sorted)
+	slices.Sort(sorted)
 	for _, loc := range sorted {
 		var names []string
 		for _, f := range fields {

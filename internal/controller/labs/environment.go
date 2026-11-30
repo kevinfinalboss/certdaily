@@ -3,6 +3,7 @@ package labs
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -45,8 +46,8 @@ func NamespaceFor(session *labsv1alpha1.LabSession) string {
 
 func restricted() *corev1.SecurityContext {
 	return &corev1.SecurityContext{
-		AllowPrivilegeEscalation: ptr.To(false),
-		RunAsNonRoot:             ptr.To(true),
+		AllowPrivilegeEscalation: new(false),
+		RunAsNonRoot:             new(true),
 		RunAsUser:                ptr.To[int64](1000),
 		Capabilities:             &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}},
 		SeccompProfile:           &corev1.SeccompProfile{Type: corev1.SeccompProfileTypeRuntimeDefault},
@@ -121,9 +122,7 @@ func roleBinding(ns, name, clusterRole string, subject rbacv1.Subject, labels ma
 
 func (r *LabSessionReconciler) workspacePod(ns string, labels map[string]string) *corev1.Pod {
 	podLabels := map[string]string{"app.kubernetes.io/name": WorkspaceName}
-	for k, v := range labels {
-		podLabels[k] = v
-	}
+	maps.Copy(podLabels, labels)
 	return &corev1.Pod{
 		ObjectMeta: metav1.ObjectMeta{Name: WorkspacePod, Namespace: ns, Labels: podLabels},
 		Spec: corev1.PodSpec{

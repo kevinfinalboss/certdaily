@@ -147,7 +147,7 @@ func (c *Catalog) RawLesson(ctx context.Context, name string) (*contentv1alpha1.
 func Public(l *contentv1alpha1.Lesson, locale string) Lesson {
 	out := Lesson{Name: l.Name, Title: l.Spec.Title.In(locale), Track: l.Spec.TrackRef.Name, Unit: l.Spec.Unit}
 	for _, e := range l.Spec.Exercises {
-		var options []string
+		options := make([]string, 0, len(e.Options))
 		for _, o := range e.Options {
 			options = append(options, o.In(locale))
 		}

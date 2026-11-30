@@ -95,13 +95,15 @@ func main() {
 	var labCfg labscontroller.Config
 	var terminalSA string
 	flag.StringVar(&labCfg.LabsNamespace, "labs-namespace", "certdaily-labs", "Namespace for LabSessions and their Jobs.")
-	flag.StringVar(&labCfg.Image, "lab-image", "certdaily/lab-toolbox:dev", "Toolbox image for lab workspaces, setup and checks.")
+	flag.StringVar(&labCfg.Image, "lab-image", "certdaily/lab-toolbox:dev",
+		"Toolbox image for lab workspaces, setup and checks.")
 	flag.StringVar(&labCfg.NetworkPolicy, "lab-network-policy", labscontroller.NetworkPolicyCilium,
 		"Isolate lab namespaces with \"cilium\" network policies, or \"none\".")
 	flag.StringVar(&labCfg.GatewayName, "gateway-name", "certdaily", "Gateway that lab previews attach to.")
 	flag.StringVar(&labCfg.GatewayNamespace, "gateway-namespace", "certdaily", "Namespace of the Gateway.")
 	flag.StringVar(&labCfg.GatewaySection, "gateway-section", "labs", "Gateway listener for lab previews.")
-	flag.StringVar(&labCfg.PreviewDomain, "lab-preview-domain", "labs.certdaily.localhost", "Domain for lab preview hostnames.")
+	flag.StringVar(&labCfg.PreviewDomain, "lab-preview-domain", "labs.certdaily.localhost",
+		"Domain for lab preview hostnames.")
 	flag.StringVar(&terminalSA, "terminal-service-account", "certdaily/terminal-gateway",
 		"namespace/name of the ServiceAccount allowed to open lab terminals.")
 	opts.BindFlags(flag.CommandLine)

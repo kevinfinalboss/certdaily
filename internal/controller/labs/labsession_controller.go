@@ -166,34 +166,47 @@ func (r *LabSessionReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		status.Phase = labsv1alpha1.LabReady
 	}
 
-	if session.Spec.CheckRequest > status.ObservedCheckRequest {
-		finished, results, err := r.runChecks(ctx, &session, &tmpl, session.Spec.CheckRequest)
-		if err != nil {
-			return ctrl.Result{}, err
-		}
-		if !finished {
-			if status.Phase != labsv1alpha1.LabPassed {
-				status.Phase = labsv1alpha1.LabChecking
-			}
-			return ctrl.Result{RequeueAfter: pollInterval}, r.patchStatus(ctx, &session, status)
-		}
-		status.Checks = results
-		status.ObservedCheckRequest = session.Spec.CheckRequest
-		if AllPassed(results) {
-			status.Phase = labsv1alpha1.LabPassed
-			if status.PassedAt == nil {
-				status.PassedAt = &metav1.Time{Time: now}
-				log.Info("Lab passed", "session", session.Name, "user", session.Spec.User)
-			}
-		} else if status.Phase != labsv1alpha1.LabPassed {
-			status.Phase = labsv1alpha1.LabReady
-		}
+	finished, err := r.applyChecks(ctx, &session, &tmpl, status, now)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+	if !finished {
+		return ctrl.Result{RequeueAfter: pollInterval}, r.patchStatus(ctx, &session, status)
 	}
 
 	if err := r.patchStatus(ctx, &session, status); err != nil {
 		return ctrl.Result{}, err
 	}
 	return ctrl.Result{RequeueAfter: status.ExpiresAt.Sub(now) + time.Second}, nil
+}
+
+func (r *LabSessionReconciler) applyChecks(ctx context.Context, session *labsv1alpha1.LabSession,
+	tmpl *labsv1alpha1.LabTemplate, status *labsv1alpha1.LabSessionStatus, now time.Time) (finished bool, err error) {
+	if session.Spec.CheckRequest <= status.ObservedCheckRequest {
+		return true, nil
+	}
+	finished, results, err := r.runChecks(ctx, session, tmpl, session.Spec.CheckRequest)
+	if err != nil {
+		return false, err
+	}
+	if !finished {
+		if status.Phase != labsv1alpha1.LabPassed {
+			status.Phase = labsv1alpha1.LabChecking
+		}
+		return false, nil
+	}
+	status.Checks = results
+	status.ObservedCheckRequest = session.Spec.CheckRequest
+	if AllPassed(results) {
+		status.Phase = labsv1alpha1.LabPassed
+		if status.PassedAt == nil {
+			status.PassedAt = &metav1.Time{Time: now}
+			logf.FromContext(ctx).Info("Lab passed", "session", session.Name, "user", session.Spec.User)
+		}
+	} else if status.Phase != labsv1alpha1.LabPassed {
+		status.Phase = labsv1alpha1.LabReady
+	}
+	return true, nil
 }
 
 func (r *LabSessionReconciler) setReady(status *labsv1alpha1.LabSessionStatus, session *labsv1alpha1.LabSession, s metav1.ConditionStatus, reason, msg string) {

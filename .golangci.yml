@@ -39,6 +39,10 @@ linters:
       rules:
         - name: comment-spacings
         - name: import-shadowing
+    misspell:
+      ignore-rules:
+        - comando
+        - comandos
     modernize:
       disable:
         - omitzero
@@ -52,6 +56,10 @@ linters:
           - dupl
           - lll
         path: internal/*
+      - linters:
+          - goconst
+          - gocyclo
+        path: _test\.go
     paths:
       - third_party$
       - builtin$

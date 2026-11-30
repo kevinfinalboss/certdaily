@@ -17,9 +17,10 @@ limitations under the License.
 package content
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	"sort"
+	"slices"
 
 	"k8s.io/apimachinery/pkg/api/equality"
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
@@ -105,11 +106,8 @@ func BuildSyllabus(track *contentv1alpha1.Track, lessons []contentv1alpha1.Lesso
 	var count int32
 	for _, u := range track.Spec.Units {
 		ls := byUnit[u.ID]
-		sort.SliceStable(ls, func(i, j int) bool {
-			if ls[i].Spec.Order != ls[j].Spec.Order {
-				return ls[i].Spec.Order < ls[j].Spec.Order
-			}
-			return ls[i].Name < ls[j].Name
+		slices.SortStableFunc(ls, func(a, b contentv1alpha1.Lesson) int {
+			return cmp.Or(cmp.Compare(a.Spec.Order, b.Spec.Order), cmp.Compare(a.Name, b.Name))
 		})
 		su := contentv1alpha1.SyllabusUnit{ID: u.ID}
 		for _, l := range ls {

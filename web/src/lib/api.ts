@@ -25,7 +25,7 @@ export type LessonSummary = { name: string; title: string; exerciseCount: number
 export type Unit = { id: string; title: string; description?: string; lessons: LessonSummary[] };
 export type Track = { name: string; title: string; description?: string; level: string; units: Unit[] };
 
-export type Today = { xp: number; goalXp: number; lessons: number };
+export type Today = { xp: number; goalXp: number; lessons: number; labs: number };
 export type Me = {
   id: string;
   xp: number;
@@ -37,7 +37,7 @@ export type Me = {
 
 export type Activity = {
   days: { date: string; xp: number }[];
-  recent: { lesson: string; title: string; xp: number; completedAt: string }[];
+  recent: { kind: "lesson" | "lab"; lesson: string; title: string; xp: number; completedAt: string }[];
 };
 
 export type Leaderboard = {
@@ -62,8 +62,31 @@ export type Score = {
 };
 export type Completion = { score: Score; durationSeconds: number; streakExtended: boolean; me: Me };
 
+export type LabSummary = { name: string; title: string; summary?: string; track?: string; minutes: number; xp: number; passed: boolean };
+
+export type LabPhase = "Pending" | "Provisioning" | "Ready" | "Checking" | "Passed" | "Expired" | "Failed";
+
+export type LabSession = {
+  id: string;
+  lab: string;
+  title: string;
+  instructions: string;
+  phase: LabPhase;
+  expiresAt?: string;
+  secondsLeft: number;
+  previewUrl?: string;
+  checks: { id: string; title: string; passed: boolean | null; message?: string }[];
+  checking: boolean;
+  xp: number;
+  xpAwarded?: number;
+};
+
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(
+    public status: number,
+    message: string,
+    public body: Record<string, unknown> = {},
+  ) {
     super(message);
   }
 }
@@ -76,7 +99,8 @@ async function call<T>(path: string, locale: string, init?: RequestInit): Promis
     cache: "no-store",
   });
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, body.error ?? `Error ${res.status}`);
+  if (!res.ok) throw new ApiError(res.status, body.error ?? `Error ${res.status}`, body);
+  if (res.status === 204) return undefined as T;
   return body as T;
 }
 
@@ -97,5 +121,10 @@ export function apiFor(locale: string) {
         body: JSON.stringify({ exerciseId, ...submission }),
       }),
     complete: (attemptId: string) => call<Completion>(`/attempts/${attemptId}/complete`, locale, { method: "POST" }),
+    labs: () => call<{ labs: LabSummary[]; active: LabSession | null }>("/labs", locale),
+    startLab: (lab: string) => call<LabSession>(`/labs/${encodeURIComponent(lab)}/sessions`, locale, { method: "POST" }),
+    labSession: (id: string) => call<LabSession>(`/lab-sessions/${encodeURIComponent(id)}`, locale),
+    checkLab: (id: string) => call<LabSession>(`/lab-sessions/${encodeURIComponent(id)}/check`, locale, { method: "POST" }),
+    endLab: (id: string) => call<void>(`/lab-sessions/${encodeURIComponent(id)}`, locale, { method: "DELETE" }),
   };
 }

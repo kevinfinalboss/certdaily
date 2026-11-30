@@ -78,9 +78,12 @@ export function DailyJobsPanel({ me }: { me: Me | null }) {
             </div>
           </div>
         ))}
-        <div className="cron-row" style={{ opacity: 0.55 }}>
+        <div className={`cron-row ${(me?.today?.labs ?? 0) >= 1 ? "done" : ""}`}>
           <b>{t.learn.jobsList.lab}</b>
-          <span className="mono">{t.learn.soon}</span>
+          <span className="mono">{Math.min(me?.today?.labs ?? 0, 1)}/1</span>
+          <div className="gauge" style={{ "--c": "var(--run)" } as React.CSSProperties}>
+            <i style={{ width: `${Math.min(me?.today?.labs ?? 0, 1) * 100}%` }} />
+          </div>
         </div>
       </div>
     </section>
@@ -125,10 +128,10 @@ export function ActivityPanel({ activity }: { activity: Activity | null }) {
         ) : (
           <div className="logs">
             {activity.recent.slice(0, 6).map((e) => (
-              <div key={e.completedAt}>
+              <div key={`${e.kind}-${e.completedAt}`}>
                 <span className="t">{logTime(e.completedAt, tag)}</span>
                 <span className="lvl-ok">OK</span>
-                <span title={e.title}>{t.learn.lessonPassed(e.title, e.xp)}</span>
+                <span title={e.title}>{e.kind === "lab" ? t.learn.labPassed(e.title, e.xp) : t.learn.lessonPassed(e.title, e.xp)}</span>
               </div>
             ))}
           </div>

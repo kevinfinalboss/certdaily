@@ -122,3 +122,8 @@ a.job:hover, button.job:hover { background: color-mix(in srgb, var(--sunken) 60%
 
 .profile-lang { display: flex; align-items: center; gap: 12px; margin: -8px 0 20px; }
 .profile-lang .mono { font-size: 12.5px; color: var(--muted); }
+
+.section-label { font-family: var(--font-mono); font-size: 12.5px; font-weight: 500; color: var(--muted); letter-spacing: 0; margin: 28px 0 12px; }
+.lab-card.live { border-color: var(--line-strong); }
+.lab-card-body > div:last-child { margin-top: 4px; }
+.notice.running { border-style: solid; border-color: color-mix(in srgb, var(--run) 40%, var(--line)); background: color-mix(in srgb, var(--run-tint) 50%, transparent); }

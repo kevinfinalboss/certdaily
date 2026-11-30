@@ -1,0 +1,52 @@
+/* Lab run: task and checks on the left, a live terminal on the right */
+
+.lab-shell { min-height: 100dvh; display: flex; flex-direction: column; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); max-width: 1440px; margin: 0 auto; }
+.lab-top { display: flex; align-items: center; gap: 14px; padding-block: 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.lab-title { display: grid; gap: 0; margin-right: auto; min-width: 0; }
+.lab-title .mono { font-size: 12px; color: var(--muted); }
+.lab-title b { font-family: var(--font-display); font-size: 20px; font-weight: 700; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lab-clock { min-width: 64px; justify-content: center; }
+.lab-clock.low { color: var(--fail); border-color: var(--fail); }
+
+.lab-grid { flex: 1; display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 20px; padding-block: 20px; min-height: 0; }
+.lab-side { display: grid; gap: 16px; align-content: start; }
+.lab-instructions { display: grid; gap: 12px; font-size: 15.5px; }
+.lab-checks-list { display: grid; gap: 10px; }
+.lab-check { display: flex; gap: 10px; align-items: flex-start; font-family: var(--font-mono); font-size: 13.5px; color: var(--muted); }
+.lab-check .st { width: 20px; height: 20px; flex: none; display: grid; place-items: center; border-radius: 6px; border: 1px solid var(--line-strong); font-size: 12px; }
+.lab-check .st svg { width: 13px; height: 13px; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.lab-check .st i { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--pend); border-top-color: transparent; animation: spin .8s linear infinite; }
+.lab-check.pass { color: var(--ink); }
+.lab-check.pass .st { background: var(--run); border-color: var(--run); animation: tick .3s var(--spring); }
+.lab-check.fail { color: var(--ink); }
+.lab-check.fail .st { color: var(--fail); border-color: var(--fail); background: var(--fail-tint); }
+.lab-check-text { display: grid; gap: 2px; padding-top: 1px; }
+.lab-check-text small { font-size: 11.5px; color: var(--muted); }
+.lab-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn.ghost.danger { color: var(--fail); }
+
+.lab-banner { border-radius: 14px; padding: 14px 16px; display: grid; gap: 4px; border: 1px solid; animation: rise .4s var(--ease); }
+.lab-banner b { font-family: var(--font-display); font-size: 19px; letter-spacing: -.02em; }
+.lab-banner.ok { background: var(--run-tint); border-color: color-mix(in srgb, var(--run) 50%, transparent); }
+.lab-banner.ok b { color: var(--run); }
+.lab-banner.bad { background: var(--fail-tint); border-color: color-mix(in srgb, var(--fail) 50%, transparent); }
+.lab-banner.bad b { color: var(--fail); }
+.lab-banner .muted { color: var(--muted); font-size: 14px; }
+
+.lab-main { min-width: 0; display: flex; }
+.lab-term, .lab-boot { flex: 1; display: flex; flex-direction: column; background: var(--term-bg); border-radius: 14px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--term-dim) 25%, transparent); box-shadow: var(--shadow-pop); min-height: 480px; position: relative; }
+.lab-term .term-head { flex: none; }
+.term-state { font-family: var(--font-mono); }
+.term-state.open { color: var(--t-green); }
+.term-state.closed { color: var(--t-red); }
+.lab-term-body { flex: 1; min-height: 0; padding: 10px 6px 6px 12px; }
+.lab-term-body .xterm { height: 100%; }
+.lab-term-overlay { position: absolute; inset: 44px 0 0; display: grid; place-content: center; justify-items: center; gap: 12px; background: color-mix(in srgb, var(--term-bg) 80%, transparent); color: var(--term-fg); font-family: var(--font-mono); font-size: 13px; }
+.lab-boot .lbody { padding: 18px; display: grid; gap: 6px; color: var(--term-fg); font-family: var(--font-mono); font-size: 14px; }
+.lab-boot .boot-step { animation: lineIn .3s var(--ease) both; color: var(--term-fg); }
+
+@media (max-width: 960px) {
+  .lab-grid { grid-template-columns: minmax(0, 1fr); }
+  .lab-main { order: -1; }
+  .lab-term, .lab-boot { min-height: 420px; }
+}

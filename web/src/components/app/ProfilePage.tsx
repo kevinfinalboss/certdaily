@@ -88,9 +88,9 @@ export function ProfilePage() {
                 <table className="top">
                   <tbody>
                     {activity.data.recent.map((e) => (
-                      <tr key={e.completedAt}>
+                      <tr key={`${e.kind}-${e.completedAt}`}>
                         <td className="wrap-cell">
-                          <Link href={`/${locale}/lesson/${e.lesson}`} style={{ textDecoration: "none" }}>
+                          <Link href={e.kind === "lab" ? `/${locale}/labs` : `/${locale}/lesson/${e.lesson}`} style={{ textDecoration: "none" }}>
                             {e.title}
                           </Link>
                         </td>

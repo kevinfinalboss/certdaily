@@ -1,0 +1,69 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: docker-ports-and-volumes
+spec:
+  trackRef:
+    name: docker
+  unit: basics
+  order: 2
+  title:
+    en: Ports and volumes
+    pt-BR: Portas e volumes
+  exercises:
+    - id: publish-port
+      type: fill
+      prompt:
+        en: Publish container port 80 on host port 8080.
+        pt-BR: Publique a porta 80 do container na porta 8080 do host.
+      before: docker run -d
+      after: 8080:80 nginx
+      options:
+        - en: "-p"
+        - en: "-v"
+        - en: "-e"
+        - en: "--name"
+      answer: 0
+      explanation:
+        en: "`-p host:container` publishes ports. `-v` mounts volumes and `-e` sets environment variables."
+        pt-BR: "`-p host:container` publica portas. `-v` monta volumes e `-e` define variáveis de ambiente."
+    - id: port-order
+      type: choice
+      prompt:
+        en: "In `-p 3000:8080`, which port belongs to the container?"
+        pt-BR: "Em `-p 3000:8080`, qual porta é a do container?"
+      options:
+        - en: "8080"
+        - en: "3000"
+        - en: Both
+          pt-BR: As duas
+        - en: Neither, it is a range
+          pt-BR: Nenhuma, é um intervalo
+      answer: 0
+      explanation:
+        en: "The format is `host:container`. The app listens on 8080 inside the container and you reach it on 3000."
+        pt-BR: "O formato é `host:container`. A aplicação escuta na 8080 dentro do container e você acessa pela 3000."
+    - id: mount-volume
+      type: build
+      prompt:
+        en: Mount the ./site folder at /usr/share/nginx/html.
+        pt-BR: Monte a pasta ./site em /usr/share/nginx/html.
+      tokens: ["-v", "docker", "run", "./site:/usr/share/nginx/html", "nginx", "-p", "-d"]
+      answerTokens: ["docker", "run", "-d", "-v", "./site:/usr/share/nginx/html", "nginx"]
+      explanation:
+        en: "`-v source:target` mounts a host path inside the container. Changes show up on both sides."
+        pt-BR: "`-v origem:destino` monta um caminho do host dentro do container. Alterações aparecem nos dois lados."
+    - id: env-variable
+      type: choice
+      prompt:
+        en: How do you pass POSTGRES_PASSWORD to the container?
+        pt-BR: Como passar a variável POSTGRES_PASSWORD para o container?
+      options:
+        - en: "-e POSTGRES_PASSWORD=secret"
+        - en: "--env-file POSTGRES_PASSWORD"
+        - en: "-v POSTGRES_PASSWORD=secret"
+        - en: "--set POSTGRES_PASSWORD=secret"
+      answer: 0
+      explanation:
+        en: "`-e KEY=value` sets one variable. `--env-file` expects the path to a file with many variables."
+        pt-BR: "`-e CHAVE=valor` define uma variável. `--env-file` espera o caminho de um arquivo com várias variáveis."

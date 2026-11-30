@@ -5,19 +5,27 @@ metadata:
 spec:
   trackRef:
     name: docker
-  unit: imagens
+  unit: images
   order: 1
-  title: Seu primeiro Dockerfile
+  title:
+    en: Your first Dockerfile
+    pt-BR: Seu primeiro Dockerfile
   exercises:
-    - id: construir-imagem
+    - id: build-image
       type: build
-      prompt: Construa a imagem app:1.0 a partir do diretório atual.
+      prompt:
+        en: Build the app:1.0 image from the current directory.
+        pt-BR: Construa a imagem app:1.0 a partir do diretório atual.
       tokens: ["build", "-p", "docker", ".", "app:1.0", "run", "-t"]
       answerTokens: ["docker", "build", "-t", "app:1.0", "."]
-      explanation: "O `.` no final é o contexto de build, o diretório onde está o Dockerfile."
-    - id: bug-entrypoint
+      explanation:
+        en: "The `.` at the end is the build context: the directory that holds the Dockerfile."
+        pt-BR: "O `.` no final é o contexto de build, o diretório onde está o Dockerfile."
+    - id: entrypoint-bug
       type: bug
-      prompt: Toque na linha que impede este container de iniciar.
+      prompt:
+        en: Tap the line that keeps this container from starting.
+        pt-BR: Toque na linha que impede este container de iniciar.
       file: Dockerfile
       lines:
         - "FROM node:22-alpine"
@@ -28,14 +36,24 @@ spec:
         - "EXPOSE 3000"
         - 'ENTRYPOINT ["npm" "start"]'
       answer: 6
-      explanation: 'No formato exec, o array precisa ser JSON válido. Faltou a vírgula: `["npm", "start"]`.'
-    - id: cache-de-camadas
+      explanation:
+        en: 'In exec form the array must be valid JSON. The comma is missing: `["npm", "start"]`.'
+        pt-BR: 'No formato exec, o array precisa ser JSON válido. Faltou a vírgula: `["npm", "start"]`.'
+    - id: layer-cache
       type: choice
-      prompt: Por que copiar o package.json antes do resto do código?
+      prompt:
+        en: Why copy package.json before the rest of the code?
+        pt-BR: Por que copiar o package.json antes do resto do código?
       options:
-        - "Para reaproveitar o cache do npm ci quando só o código muda"
-        - "Porque o Docker exige essa ordem"
-        - "Para a imagem final ficar menor"
-        - "Para o EXPOSE funcionar"
+        - en: To reuse the npm ci cache when only the code changes
+          pt-BR: Para reaproveitar o cache do npm ci quando só o código muda
+        - en: Because Docker requires that order
+          pt-BR: Porque o Docker exige essa ordem
+        - en: To make the final image smaller
+          pt-BR: Para a imagem final ficar menor
+        - en: So that EXPOSE works
+          pt-BR: Para o EXPOSE funcionar
       answer: 0
-      explanation: "Cada instrução vira uma camada. Se as dependências não mudam, o Docker reaproveita a camada do `npm ci` e o build fica muito mais rápido."
+      explanation:
+        en: "Each instruction becomes a layer. If dependencies did not change, Docker reuses the `npm ci` layer and the build gets much faster."
+        pt-BR: "Cada instrução vira uma camada. Se as dependências não mudam, o Docker reaproveita a camada do `npm ci` e o build fica muito mais rápido."

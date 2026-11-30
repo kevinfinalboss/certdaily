@@ -1,0 +1,70 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: docker-first-commands
+spec:
+  trackRef:
+    name: docker
+  unit: basics
+  order: 1
+  title:
+    en: First commands
+    pt-BR: Primeiros comandos
+  exercises:
+    - id: list-containers
+      type: choice
+      prompt:
+        en: Which command lists the running containers?
+        pt-BR: Qual comando lista os containers em execução?
+      options:
+        - en: docker ps
+        - en: docker images
+        - en: docker logs
+        - en: docker build
+      answer: 0
+      explanation:
+        en: "`docker ps` shows running containers. Add `-a` to include stopped ones."
+        pt-BR: "`docker ps` mostra os containers rodando. Com `-a`, aparecem os parados também."
+    - id: run-output
+      type: choice
+      prompt:
+        en: What shows up in your terminal?
+        pt-BR: O que aparece no seu terminal?
+      code: 'docker run --rm alpine echo "hello, world"'
+      options:
+        - en: "hello, world"
+        - en: Container alpine started
+          pt-BR: Container alpine iniciado
+        - en: Nothing, it runs in the background
+          pt-BR: Nada, ele roda em segundo plano
+        - en: "Error: no command specified"
+      answer: 0
+      explanation:
+        en: "Without `-d`, the process output goes straight to your terminal. `--rm` removes the container when it exits."
+        pt-BR: "Sem `-d`, a saída do processo vai direto para o terminal. O `--rm` apaga o container quando ele termina."
+    - id: detached
+      type: fill
+      prompt:
+        en: Run nginx in the background.
+        pt-BR: Rode o nginx em segundo plano.
+      before: docker run
+      after: nginx
+      options:
+        - en: "-d"
+        - en: "-it"
+        - en: "--rm"
+        - en: "-p"
+      answer: 0
+      explanation:
+        en: "`-d` (detached) gives your terminal back and keeps the container running in the background."
+        pt-BR: "`-d` (detached) devolve o terminal e deixa o container rodando em segundo plano."
+    - id: follow-logs
+      type: build
+      prompt:
+        en: Follow the logs of the web container in real time.
+        pt-BR: Acompanhe os logs do container web em tempo real.
+      tokens: ["logs", "-f", "docker", "web", "ps", "-a"]
+      answerTokens: ["docker", "logs", "-f", "web"]
+      explanation:
+        en: "`docker logs -f` follows the container output, like `tail -f`."
+        pt-BR: "`docker logs -f` segue a saída do container, como um `tail -f`."

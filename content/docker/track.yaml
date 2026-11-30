@@ -3,13 +3,26 @@ kind: Track
 metadata:
   name: docker
 spec:
-  title: Docker
-  description: Do primeiro container até imagens próprias prontas para produção.
+  title:
+    en: Docker
+    pt-BR: Docker
+  description:
+    en: From your first container to production-ready images.
+    pt-BR: Do primeiro container até imagens próprias prontas para produção.
   level: beginner
+  locales: [en, pt-BR]
   units:
-    - id: fundamentos
-      title: Fundamentos
-      description: Rodar, listar e conectar containers.
-    - id: imagens
-      title: Imagens
-      description: Escrever Dockerfiles e construir imagens.
+    - id: basics
+      title:
+        en: Basics
+        pt-BR: Fundamentos
+      description:
+        en: Run, list and connect containers.
+        pt-BR: Rodar, listar e conectar containers.
+    - id: images
+      title:
+        en: Images
+        pt-BR: Imagens
+      description:
+        en: Write Dockerfiles and build images.
+        pt-BR: Escrever Dockerfiles e construir imagens.

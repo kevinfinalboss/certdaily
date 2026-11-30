@@ -270,7 +270,6 @@ const en = {
     items: [
       { slug: "lab-first-web-server", title: "Serve your first website", text: "Run nginx, publish a port and mount your own HTML.", track: "docker", minutes: 15 },
       { slug: "lab-shrink-image", title: "Incident: the image is 2 GB", text: "A build ships a huge image. Cut it below 100 MB without breaking the app.", track: "docker", minutes: 20 },
-      { slug: "lab-crashloop", title: "Incident: CrashLoopBackOff", text: "A pod keeps restarting in prod. Find out why and fix it.", track: "kubernetes", minutes: 25 },
     ],
   },
   leaderboardPage: {

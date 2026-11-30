@@ -259,7 +259,6 @@ const ptBR: Dictionary = {
     items: [
       { slug: "lab-first-web-server", title: "Publique seu primeiro site", text: "Rode o nginx, publique uma porta e monte seu próprio HTML.", track: "docker", minutes: 15 },
       { slug: "lab-shrink-image", title: "Incidente: a imagem tem 2 GB", text: "Um build gera uma imagem enorme. Deixe abaixo de 100 MB sem quebrar a aplicação.", track: "docker", minutes: 20 },
-      { slug: "lab-crashloop", title: "Incidente: CrashLoopBackOff", text: "Um pod reinicia sem parar em prod. Descubra o motivo e conserte.", track: "kubernetes", minutes: 25 },
     ],
   },
   leaderboardPage: {

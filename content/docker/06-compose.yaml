@@ -1,0 +1,91 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: docker-compose
+spec:
+  trackRef:
+    name: docker
+  unit: compose
+  order: 1
+  title:
+    en: Docker Compose
+    pt-BR: Docker Compose
+  exercises:
+    - id: compose-up
+      type: build
+      prompt:
+        en: Start every service in compose.yaml in the background.
+        pt-BR: Suba todos os serviços do compose.yaml em segundo plano.
+      tokens: ["docker", "compose", "up", "-d", "run", "start"]
+      answerTokens: ["docker", "compose", "up", "-d"]
+      explanation:
+        en: "`up` creates the network, volumes and containers. `-d` gives your terminal back."
+        pt-BR: "`up` cria a rede, os volumes e os containers. `-d` devolve o terminal."
+    - id: compose-dns
+      type: choice
+      prompt:
+        en: In compose.yaml, the api service connects to the database service called db. Which host does it use?
+        pt-BR: No compose.yaml, o serviço api se conecta ao serviço de banco chamado db. Qual host ele usa?
+      options:
+        - en: db
+        - en: localhost
+        - en: compose-db
+        - en: The IP of the db container
+          pt-BR: O IP do container db
+      answer: 0
+      explanation:
+        en: "Compose puts every service on a shared network, and each service name becomes a DNS name."
+        pt-BR: "O Compose coloca todos os serviços numa rede comum, e cada nome de serviço vira um nome DNS."
+    - id: depends-on
+      type: bug
+      prompt:
+        en: The api starts before Postgres accepts connections. Tap the line to change.
+        pt-BR: O api sobe antes de o Postgres aceitar conexões. Toque na linha que deve mudar.
+      file: compose.yaml
+      lines:
+        - "services:"
+        - "  api:"
+        - "    build: ."
+        - "    depends_on: [db]"
+        - "  db:"
+        - "    image: postgres:17"
+        - "    healthcheck:"
+        - "      test: [\"CMD\", \"pg_isready\"]"
+      answer: 3
+      explanation:
+        en: "A plain `depends_on` only waits for the container to start. Use `depends_on: {db: {condition: service_healthy}}` to wait for the healthcheck."
+        pt-BR: "Um `depends_on` simples só espera o container iniciar. Use `depends_on: {db: {condition: service_healthy}}` para esperar o healthcheck."
+    - id: compose-logs
+      type: fill
+      prompt:
+        en: Follow the logs of the api service only.
+        pt-BR: Acompanhe os logs só do serviço api.
+      before: docker compose
+      after: -f api
+      options:
+        - en: logs
+        - en: ps
+        - en: top
+        - en: events
+      answer: 0
+      explanation:
+        en: "`docker compose logs -f` follows every service; name one to filter."
+        pt-BR: "`docker compose logs -f` segue todos os serviços; passe um nome para filtrar."
+    - id: compose-down-volumes
+      type: choice
+      prompt:
+        en: What does `docker compose down -v` remove that `down` keeps?
+        pt-BR: O que `docker compose down -v` apaga que o `down` mantém?
+      options:
+        - en: Named volumes, including the database data
+          pt-BR: Volumes nomeados, incluindo os dados do banco
+        - en: The images
+          pt-BR: As imagens
+        - en: The compose.yaml file
+          pt-BR: O arquivo compose.yaml
+        - en: Nothing, -v means verbose
+          pt-BR: Nada, -v significa verbose
+      answer: 0
+      explanation:
+        en: "`down` removes containers and networks. `-v` also deletes the volumes, so your database starts empty next time."
+        pt-BR: "`down` remove containers e redes. Com `-v` ele apaga também os volumes, então o banco volta vazio na próxima vez."

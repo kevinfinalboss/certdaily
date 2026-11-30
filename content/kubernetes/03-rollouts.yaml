@@ -1,0 +1,81 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: k8s-rollouts
+spec:
+  trackRef:
+    name: kubernetes
+  unit: workloads
+  order: 2
+  title:
+    en: Rollouts and rollbacks
+    pt-BR: Rollouts e rollbacks
+  exercises:
+    - id: new-image
+      type: build
+      prompt:
+        en: Ship version 1.27 of nginx to the web container of the web Deployment.
+        pt-BR: Publique a versão 1.27 do nginx no container web do Deployment web.
+      tokens: ["kubectl", "set", "image", "deployment/web", "web=nginx:1.27", "scale", "--replicas=2"]
+      answerTokens: ["kubectl", "set", "image", "deployment/web", "web=nginx:1.27"]
+      explanation:
+        en: "`kubectl set image` changes the pod template, which starts a rolling update. The format is `container=image`."
+        pt-BR: "`kubectl set image` altera o template do pod, o que inicia um rolling update. O formato é `container=imagem`."
+    - id: watch-rollout
+      type: fill
+      prompt:
+        en: Wait until the new version is fully rolled out.
+        pt-BR: Espere a versão nova terminar de ser publicada.
+      before: kubectl rollout
+      after: deployment/web
+      options:
+        - en: status
+        - en: history
+        - en: undo
+        - en: pause
+      answer: 0
+      explanation:
+        en: "`rollout status` blocks until every replica runs the new version, or fails when the rollout stalls. Handy in CI."
+        pt-BR: "`rollout status` espera todas as réplicas rodarem a versão nova, ou falha se o rollout travar. Muito útil no CI."
+    - id: rolling-default
+      type: choice
+      prompt:
+        en: What does the default RollingUpdate strategy do?
+        pt-BR: O que a estratégia padrão RollingUpdate faz?
+      options:
+        - en: Replaces pods a few at a time, keeping the app available
+          pt-BR: Troca os pods aos poucos, mantendo a aplicação no ar
+        - en: Deletes every old pod, then creates the new ones
+          pt-BR: Apaga todos os pods antigos e depois cria os novos
+        - en: Runs both versions forever and splits traffic
+          pt-BR: Roda as duas versões para sempre e divide o tráfego
+        - en: Waits for you to approve each pod
+          pt-BR: Espera você aprovar cada pod
+      answer: 0
+      explanation:
+        en: "`maxSurge` and `maxUnavailable` control the pace. Deleting everything first is the `Recreate` strategy."
+        pt-BR: "`maxSurge` e `maxUnavailable` controlam o ritmo. Apagar tudo antes é a estratégia `Recreate`."
+    - id: rollback
+      type: build
+      prompt:
+        en: The new version is broken. Go back to the previous one.
+        pt-BR: A versão nova está quebrada. Volte para a anterior.
+      tokens: ["kubectl", "rollout", "undo", "deployment/web", "delete", "restart"]
+      answerTokens: ["kubectl", "rollout", "undo", "deployment/web"]
+      explanation:
+        en: "`rollout undo` scales the previous ReplicaSet back up. Add `--to-revision=N` to pick a revision from `rollout history`."
+        pt-BR: "`rollout undo` volta a escalar o ReplicaSet anterior. Use `--to-revision=N` para escolher uma revisão do `rollout history`."
+    - id: restart
+      type: choice
+      prompt:
+        en: You changed a ConfigMap and the pods must pick it up. Which command recreates them gracefully?
+        pt-BR: Você mudou um ConfigMap e os pods precisam ler de novo. Qual comando recria os pods sem derrubar a aplicação?
+      options:
+        - en: kubectl rollout restart deployment/web
+        - en: kubectl delete deployment web
+        - en: kubectl scale deployment web --replicas=0
+        - en: kubectl apply -f configmap.yaml
+      answer: 0
+      explanation:
+        en: "`rollout restart` stamps the pod template, which triggers a normal rolling update. Scaling to zero causes downtime."
+        pt-BR: "`rollout restart` marca o template do pod, o que dispara um rolling update normal. Escalar para zero derruba a aplicação."

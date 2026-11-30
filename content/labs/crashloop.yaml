@@ -1,0 +1,113 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: crashloop
+spec:
+  title:
+    en: "Incident: CrashLoopBackOff"
+    pt-BR: "Incidente: CrashLoopBackOff"
+  summary:
+    en: A pod keeps restarting in prod. Find out why and fix it.
+    pt-BR: Um pod fica reiniciando em produção. Descubra o motivo e corrija.
+  track: kubernetes
+  durationMinutes: 25
+  xp: 60
+  instructions:
+    en: |-
+      On-call alert: the `web` Deployment in your namespace is down. Its pod keeps restarting and the `web` Service returns nothing.
+
+      Someone changed the nginx configuration in the ConfigMap `web-config` this morning. Find out what is wrong, fix it and get `web` serving again.
+
+      Useful commands: `kubectl get pods`, `kubectl describe pod`, `kubectl logs --previous`, `kubectl edit configmap web-config` and `kubectl rollout restart deployment web`. When the pod is Ready, press Check.
+    pt-BR: |-
+      Alerta de plantão: o Deployment `web` do seu namespace caiu. O pod fica reiniciando e o Service `web` não responde.
+
+      Hoje de manhã alguém mexeu na configuração do nginx no ConfigMap `web-config`. Descubra o que está errado, corrija e faça o `web` voltar a responder.
+
+      Comandos úteis: `kubectl get pods`, `kubectl describe pod`, `kubectl logs --previous`, `kubectl edit configmap web-config` e `kubectl rollout restart deployment web`. Quando o pod estiver Ready, clique em Verificar.
+  setup: |-
+    kubectl apply -f - <<'YAML'
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: web-config
+    data:
+      default.conf: |
+        server {
+          listn 80;
+          location / {
+            return 200 "ok\n";
+          }
+        }
+    ---
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: web
+    spec:
+      replicas: 1
+      selector:
+        matchLabels: {app: web}
+      template:
+        metadata:
+          labels: {app: web}
+        spec:
+          containers:
+            - name: nginx
+              image: nginx:1.27-alpine
+              ports:
+                - containerPort: 80
+              readinessProbe:
+                httpGet: {path: /, port: 80}
+                periodSeconds: 3
+              volumeMounts:
+                - name: config
+                  mountPath: /etc/nginx/conf.d
+          volumes:
+            - name: config
+              configMap:
+                name: web-config
+    ---
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: web
+    spec:
+      selector: {app: web}
+      ports:
+        - port: 80
+    YAML
+    for _ in $(seq 60); do
+      restarts=$(kubectl get pods -l app=web -o jsonpath='{.items[0].status.containerStatuses[0].restartCount}' 2>/dev/null || true)
+      [ "${restarts:-0}" -ge 1 ] && exit 0
+      sleep 2
+    done
+    echo "the web pod never crashed" >&2
+    exit 1
+  checks:
+    - id: config-valid
+      title:
+        en: the nginx config has no typos
+        pt-BR: a configuração do nginx está sem erros de digitação
+      script: |-
+        conf=$(kubectl get configmap web-config -o jsonpath='{.data.default\.conf}')
+        ! grep -q 'listn' <<<"$conf" && grep -q 'listen' <<<"$conf"
+    - id: pod-ready
+      title:
+        en: web has a Ready pod
+        pt-BR: o web tem um pod Ready
+      script: '[ "$(kubectl get deployment web -o jsonpath={.status.readyReplicas})" -ge 1 ]'
+    - id: serving
+      title:
+        en: the web Service answers HTTP
+        pt-BR: o Service web responde HTTP
+      script: curl -fsS --max-time 5 "http://web.$NS.svc.cluster.local" > /dev/null
+  solution: |-
+    kubectl get configmap web-config -o json \
+      | jq '.data["default.conf"] |= sub("listn"; "listen")' \
+      | kubectl apply -f -
+    kubectl rollout restart deployment web
+    kubectl rollout status deployment web --timeout=120s
+  preview:
+    service: web
+    port: 80

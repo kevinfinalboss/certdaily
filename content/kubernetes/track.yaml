@@ -1,0 +1,42 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Track
+metadata:
+  name: kubernetes
+spec:
+  title:
+    en: Kubernetes
+    pt-BR: Kubernetes
+  description:
+    en: Run, scale, expose and debug applications on a Kubernetes cluster.
+    pt-BR: Rodar, escalar, expor e depurar aplicações num cluster Kubernetes.
+  level: intermediate
+  locales: [en, pt-BR]
+  units:
+    - id: basics
+      title:
+        en: Pods and kubectl
+        pt-BR: Pods e kubectl
+      description:
+        en: Talk to the cluster and run your first pods.
+        pt-BR: Converse com o cluster e rode seus primeiros pods.
+    - id: workloads
+      title:
+        en: Workloads
+        pt-BR: Workloads
+      description:
+        en: Keep apps running with Deployments, scale them and roll out new versions.
+        pt-BR: Mantenha apps rodando com Deployments, escale e publique novas versões.
+    - id: networking
+      title:
+        en: Networking and config
+        pt-BR: Rede e configuração
+      description:
+        en: Expose apps with Services and configure them with ConfigMaps and Secrets.
+        pt-BR: Exponha apps com Services e configure com ConfigMaps e Secrets.
+    - id: troubleshooting
+      title:
+        en: Troubleshooting
+        pt-BR: Troubleshooting
+      description:
+        en: Find out why a pod is not running and fix it.
+        pt-BR: Descubra por que um pod não está rodando e corrija.

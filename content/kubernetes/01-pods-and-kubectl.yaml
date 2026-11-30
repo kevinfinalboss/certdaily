@@ -1,0 +1,81 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: k8s-pods-and-kubectl
+spec:
+  trackRef:
+    name: kubernetes
+  unit: basics
+  order: 1
+  title:
+    en: Pods and kubectl
+    pt-BR: Pods e kubectl
+  exercises:
+    - id: list-pods
+      type: choice
+      prompt:
+        en: Which command lists the pods in every namespace?
+        pt-BR: Qual comando lista os pods de todos os namespaces?
+      options:
+        - en: kubectl get pods -A
+        - en: kubectl get pods
+        - en: kubectl describe pods
+        - en: kubectl get namespaces
+      answer: 0
+      explanation:
+        en: "`-A` is short for `--all-namespaces`. Without it, kubectl only looks at the current namespace."
+        pt-BR: "`-A` é o atalho de `--all-namespaces`. Sem ele, o kubectl só olha o namespace atual."
+    - id: smallest-unit
+      type: choice
+      prompt:
+        en: What is the smallest unit Kubernetes schedules onto a node?
+        pt-BR: Qual é a menor unidade que o Kubernetes agenda num nó?
+      options:
+        - en: A pod
+          pt-BR: Um pod
+        - en: A container
+          pt-BR: Um container
+        - en: A Deployment
+          pt-BR: Um Deployment
+        - en: A ReplicaSet
+          pt-BR: Um ReplicaSet
+      answer: 0
+      explanation:
+        en: "Kubernetes schedules pods, not containers. A pod wraps one or more containers that share the network and can share volumes."
+        pt-BR: "O Kubernetes agenda pods, não containers. Um pod envolve um ou mais containers que compartilham a rede e podem compartilhar volumes."
+    - id: run-pod
+      type: build
+      prompt:
+        en: Start a pod called web from the nginx image.
+        pt-BR: Suba um pod chamado web a partir da imagem nginx.
+      tokens: ["web", "kubectl", "--image=nginx", "run", "create", "pod"]
+      answerTokens: ["kubectl", "run", "web", "--image=nginx"]
+      explanation:
+        en: "`kubectl run` creates a single pod. It is great for quick tests; real apps use a Deployment."
+        pt-BR: "`kubectl run` cria um pod avulso. Serve para testes rápidos; apps de verdade usam um Deployment."
+    - id: pod-details
+      type: fill
+      prompt:
+        en: See the events and the state of each container in the web pod.
+        pt-BR: Veja os eventos e o estado de cada container do pod web.
+      before: kubectl
+      after: pod web
+      options:
+        - en: describe
+        - en: get
+        - en: logs
+        - en: exec
+      answer: 0
+      explanation:
+        en: "`describe` shows the pod's containers, conditions and the recent events, which is where scheduling and image errors show up."
+        pt-BR: "`describe` mostra os containers, as condições e os eventos recentes do pod, que é onde aparecem erros de agendamento e de imagem."
+    - id: shell-into-pod
+      type: build
+      prompt:
+        en: Open an interactive shell inside the web pod.
+        pt-BR: Abra um shell interativo dentro do pod web.
+      tokens: ["kubectl", "exec", "-it", "web", "--", "sh", "logs", "run"]
+      answerTokens: ["kubectl", "exec", "-it", "web", "--", "sh"]
+      explanation:
+        en: "`--` separates kubectl's flags from the command that runs in the container. `-it` attaches your terminal."
+        pt-BR: "`--` separa as flags do kubectl do comando que roda no container. `-it` conecta o seu terminal."

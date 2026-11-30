@@ -1,0 +1,71 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: fix-service
+spec:
+  title:
+    en: "Incident: the Service answers nothing"
+    pt-BR: "Incidente: o Service não responde"
+  summary:
+    en: The pods are healthy, yet every request to the Service times out. Connect them again.
+    pt-BR: Os pods estão saudáveis, mas toda requisição ao Service dá timeout. Conecte os dois de novo.
+  track: kubernetes
+  durationMinutes: 20
+  xp: 50
+  instructions:
+    en: |-
+      The `shop` Deployment has two Ready pods, but requests to the `shop` Service on port 80 never get an answer.
+
+      Compare what the Service is looking for, and where it sends the traffic, with what the pods really are. Start with `kubectl get pods --show-labels`, `kubectl describe service shop` and `kubectl get endpointslices`.
+
+      Fix the Service, not the Deployment. When `curl http://shop` works from your terminal, press Check.
+    pt-BR: |-
+      O Deployment `shop` tem dois pods Ready, mas as requisições ao Service `shop` na porta 80 nunca recebem resposta.
+
+      Compare o que o Service está procurando, e para onde ele manda o tráfego, com o que os pods realmente são. Comece com `kubectl get pods --show-labels`, `kubectl describe service shop` e `kubectl get endpointslices`.
+
+      Corrija o Service, não o Deployment. Quando `curl http://shop` funcionar no seu terminal, clique em Verificar.
+  setup: |-
+    kubectl create deployment shop --image=nginx:1.27-alpine --replicas=2
+    kubectl apply -f - <<'YAML'
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: shop
+    spec:
+      selector:
+        app: shop-web
+      ports:
+        - port: 80
+          targetPort: 8080
+    YAML
+    kubectl rollout status deployment shop --timeout=180s
+  checks:
+    - id: deployment-untouched
+      title:
+        en: shop still runs 2 Ready pods labeled app=shop
+        pt-BR: o shop continua com 2 pods Ready com o label app=shop
+      script: |-
+        [ "$(kubectl get deployment shop -o jsonpath={.spec.template.metadata.labels.app})" = shop ] &&
+        [ "$(kubectl get deployment shop -o jsonpath={.status.readyReplicas})" = 2 ]
+    - id: has-endpoints
+      title:
+        en: the shop Service selects the pods
+        pt-BR: o Service shop seleciona os pods
+      script: |-
+        n=$(kubectl get endpointslices -l kubernetes.io/service-name=shop -o jsonpath='{range .items[*].endpoints[*]}{.addresses[0]}{"\n"}{end}' | grep -c .)
+        [ "$n" -ge 2 ]
+    - id: serving
+      title:
+        en: the shop Service answers HTTP on port 80
+        pt-BR: o Service shop responde HTTP na porta 80
+      script: curl -fsS --max-time 5 "http://shop.$NS.svc.cluster.local" > /dev/null
+  solution: |-
+    kubectl patch service shop --type=json -p '[
+      {"op": "replace", "path": "/spec/selector", "value": {"app": "shop"}},
+      {"op": "replace", "path": "/spec/ports/0/targetPort", "value": 80}
+    ]'
+    for _ in $(seq 30); do curl -fsS --max-time 3 http://shop > /dev/null 2>&1 && break; sleep 2; done
+  preview:
+    service: shop
+    port: 80

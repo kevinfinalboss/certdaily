@@ -1,0 +1,92 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: k8s-services
+spec:
+  trackRef:
+    name: kubernetes
+  unit: networking
+  order: 1
+  title:
+    en: Services
+    pt-BR: Services
+  exercises:
+    - id: why-service
+      type: choice
+      prompt:
+        en: Why not call a pod by its IP address?
+        pt-BR: Por que não chamar um pod pelo IP dele?
+      options:
+        - en: Pods come and go, and each new pod gets a new IP
+          pt-BR: Pods vêm e vão, e cada pod novo ganha um IP novo
+        - en: Pod IPs are private to the node
+          pt-BR: O IP do pod só existe dentro do nó
+        - en: Pods have no IP address
+          pt-BR: Pods não têm endereço IP
+        - en: Kubernetes blocks traffic to pod IPs
+          pt-BR: O Kubernetes bloqueia tráfego para IPs de pods
+      answer: 0
+      explanation:
+        en: "A Service gives a stable name and IP and load-balances across whatever pods match its selector right now."
+        pt-BR: "Um Service dá um nome e um IP estáveis e distribui a carga entre os pods que batem com o seletor naquele momento."
+    - id: expose
+      type: build
+      prompt:
+        en: Expose the api Deployment on port 80, forwarding to container port 8080.
+        pt-BR: Exponha o Deployment api na porta 80, encaminhando para a porta 8080 do container.
+      tokens: ["kubectl", "expose", "deployment", "api", "--port=80", "--target-port=8080", "--type=NodePort", "run"]
+      answerTokens: ["kubectl", "expose", "deployment", "api", "--port=80", "--target-port=8080"]
+      explanation:
+        en: "`--port` is what clients call; `--target-port` is where the container listens. Without `--type` you get a ClusterIP Service."
+        pt-BR: "`--port` é a porta que os clientes chamam; `--target-port` é onde o container escuta. Sem `--type`, o Service é ClusterIP."
+    - id: dns-name
+      type: choice
+      prompt:
+        en: A pod in namespace shop calls the Service api in namespace billing. Which name works?
+        pt-BR: Um pod no namespace shop chama o Service api do namespace billing. Qual nome funciona?
+      options:
+        - en: api.billing
+        - en: api
+        - en: billing.api
+        - en: api.shop.svc
+      answer: 0
+      explanation:
+        en: "Inside its own namespace a Service answers to `api`. From another namespace use `api.billing` or the full `api.billing.svc.cluster.local`."
+        pt-BR: "Dentro do próprio namespace o Service responde por `api`. De outro namespace use `api.billing` ou o nome completo `api.billing.svc.cluster.local`."
+    - id: selector-typo
+      type: bug
+      prompt:
+        en: The Service has no endpoints. Tap the line that explains why.
+        pt-BR: O Service não tem endpoints. Toque na linha que explica o porquê.
+      file: api.yaml
+      lines:
+        - "# pods are labeled app: api"
+        - "kind: Service"
+        - "metadata:"
+        - "  name: api"
+        - "spec:"
+        - "  selector:"
+        - "    app: api-server"
+        - "  ports:"
+        - "    - port: 80"
+        - "      targetPort: 8080"
+      answer: 6
+      explanation:
+        en: "The selector must match the pod labels. `app: api-server` matches nothing, so `kubectl get endpointslices` comes back empty."
+        pt-BR: "O seletor precisa bater com os labels dos pods. `app: api-server` não pega nenhum pod, então `kubectl get endpointslices` volta vazio."
+    - id: port-forward
+      type: fill
+      prompt:
+        en: Reach the api Service from your laptop on localhost:8080.
+        pt-BR: Acesse o Service api do seu computador em localhost:8080.
+      before: kubectl
+      after: svc/api 8080:80
+      options:
+        - en: port-forward
+        - en: expose
+        - en: proxy
+        - en: attach
+      answer: 0
+      explanation:
+        en: "`port-forward` tunnels a local port to the Service through the API server. Great for debugging, not for real traffic."
+        pt-BR: "`port-forward` cria um túnel de uma porta local até o Service passando pelo API server. Ótimo para depurar, não para tráfego de verdade."

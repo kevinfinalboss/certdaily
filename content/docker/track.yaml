@@ -26,3 +26,10 @@ spec:
       description:
         en: Write Dockerfiles and build images.
         pt-BR: Escrever Dockerfiles e construir imagens.
+    - id: compose
+      title:
+        en: Compose
+        pt-BR: Compose
+      description:
+        en: Run multi-container apps with one file and one command.
+        pt-BR: Rode apps com vários containers usando um arquivo e um comando.

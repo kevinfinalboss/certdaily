@@ -1,0 +1,93 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: k8s-debugging-pods
+spec:
+  trackRef:
+    name: kubernetes
+  unit: troubleshooting
+  order: 1
+  title:
+    en: Debugging pods
+    pt-BR: Depurando pods
+  exercises:
+    - id: image-pull
+      type: choice
+      prompt:
+        en: A pod is stuck in ImagePullBackOff. What is the most likely cause?
+        pt-BR: Um pod está travado em ImagePullBackOff. Qual a causa mais provável?
+      options:
+        - en: A wrong image name or tag, or a private registry without credentials
+          pt-BR: Nome ou tag de imagem errados, ou registry privado sem credenciais
+        - en: The app crashes on startup
+          pt-BR: A aplicação quebra ao iniciar
+        - en: The node is out of memory
+          pt-BR: O nó está sem memória
+        - en: The Service selector is wrong
+          pt-BR: O seletor do Service está errado
+      answer: 0
+      explanation:
+        en: "The kubelet could not pull the image. `kubectl describe pod` shows the exact registry error in the events."
+        pt-BR: "O kubelet não conseguiu baixar a imagem. `kubectl describe pod` mostra o erro exato do registry nos eventos."
+    - id: crashloop-meaning
+      type: choice
+      prompt:
+        en: What does CrashLoopBackOff mean?
+        pt-BR: O que significa CrashLoopBackOff?
+      options:
+        - en: The container keeps exiting and Kubernetes waits longer before each restart
+          pt-BR: O container fica saindo e o Kubernetes espera cada vez mais antes de reiniciar
+        - en: The pod cannot be scheduled on any node
+          pt-BR: O pod não cabe em nenhum nó
+        - en: The image is too large to download
+          pt-BR: A imagem é grande demais para baixar
+        - en: The pod was evicted
+          pt-BR: O pod foi despejado do nó
+      answer: 0
+      explanation:
+        en: "The image pulled fine and the process started, then died. The answer is almost always in the container logs."
+        pt-BR: "A imagem baixou e o processo iniciou, depois morreu. A resposta quase sempre está nos logs do container."
+    - id: previous-logs
+      type: build
+      prompt:
+        en: Read the logs of the crashed container in pod api, not the one that just restarted.
+        pt-BR: Leia os logs do container que quebrou no pod api, não do que acabou de reiniciar.
+      tokens: ["kubectl", "logs", "api", "--previous", "-f", "describe"]
+      answerTokens: ["kubectl", "logs", "api", "--previous"]
+      explanation:
+        en: "`--previous` shows the output of the last terminated container, where the crash message usually is."
+        pt-BR: "`--previous` mostra a saída do último container que terminou, onde normalmente está a mensagem do erro."
+    - id: oomkilled
+      type: choice
+      prompt:
+        en: "`kubectl describe` shows `Last State: Terminated, Reason: OOMKilled`. What do you do?"
+        pt-BR: "`kubectl describe` mostra `Last State: Terminated, Reason: OOMKilled`. O que fazer?"
+      options:
+        - en: Raise the memory limit or fix the leak
+          pt-BR: Aumentar o limite de memória ou corrigir o vazamento
+        - en: Raise the CPU limit
+          pt-BR: Aumentar o limite de CPU
+        - en: Add more replicas
+          pt-BR: Adicionar mais réplicas
+        - en: Change the image tag
+          pt-BR: Trocar a tag da imagem
+      answer: 0
+      explanation:
+        en: "The kernel killed the container for using more memory than `resources.limits.memory`. More replicas will each hit the same limit."
+        pt-BR: "O kernel matou o container por usar mais memória que `resources.limits.memory`. Mais réplicas vão bater no mesmo limite."
+    - id: pending
+      type: fill
+      prompt:
+        en: A pod stays Pending. Find out why the scheduler cannot place it.
+        pt-BR: Um pod continua Pending. Descubra por que o scheduler não consegue alocá-lo.
+      before: kubectl
+      after: pod api
+      options:
+        - en: describe
+        - en: logs
+        - en: exec
+        - en: top
+      answer: 0
+      explanation:
+        en: "A Pending pod has no container yet, so there are no logs. The `FailedScheduling` event in `describe` says what is missing: CPU, memory, a matching node."
+        pt-BR: "Um pod Pending ainda não tem container, então não há logs. O evento `FailedScheduling` no `describe` diz o que falta: CPU, memória, um nó compatível."

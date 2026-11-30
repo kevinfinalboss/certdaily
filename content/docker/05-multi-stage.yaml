@@ -1,0 +1,94 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: docker-multi-stage
+spec:
+  trackRef:
+    name: docker
+  unit: images
+  order: 2
+  title:
+    en: Smaller images
+    pt-BR: Imagens menores
+  exercises:
+    - id: why-multi-stage
+      type: choice
+      prompt:
+        en: What does a multi-stage build buy you?
+        pt-BR: O que um build multi-stage te dá?
+      options:
+        - en: Compilers and build tools stay out of the final image
+          pt-BR: Compiladores e ferramentas de build ficam fora da imagem final
+        - en: Faster containers at runtime
+          pt-BR: Containers mais rápidos em execução
+        - en: Images that run on any CPU architecture
+          pt-BR: Imagens que rodam em qualquer arquitetura de CPU
+        - en: Automatic security updates
+          pt-BR: Atualizações de segurança automáticas
+      answer: 0
+      explanation:
+        en: "You build in a fat image and copy only the result into a slim one. Smaller images pull faster and have less to attack."
+        pt-BR: "Você compila numa imagem grande e copia só o resultado para uma enxuta. Imagens menores baixam mais rápido e têm menos superfície de ataque."
+    - id: copy-from
+      type: fill
+      prompt:
+        en: Copy the compiled binary from the build stage.
+        pt-BR: Copie o binário compilado do estágio build.
+      before: COPY
+      after: /out/app /app
+      options:
+        - en: "--from=build"
+        - en: "--stage=build"
+        - en: "--chown=build"
+        - en: "build:"
+      answer: 0
+      explanation:
+        en: "Name a stage with `FROM golang:1.26 AS build`, then copy from it with `COPY --from=build`."
+        pt-BR: "Dê nome ao estágio com `FROM golang:1.26 AS build` e copie dele com `COPY --from=build`."
+    - id: broken-stage
+      type: bug
+      prompt:
+        en: Tap the line that breaks this build.
+        pt-BR: Toque na linha que quebra este build.
+      file: Dockerfile
+      lines:
+        - "FROM golang:1.26 AS build"
+        - "WORKDIR /src"
+        - "COPY . ."
+        - "RUN CGO_ENABLED=0 go build -o /out/app ."
+        - ""
+        - "FROM gcr.io/distroless/static"
+        - "COPY --from=builder /out/app /app"
+        - "ENTRYPOINT [\"/app\"]"
+      answer: 6
+      explanation:
+        en: "The stage is called `build`, not `builder`. Docker then looks for an image named `builder` and fails."
+        pt-BR: "O estágio se chama `build`, não `builder`. O Docker então procura uma imagem chamada `builder` e falha."
+    - id: dockerignore
+      type: choice
+      prompt:
+        en: Your build context is 1.5 GB because of node_modules and .git. What fixes it?
+        pt-BR: Seu contexto de build tem 1,5 GB por causa do node_modules e do .git. O que resolve?
+      options:
+        - en: Listing them in .dockerignore
+          pt-BR: Listar os dois no .dockerignore
+        - en: Adding RUN rm -rf node_modules
+          pt-BR: Adicionar RUN rm -rf node_modules
+        - en: Using a smaller base image
+          pt-BR: Usar uma imagem base menor
+        - en: Running docker image prune
+          pt-BR: Rodar docker image prune
+      answer: 0
+      explanation:
+        en: "`.dockerignore` keeps files out of the context, so they are never sent to the builder. `RUN rm` only adds another layer."
+        pt-BR: "O `.dockerignore` tira arquivos do contexto, então eles nem chegam ao builder. `RUN rm` só adiciona mais uma camada."
+    - id: inspect-size
+      type: build
+      prompt:
+        en: See how much each layer of the api image adds.
+        pt-BR: Veja quanto cada camada da imagem api acrescenta.
+      tokens: ["docker", "image", "history", "api", "inspect", "ls"]
+      answerTokens: ["docker", "image", "history", "api"]
+      explanation:
+        en: "`docker image history` lists every layer with the instruction that created it and its size."
+        pt-BR: "`docker image history` lista cada camada com a instrução que a criou e o tamanho dela."

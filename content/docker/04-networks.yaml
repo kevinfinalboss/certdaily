@@ -1,0 +1,71 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: docker-networks
+spec:
+  trackRef:
+    name: docker
+  unit: basics
+  order: 3
+  title:
+    en: Container networks
+    pt-BR: Redes entre containers
+  exercises:
+    - id: create-network
+      type: build
+      prompt:
+        en: Create a network called shop for your containers.
+        pt-BR: Crie uma rede chamada shop para os seus containers.
+      tokens: ["docker", "network", "create", "shop", "run", "--net"]
+      answerTokens: ["docker", "network", "create", "shop"]
+      explanation:
+        en: "A user-defined bridge network gives containers on it DNS by container name."
+        pt-BR: "Uma rede bridge criada por você dá aos containers dela DNS pelo nome do container."
+    - id: join-network
+      type: fill
+      prompt:
+        en: Start postgres attached to the shop network.
+        pt-BR: Suba o postgres conectado à rede shop.
+      before: docker run -d --name db
+      after: shop postgres:17
+      options:
+        - en: "--network"
+        - en: "--link"
+        - en: "-p"
+        - en: "--host"
+      answer: 0
+      explanation:
+        en: "`--network` attaches the container. `--link` is a legacy flag; use networks instead."
+        pt-BR: "`--network` conecta o container. `--link` é uma flag antiga; use redes no lugar."
+    - id: dns-by-name
+      type: choice
+      prompt:
+        en: The api container is on the shop network with db. Which host should it use to reach Postgres?
+        pt-BR: O container api está na rede shop junto com o db. Qual host ele deve usar para falar com o Postgres?
+      options:
+        - en: db
+        - en: localhost
+        - en: 127.0.0.1
+        - en: host.docker.internal
+      answer: 0
+      explanation:
+        en: "Each container has its own `localhost`. On a shared network, the container name resolves to its IP."
+        pt-BR: "Cada container tem o seu próprio `localhost`. Numa rede compartilhada, o nome do container resolve para o IP dele."
+    - id: no-publish-needed
+      type: choice
+      prompt:
+        en: Does db need `-p 5432:5432` for api to connect to it on the shop network?
+        pt-BR: O db precisa de `-p 5432:5432` para o api se conectar a ele pela rede shop?
+      options:
+        - en: No, -p only exposes ports to the host
+          pt-BR: Não, o -p só expõe portas para o host
+        - en: Yes, without it nothing can connect
+          pt-BR: Sim, sem ele nada se conecta
+        - en: Only on Linux
+          pt-BR: Só no Linux
+        - en: Only if api runs as root
+          pt-BR: Só se o api rodar como root
+      answer: 0
+      explanation:
+        en: "Containers on the same network reach each other on any port. Publishing a database port to the host is often a security hole."
+        pt-BR: "Containers na mesma rede se alcançam em qualquer porta. Publicar a porta do banco no host costuma ser uma brecha de segurança."

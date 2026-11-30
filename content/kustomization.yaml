@@ -4,4 +4,5 @@ namespace: certdaily-content
 resources:
   - namespace.yaml
   - docker
+  - kubernetes
   - labs

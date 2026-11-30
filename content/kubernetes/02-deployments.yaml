@@ -1,0 +1,93 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: k8s-deployments
+spec:
+  trackRef:
+    name: kubernetes
+  unit: workloads
+  order: 1
+  title:
+    en: Deployments and scaling
+    pt-BR: Deployments e escala
+  exercises:
+    - id: why-deployment
+      type: choice
+      prompt:
+        en: A node dies. What happens to a pod created with `kubectl run`?
+        pt-BR: Um nó morre. O que acontece com um pod criado com `kubectl run`?
+      options:
+        - en: It is gone; nothing recreates it
+          pt-BR: Ele some; nada recria o pod
+        - en: The scheduler moves it to another node
+          pt-BR: O scheduler move o pod para outro nó
+        - en: The kubelet restarts it on the same node
+          pt-BR: O kubelet reinicia o pod no mesmo nó
+        - en: The Service recreates it
+          pt-BR: O Service recria o pod
+      answer: 0
+      explanation:
+        en: "A bare pod has no controller watching it. A Deployment keeps the desired number of replicas and replaces pods that disappear."
+        pt-BR: "Um pod avulso não tem nenhum controller cuidando dele. Um Deployment mantém o número de réplicas desejado e repõe pods que somem."
+    - id: create-deployment
+      type: build
+      prompt:
+        en: Create a Deployment called api with 2 replicas of the nginx image.
+        pt-BR: Crie um Deployment chamado api com 2 réplicas da imagem nginx.
+      tokens: ["kubectl", "create", "deployment", "api", "--image=nginx", "--replicas=2", "run", "pod"]
+      answerTokens: ["kubectl", "create", "deployment", "api", "--image=nginx", "--replicas=2"]
+      explanation:
+        en: "`kubectl create deployment` writes the Deployment for you. In real projects you keep the YAML in git and use `kubectl apply -f`."
+        pt-BR: "`kubectl create deployment` escreve o Deployment para você. Em projetos reais, o YAML fica no git e você usa `kubectl apply -f`."
+    - id: scale
+      type: fill
+      prompt:
+        en: Traffic grew. Run 5 replicas of api.
+        pt-BR: O tráfego cresceu. Rode 5 réplicas do api.
+      before: kubectl
+      after: deployment api --replicas=5
+      options:
+        - en: scale
+        - en: set
+        - en: rollout
+        - en: patch
+      answer: 0
+      explanation:
+        en: "`kubectl scale` changes `spec.replicas`. The ReplicaSet then creates or removes pods to match."
+        pt-BR: "`kubectl scale` muda o `spec.replicas`. O ReplicaSet então cria ou remove pods até bater o número."
+    - id: chain
+      type: choice
+      prompt:
+        en: Who actually creates the pods of a Deployment?
+        pt-BR: Quem de fato cria os pods de um Deployment?
+      options:
+        - en: A ReplicaSet owned by the Deployment
+          pt-BR: Um ReplicaSet que pertence ao Deployment
+        - en: The Deployment itself
+          pt-BR: O próprio Deployment
+        - en: The kubelet on each node
+          pt-BR: O kubelet de cada nó
+        - en: kubectl
+      answer: 0
+      explanation:
+        en: "Deployment → ReplicaSet → Pods. Each new version gets its own ReplicaSet, which is how rollbacks work."
+        pt-BR: "Deployment → ReplicaSet → Pods. Cada versão nova ganha seu próprio ReplicaSet, e é assim que o rollback funciona."
+    - id: bad-replicas
+      type: bug
+      prompt:
+        en: Tap the line the API server will reject.
+        pt-BR: Toque na linha que o API server vai rejeitar.
+      file: deployment.yaml
+      lines:
+        - "apiVersion: apps/v1"
+        - "kind: Deployment"
+        - "metadata:"
+        - "  name: api"
+        - "spec:"
+        - "  replicas: \"three\""
+        - "  selector:"
+        - "    matchLabels: {app: api}"
+      answer: 5
+      explanation:
+        en: "`replicas` is an integer. Write `replicas: 3`."
+        pt-BR: "`replicas` é um número inteiro. Escreva `replicas: 3`."

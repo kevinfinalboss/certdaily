@@ -1,0 +1,58 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: scale-web-tier
+spec:
+  title:
+    en: Scale the web tier
+    pt-BR: Escale a camada web
+  summary:
+    en: Traffic is growing. Scale a Deployment to three replicas and keep every pod Ready.
+    pt-BR: O tráfego está crescendo. Escale um Deployment para três réplicas e mantenha todos os pods Ready.
+  track: kubernetes
+  durationMinutes: 30
+  xp: 50
+  instructions:
+    en: |-
+      Your namespace runs a Deployment called `web` with a single nginx pod, exposed by the Service `web` on port 80.
+
+      Marketing just launched a campaign and one pod will not handle the traffic. Scale `web` to 3 replicas and wait until all of them are Ready.
+
+      Start by looking around with `kubectl get deployments,pods,services`. When you think you are done, press Check.
+    pt-BR: |-
+      Seu namespace roda um Deployment chamado `web` com um único pod nginx, exposto pelo Service `web` na porta 80.
+
+      O marketing acabou de lançar uma campanha e um pod só não vai aguentar o tráfego. Escale o `web` para 3 réplicas e espere todas ficarem Ready.
+
+      Comece olhando o ambiente com `kubectl get deployments,pods,services`. Quando achar que terminou, clique em Verificar.
+  setup: |-
+    kubectl create deployment web --image=nginx:1.27-alpine --replicas=1
+    kubectl expose deployment web --port=80
+    kubectl rollout status deployment web --timeout=180s
+  checks:
+    - id: deployment-exists
+      title:
+        en: deployment/web exists
+        pt-BR: deployment/web existe
+      script: kubectl get deployment web
+    - id: three-replicas
+      title:
+        en: web wants 3 replicas
+        pt-BR: web pede 3 réplicas
+      script: '[ "$(kubectl get deployment web -o jsonpath={.spec.replicas})" = 3 ]'
+    - id: all-ready
+      title:
+        en: all 3 pods are Ready
+        pt-BR: os 3 pods estão Ready
+      script: '[ "$(kubectl get deployment web -o jsonpath={.status.readyReplicas})" = 3 ]'
+    - id: serving
+      title:
+        en: the web Service answers HTTP
+        pt-BR: o Service web responde HTTP
+      script: curl -fsS --max-time 5 "http://web.$NS.svc.cluster.local" > /dev/null
+  solution: |-
+    kubectl scale deployment web --replicas=3
+    kubectl rollout status deployment web --timeout=120s
+  preview:
+    service: web
+    port: 80

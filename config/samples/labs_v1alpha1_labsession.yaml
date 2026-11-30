@@ -1,0 +1,9 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabSession
+metadata:
+  labels:
+    app.kubernetes.io/name: certdaily
+    app.kubernetes.io/managed-by: kustomize
+  name: labsession-sample
+spec:
+  # TODO(user): Add fields here

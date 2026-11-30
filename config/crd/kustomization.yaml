@@ -4,6 +4,8 @@
 resources:
 - bases/content.certdaily.io_tracks.yaml
 - bases/content.certdaily.io_lessons.yaml
+- bases/labs.certdaily.io_labtemplates.yaml
+- bases/labs.certdaily.io_labsessions.yaml
 # +kubebuilder:scaffold:crdkustomizeresource
 
 patches:

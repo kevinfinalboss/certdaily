@@ -21,12 +21,15 @@ import (
 	"crypto/tls"
 	"flag"
 	"os"
+	"strings"
+	"time"
 
 	// Import all Kubernetes client auth plugins (e.g. Azure, GCP, OIDC, etc.)
 	// to ensure that exec-entrypoint and run can make use of them.
 	_ "k8s.io/client-go/plugin/pkg/client/auth"
 
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -37,7 +40,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 
 	contentv1alpha1 "github.com/doublekt-corporate/certdaily/api/content/v1alpha1"
+	labsv1alpha1 "github.com/doublekt-corporate/certdaily/api/labs/v1alpha1"
 	contentcontroller "github.com/doublekt-corporate/certdaily/internal/controller/content"
+	labscontroller "github.com/doublekt-corporate/certdaily/internal/controller/labs"
 	// +kubebuilder:scaffold:imports
 )
 
@@ -50,6 +55,7 @@ func init() {
 	utilruntime.Must(clientgoscheme.AddToScheme(scheme))
 
 	utilruntime.Must(contentv1alpha1.AddToScheme(scheme))
+	utilruntime.Must(labsv1alpha1.AddToScheme(scheme))
 	// +kubebuilder:scaffold:scheme
 }
 
@@ -86,8 +92,24 @@ func main() {
 	opts := zap.Options{
 		Development: true,
 	}
+	var labCfg labscontroller.Config
+	var terminalSA string
+	flag.StringVar(&labCfg.LabsNamespace, "labs-namespace", "certdaily-labs", "Namespace for LabSessions and their Jobs.")
+	flag.StringVar(&labCfg.Image, "lab-image", "certdaily/lab-toolbox:dev", "Toolbox image for lab workspaces, setup and checks.")
+	flag.StringVar(&labCfg.NetworkPolicy, "lab-network-policy", labscontroller.NetworkPolicyCilium,
+		"Isolate lab namespaces with \"cilium\" network policies, or \"none\".")
+	flag.StringVar(&labCfg.GatewayName, "gateway-name", "certdaily", "Gateway that lab previews attach to.")
+	flag.StringVar(&labCfg.GatewayNamespace, "gateway-namespace", "certdaily", "Namespace of the Gateway.")
+	flag.StringVar(&labCfg.GatewaySection, "gateway-section", "labs", "Gateway listener for lab previews.")
+	flag.StringVar(&labCfg.PreviewDomain, "lab-preview-domain", "labs.certdaily.localhost", "Domain for lab preview hostnames.")
+	flag.StringVar(&terminalSA, "terminal-service-account", "certdaily/terminal-gateway",
+		"namespace/name of the ServiceAccount allowed to open lab terminals.")
 	opts.BindFlags(flag.CommandLine)
 	flag.Parse()
+	if ns, name, ok := strings.Cut(terminalSA, "/"); ok {
+		labCfg.TerminalServiceAccount = types.NamespacedName{Namespace: ns, Name: name}
+	}
+	labCfg.Now = time.Now
 
 	ctrl.SetLogger(zap.New(zap.UseFlagOptions(&opts)))
 
@@ -161,6 +183,7 @@ func main() {
 
 	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
 		Scheme:                 scheme,
+		Cache:                  labscontroller.CacheOptions(),
 		Metrics:                metricsServerOptions,
 		WebhookServer:          webhookServer,
 		HealthProbeBindAddress: probeAddr,
@@ -200,6 +223,14 @@ func main() {
 		Scheme: mgr.GetScheme(),
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "content-lesson")
+		os.Exit(1)
+	}
+	if err := (&labscontroller.LabSessionReconciler{
+		Client: mgr.GetClient(),
+		Scheme: mgr.GetScheme(),
+		Config: labCfg,
+	}).SetupWithManager(mgr); err != nil {
+		setupLog.Error(err, "Failed to create controller", "controller", "labs-labsession")
 		os.Exit(1)
 	}
 	// +kubebuilder:scaffold:builder

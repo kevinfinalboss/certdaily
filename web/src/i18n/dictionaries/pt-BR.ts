@@ -265,7 +265,7 @@ const ptBR: Dictionary = {
   },
   review: {
     title: "Revisar",
-    lede: "Rode de novo as lições que você já passou para não esquecer. A prática também dá XP e conta para o uptime.",
+    lede: "Rode de novo as lições que você já passou para não esquecer. A revisão vale um quinto do XP uma vez por dia e sempre conta para o uptime.",
     empty: "Nada para revisar ainda. Passe numa lição primeiro.",
     goLearn: "Ir para Aprender",
     lastRun: "concluída",
@@ -332,7 +332,11 @@ const ptBR: Dictionary = {
     preview: "Abrir preview",
     timeLeft: "restante",
     passedTitle: "Lab concluído",
-    passedText: (xp) => `Todos os checks estão verdes. +${xp} xp.`,
+    passedText: (xp) => (xp === null ? "Todos os checks estão verdes." : `Todos os checks estão verdes. +${xp} xp.`),
+    reward: {
+      review: "Você já tinha passado neste lab, então a revisão vale um quinto do XP.",
+      practice: "Você já passou neste lab hoje, então esta execução não dá XP.",
+    },
     keepExploring: "O ambiente continua de pé até o tempo acabar. Explore à vontade.",
     expiredTitle: "Este lab terminou",
     expiredText: "O ambiente foi removido. Comece uma nova execução pela página de labs.",
@@ -386,6 +390,8 @@ const ptBR: Dictionary = {
     time: "tempo",
     breakdown: (base, perfect, combo) =>
       [`${base} exercícios`, perfect ? `${perfect} sem erros` : "", combo ? `${combo} combo` : ""].filter(Boolean).join(" · "),
+    review: (full) => `revisão: um quinto dos ${full} xp da primeira vez`,
+    practice: "já concluída hoje: sem xp, mas conta para o uptime",
     continue: "Continuar",
   },
   notFound: { title: "404: página não encontrada", text: "Essa rota não existe.", home: "Voltar ao início" },

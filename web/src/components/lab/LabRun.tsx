@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { LabSession } from "@/lib/api";
+import type { LabSession, Reward } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { sfx } from "@/lib/sound";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -41,7 +41,7 @@ export function LabRun({ sessionId }: { sessionId: string }) {
   const [notFound, setNotFound] = useState(false);
   const [deadline, setDeadline] = useState<number | null>(null);
   const [now, setNow] = useState<number | null>(null);
-  const [awarded, setAwarded] = useState<number | null>(null);
+  const [awarded, setAwarded] = useState<{ xp: number; reward: Reward } | null>(null);
   const [busy, setBusy] = useState<"check" | "end" | null>(null);
   const [terminalKey, setTerminalKey] = useState(0);
   const [pollNonce, setPollNonce] = useState(0);
@@ -50,7 +50,7 @@ export function LabRun({ sessionId }: { sessionId: string }) {
   const apply = useCallback((s: LabSession) => {
     setSession(s);
     setDeadline(Date.now() + s.secondsLeft * 1000);
-    if (s.xpAwarded) setAwarded(s.xpAwarded);
+    if (s.reward) setAwarded({ xp: s.xpAwarded ?? 0, reward: s.reward });
     if (lastPhase.current && lastPhase.current !== "Passed" && s.phase === "Passed") sfx.win();
     lastPhase.current = s.phase;
   }, []);
@@ -155,7 +155,8 @@ export function LabRun({ sessionId }: { sessionId: string }) {
           {phase === "Passed" && (
             <div className="lab-banner ok" role="status">
               <b>{t.lab.passedTitle}</b>
-              <span>{t.lab.passedText(awarded ?? session?.xp ?? 0)}</span>
+              <span>{t.lab.passedText(awarded?.xp ?? null)}</span>
+              {awarded && awarded.reward !== "first" && <span className="muted">{t.lab.reward[awarded.reward]}</span>}
               <span className="muted">{t.lab.keepExploring}</span>
             </div>
           )}

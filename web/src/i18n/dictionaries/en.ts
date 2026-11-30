@@ -276,7 +276,7 @@ const en = {
   },
   review: {
     title: "Review",
-    lede: "Run lessons you already passed to keep them fresh. Practice still earns XP and counts for your uptime.",
+    lede: "Run lessons you already passed to keep them fresh. A review earns a fifth of the XP once a day and always counts for your uptime.",
     empty: "Nothing to review yet. Pass a lesson first.",
     goLearn: "Go to Learn",
     lastRun: "passed",
@@ -343,7 +343,11 @@ const en = {
     preview: "Open preview",
     timeLeft: "time left",
     passedTitle: "Lab passed",
-    passedText: (xp: number) => `Every check is green. +${xp} xp.`,
+    passedText: (xp: number | null) => (xp === null ? "Every check is green." : `Every check is green. +${xp} xp.`),
+    reward: {
+      review: "You passed this lab before, so a review earns a fifth of its XP.",
+      practice: "You already passed this lab today, so this run earns no XP.",
+    },
     keepExploring: "The environment stays up until the timer ends. Keep exploring if you like.",
     expiredTitle: "This lab has ended",
     expiredText: "The environment was removed. Start a new run from the labs page.",
@@ -397,6 +401,8 @@ const en = {
     time: "time",
     breakdown: (base: number, perfect: number, combo: number) =>
       [`${base} exercises`, perfect ? `${perfect} no retries` : "", combo ? `${combo} combo` : ""].filter(Boolean).join(" · "),
+    review: (full: number) => `review: a fifth of the ${full} xp from the first run`,
+    practice: "already passed today: no xp, still counts for uptime",
     continue: "Continue",
   },
   notFound: { title: "404: page not found", text: "This route does not exist.", home: "Back to the start" },

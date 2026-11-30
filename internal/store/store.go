@@ -185,16 +185,38 @@ func (s *Store) Answers(ctx context.Context, attemptID string) ([]learning.Answe
 type Completion struct {
 	User           User
 	StreakExtended bool
+	// XP actually awarded, after the repeat rules.
+	XP     int
+	Reward learning.Reward
 }
 
-// CompleteAttempt awards xp, updates the streak for today and closes the attempt.
-func (s *Store) CompleteAttempt(ctx context.Context, attemptID, userID string, xp int, today time.Time) (Completion, error) {
+// Day is the learner's current calendar day: the date for streaks and the
+// instant it started, to tell what was done today.
+type Day struct {
+	Date  time.Time
+	Start time.Time
+}
+
+// lockUser serializes completions of one user, so two at once cannot both
+// be paid as the first.
+func lockUser(ctx context.Context, tx pgx.Tx, userID string) error {
+	_, err := tx.Exec(ctx, `SELECT 1 FROM users WHERE id = $1 FOR UPDATE`, userID)
+	return err
+}
+
+// CompleteAttempt closes the attempt, pays fullXP under the repeat rules and
+// updates the streak for today.
+func (s *Store) CompleteAttempt(ctx context.Context, attemptID, userID string, fullXP int, day Day) (Completion, error) {
 	var c Completion
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := lockUser(ctx, tx, userID); err != nil {
+			return err
+		}
 		var completedAt *time.Time
+		var lesson string
 		err := tx.QueryRow(ctx,
-			`SELECT completed_at FROM lesson_attempts WHERE id = $1::uuid AND user_id = $2 FOR UPDATE`,
-			attemptID, userID).Scan(&completedAt)
+			`SELECT completed_at, lesson FROM lesson_attempts WHERE id::text = $1 AND user_id = $2 FOR UPDATE`,
+			attemptID, userID).Scan(&completedAt, &lesson)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -205,7 +227,18 @@ func (s *Store) CompleteAttempt(ctx context.Context, attemptID, userID string, x
 			return ErrAlreadyCompleted
 		}
 
-		u, extended, err := awardXP(ctx, tx, userID, xp, today)
+		var h learning.History
+		if err := tx.QueryRow(ctx, `
+			SELECT COUNT(*) > 0, COUNT(*) FILTER (WHERE completed_at >= $3) > 0
+			FROM lesson_attempts WHERE user_id = $1 AND lesson = $2 AND completed_at IS NOT NULL`,
+			userID, lesson, day.Start).Scan(&h.Before, &h.Today); err != nil {
+			return err
+		}
+		c.Reward = learning.RewardFor(h)
+		c.XP = learning.XPFor(fullXP, c.Reward)
+		xp := c.XP
+
+		u, extended, err := awardXP(ctx, tx, userID, xp, day.Date)
 		if err != nil {
 			return err
 		}
@@ -240,25 +273,40 @@ func awardXP(ctx context.Context, tx pgx.Tx, userID string, xp int, today time.T
 	return u, extended, err
 }
 
-// CompleteLab records a passed lab session once and awards its XP.
-// Awarded is false when the session was already recorded.
-func (s *Store) CompleteLab(ctx context.Context, userID, session, lab string, xp int, today time.Time) (c Completion, awarded bool, err error) {
+// CompleteLab records a passed lab session once and pays fullXP under the
+// repeat rules. Recorded is false when the session was already recorded.
+func (s *Store) CompleteLab(ctx context.Context, userID, session, lab string, fullXP int, day Day) (c Completion, recorded bool, err error) {
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx,
-			`INSERT INTO lab_completions (session, user_id, lab, xp) VALUES ($1, $2, $3, $4) ON CONFLICT (session) DO NOTHING`,
-			session, userID, lab, xp)
-		if err != nil || tag.RowsAffected() == 0 {
+		if err := lockUser(ctx, tx, userID); err != nil {
 			return err
 		}
-		u, extended, err := awardXP(ctx, tx, userID, xp, today)
+		var exists bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM lab_completions WHERE session = $1)`, session).Scan(&exists); err != nil || exists {
+			return err
+		}
+		var h learning.History
+		if err := tx.QueryRow(ctx, `
+			SELECT COUNT(*) > 0, COUNT(*) FILTER (WHERE completed_at >= $3) > 0
+			FROM lab_completions WHERE user_id = $1 AND lab = $2`,
+			userID, lab, day.Start).Scan(&h.Before, &h.Today); err != nil {
+			return err
+		}
+		c.Reward = learning.RewardFor(h)
+		c.XP = learning.XPFor(fullXP, c.Reward)
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO lab_completions (session, user_id, lab, xp) VALUES ($1, $2, $3, $4)`,
+			session, userID, lab, c.XP); err != nil {
+			return err
+		}
+		u, extended, err := awardXP(ctx, tx, userID, c.XP, day.Date)
 		if err != nil {
 			return err
 		}
-		c = Completion{User: u, StreakExtended: extended}
-		awarded = true
+		c.User, c.StreakExtended = u, extended
+		recorded = true
 		return nil
 	})
-	return c, awarded, err
+	return c, recorded, err
 }
 
 // PassedLabs returns the labs a user has passed at least once.

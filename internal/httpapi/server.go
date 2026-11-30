@@ -351,10 +351,13 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request) {
 }
 
 type completeResponse struct {
-	Score           learning.Score `json:"score"`
-	DurationSeconds int            `json:"durationSeconds"`
-	StreakExtended  bool           `json:"streakExtended"`
-	Me              meResponse     `json:"me"`
+	Score learning.Score `json:"score"`
+	// XPAwarded is what the learner got: score.total the first time, less on repeats.
+	XPAwarded       int             `json:"xpAwarded"`
+	Reward          learning.Reward `json:"reward"`
+	DurationSeconds int             `json:"durationSeconds"`
+	StreakExtended  bool            `json:"streakExtended"`
+	Me              meResponse      `json:"me"`
 }
 
 func (s *Server) complete(w http.ResponseWriter, r *http.Request) {
@@ -372,13 +375,15 @@ func (s *Server) complete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	score := learning.ScoreLesson(len(lesson.Spec.Exercises), answers)
-	c, err := s.Store.CompleteAttempt(r.Context(), attempt.ID, attempt.UserID, score.Total, s.today())
+	c, err := s.Store.CompleteAttempt(r.Context(), attempt.ID, attempt.UserID, score.Total, s.day())
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, completeResponse{
 		Score:           score,
+		XPAwarded:       c.XP,
+		Reward:          c.Reward,
 		DurationSeconds: int(s.Now().Sub(attempt.StartedAt).Seconds()),
 		StreakExtended:  c.StreakExtended,
 		Me:              s.meFrom(c.User),
@@ -405,6 +410,8 @@ func (s *Server) openAttempt(w http.ResponseWriter, r *http.Request) (store.Atte
 }
 
 func (s *Server) today() time.Time { return learning.Day(s.Now(), s.Location) }
+
+func (s *Server) day() store.Day { return store.Day{Date: s.today(), Start: s.startOfToday()} }
 
 func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	switch {

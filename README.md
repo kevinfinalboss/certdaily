@@ -78,7 +78,7 @@ Each session gets its own namespace with:
 - a CiliumNetworkPolicy: DNS, the Kubernetes API and the namespace itself are reachable, the internet and other namespaces are not;
 - an HTTPRoute for the preview, when the template declares one.
 
-Setup and checks run as Jobs in `certdaily-labs` with their own ServiceAccounts (`edit` and `view` in the lab namespace), so learners cannot read or tamper with the check scripts. The checker writes its results to the pod termination message and the operator copies them into `LabSession.status`. Passing a lab awards its XP once, through the API.
+Setup and checks run as Jobs in `certdaily-labs` with their own ServiceAccounts (`edit` and `view` in the lab namespace), so learners cannot read or tamper with the check scripts. The checker writes its results to the pod termination message and the operator copies them into `LabSession.status`. Passing a lab records the session once, through the API, and pays XP under the repeat rules below.
 
 To add a lab, write a `LabTemplate` in `content/labs/` with `setup`, `checks` and a `solution`, then run:
 
@@ -86,6 +86,10 @@ To add a lab, write a `LabTemplate` in `content/labs/` with `setup`, `checks` an
 make lab-test            # every lab must fail untouched and pass with its solution
 make lab-test LAB=scale-web-tier
 ```
+
+## XP for repeats
+
+The first time a learner completes a lesson or passes a lab, they get its full XP. Repeating it on a later day is a review and pays a fifth of the XP (at least 1). Repeating it again the same day pays nothing. Every completion still counts for the streak. The rules live in `internal/learning` and are applied inside the completion transaction, so two completions at once cannot both be paid as the first.
 
 ## Design
 

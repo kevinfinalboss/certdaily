@@ -106,3 +106,27 @@ func TestWeekStart(t *testing.T) {
 		})
 	}
 }
+
+func TestRepeatsEarnLess(t *testing.T) {
+	for _, tc := range []struct {
+		h      History
+		reward Reward
+		xp     int
+	}{
+		{History{}, RewardFirst, 50},
+		{History{Before: true}, RewardReview, 10},
+		{History{Before: true, Today: true}, RewardPractice, 0},
+	} {
+		r := RewardFor(tc.h)
+		if r != tc.reward || XPFor(50, r) != tc.xp {
+			t.Errorf("%+v: got %s %d, want %s %d", tc.h, r, XPFor(50, r), tc.reward, tc.xp)
+		}
+	}
+	// A review never rounds down to nothing.
+	if got := XPFor(3, RewardReview); got != 1 {
+		t.Errorf("review of 3 XP: got %d, want 1", got)
+	}
+	if got := XPFor(33, RewardReview); got != 7 {
+		t.Errorf("review of 33 XP: got %d, want 7 (rounded)", got)
+	}
+}

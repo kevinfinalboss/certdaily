@@ -23,6 +23,7 @@ import (
 	contentv1alpha1 "github.com/doublekt-corporate/certdaily/api/content/v1alpha1"
 	labsv1alpha1 "github.com/doublekt-corporate/certdaily/api/labs/v1alpha1"
 	"github.com/doublekt-corporate/certdaily/internal/catalog"
+	"github.com/doublekt-corporate/certdaily/internal/learning"
 	"github.com/doublekt-corporate/certdaily/internal/store"
 	"github.com/doublekt-corporate/certdaily/internal/store/storetest"
 )
@@ -428,5 +429,29 @@ func TestLocale(t *testing.T) {
 		if got := locale(r); got != tc.want {
 			t.Errorf("locale(query=%q, header=%q) = %q, want %q", tc.query, tc.header, got, tc.want)
 		}
+	}
+}
+
+func TestRepeatingALessonTheSameDayEarnsNoXP(t *testing.T) {
+	e := newEnv(t)
+	h := e.as("ana")
+	run := func() completeResponse {
+		id := startAttempt(t, h)
+		answer(t, h, id, map[string]any{"exerciseId": "ps", "choice": 1})
+		answer(t, h, id, map[string]any{"exerciseId": "build", "tokens": []string{"docker", "build", "."}})
+		r := call(t, h, http.MethodPost, "/api/v1/attempts/"+id+"/complete", nil)
+		expect(t, r, http.StatusOK)
+		var c completeResponse
+		r.decode(t, &c)
+		return c
+	}
+
+	first := run()
+	if first.XPAwarded != 30 || first.Reward != learning.RewardFirst || first.Me.XP != 30 {
+		t.Fatalf("first run: %+v", first)
+	}
+	again := run()
+	if again.Score.Total != 30 || again.XPAwarded != 0 || again.Reward != learning.RewardPractice || again.Me.XP != 30 {
+		t.Fatalf("second run: %+v", again)
 	}
 }

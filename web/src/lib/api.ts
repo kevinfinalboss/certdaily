@@ -81,7 +81,9 @@ export type Score = {
   maxCombo: number;
   accuracy: number;
 };
-export type Completion = { score: Score; durationSeconds: number; streakExtended: boolean; me: Me };
+/** How a completion was paid: full XP the first time, less on a later day, none again the same day. */
+export type Reward = "first" | "review" | "practice";
+export type Completion = { score: Score; xpAwarded: number; reward: Reward; durationSeconds: number; streakExtended: boolean; me: Me };
 
 export type LabSummary = { name: string; title: string; summary?: string; track?: string; minutes: number; xp: number; passed: boolean };
 
@@ -100,6 +102,7 @@ export type LabSession = {
   checking: boolean;
   xp: number;
   xpAwarded?: number;
+  reward?: Reward;
   concepts: Link[];
 };
 

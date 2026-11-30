@@ -36,7 +36,7 @@ export function LessonResult({ result, lessonName, exerciseCount }: { result: Co
   const { locale, t } = useI18n();
   const r = t.result;
   const { score, me } = result;
-  const xp = useCountUp(score.total, 900, 700);
+  const xp = useCountUp(result.xpAwarded, 900, 700);
   const accuracy = useCountUp(score.accuracy, 900, 700);
   const [rolled, setRolled] = useState(false);
   const before = result.streakExtended ? me.streak - 1 : me.streak;
@@ -68,7 +68,11 @@ export function LessonResult({ result, lessonName, exerciseCount }: { result: Co
       `✓ ${r.uptime} ${me.streak}d`
     ),
   ]);
-  lines.push(["a", `+${score.total} xp (${r.breakdown(score.base, score.perfectBonus, score.comboBonus)})`]);
+  if (result.reward === "first") {
+    lines.push(["a", `+${score.total} xp (${r.breakdown(score.base, score.perfectBonus, score.comboBonus)})`]);
+  } else {
+    lines.push(["a", `+${result.xpAwarded} xp (${result.reward === "review" ? r.review(score.total) : r.practice})`]);
+  }
 
   return (
     <section className="lresult">

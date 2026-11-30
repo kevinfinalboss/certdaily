@@ -40,6 +40,7 @@ type labSessionView struct {
 	Checking     bool           `json:"checking"`
 	XP           int32          `json:"xp"`
 	XPAwarded    int            `json:"xpAwarded,omitempty"`
+	Reward       string         `json:"reward,omitempty"`
 	Me           *meResponse    `json:"me,omitempty"`
 }
 
@@ -280,12 +281,13 @@ func (s *Server) sessionView(r *http.Request, ls *labsv1alpha1.LabSession) (*lab
 	}
 
 	if ls.Status.Phase == labsv1alpha1.LabPassed && ls.Status.PassedAt != nil {
-		c, awarded, err := s.Store.CompleteLab(ctx, ls.Spec.User, ls.Name, tmpl.Name, int(tmpl.Spec.XP), s.today())
+		c, recorded, err := s.Store.CompleteLab(ctx, ls.Spec.User, ls.Name, tmpl.Name, int(tmpl.Spec.XP), s.day())
 		if err != nil {
 			return nil, err
 		}
-		if awarded {
-			view.XPAwarded = int(tmpl.Spec.XP)
+		if recorded {
+			view.XPAwarded = c.XP
+			view.Reward = string(c.Reward)
 			me := s.meFrom(c.User)
 			view.Me = &me
 		}

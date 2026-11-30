@@ -242,3 +242,25 @@ func TestEndedSessionsAreNotActive(t *testing.T) {
 	expect(t, call(t, h, http.MethodPost, "/api/v1/lab-sessions/"+v.ID+"/check", nil), http.StatusConflict)
 	startLab(t, h, "debug", http.StatusCreated)
 }
+
+func TestPassingALabAgainTheSameDayEarnsNoXP(t *testing.T) {
+	e := newEnv(t, labTemplate("scale", 50))
+	h := e.as("ana")
+	pass := func() labSessionView {
+		v := startLab(t, h, "scale", http.StatusCreated)
+		e.setStatus(t, v.ID, func(s *labsv1alpha1.LabSessionStatus) {
+			s.Phase = labsv1alpha1.LabPassed
+			s.PassedAt = &metav1.Time{Time: time.Now()}
+		})
+		v = getSession(t, h, v.ID)
+		expect(t, call(t, h, http.MethodDelete, "/api/v1/lab-sessions/"+v.ID, nil), http.StatusNoContent)
+		return v
+	}
+
+	if v := pass(); v.XPAwarded != 50 || v.Reward != "first" || v.Me == nil || v.Me.XP != 50 {
+		t.Fatalf("first pass: %+v", v)
+	}
+	if v := pass(); v.XPAwarded != 0 || v.Reward != "practice" || v.Me == nil || v.Me.XP != 50 {
+		t.Fatalf("second pass: %+v", v)
+	}
+}

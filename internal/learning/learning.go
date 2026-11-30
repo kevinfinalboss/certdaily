@@ -112,3 +112,51 @@ func WeekStart(t time.Time, loc *time.Location) time.Time {
 	y, m, d := local.AddDate(0, 0, -offset).Date()
 	return time.Date(y, m, d, 0, 0, 0, 0, loc)
 }
+
+// Reward says how a completed lesson or passed lab is paid.
+type Reward string
+
+const (
+	// RewardFirst is the first completion: full XP.
+	RewardFirst Reward = "first"
+	// RewardReview is the first repeat on a later day: RepeatPercent of the XP.
+	RewardReview Reward = "review"
+	// RewardPractice is a repeat on a day it was already done: no XP, but it still counts as practice.
+	RewardPractice Reward = "practice"
+)
+
+// RepeatPercent is the share of XP a review earns, so repeating is worth a
+// little and grinding the same lesson is not.
+const RepeatPercent = 20
+
+// History is what a learner did before with one lesson or lab.
+type History struct {
+	// Before is true when it was completed at least once before.
+	Before bool
+	// Today is true when it was already completed earlier today.
+	Today bool
+}
+
+// RewardFor decides how a new completion is paid given the history.
+func RewardFor(h History) Reward {
+	switch {
+	case !h.Before:
+		return RewardFirst
+	case h.Today:
+		return RewardPractice
+	default:
+		return RewardReview
+	}
+}
+
+// XPFor returns the XP paid for full XP under a reward.
+func XPFor(full int, r Reward) int {
+	switch r {
+	case RewardFirst:
+		return full
+	case RewardReview:
+		return max(1, (full*RepeatPercent+50)/100)
+	default:
+		return 0
+	}
+}

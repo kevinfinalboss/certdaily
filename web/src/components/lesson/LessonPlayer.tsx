@@ -50,6 +50,8 @@ export function LessonPlayer({ lessonName }: { lessonName: string }) {
   const [attemptId, setAttemptId] = useState("");
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [tokenOrder, setTokenOrder] = useState<Record<string, number[]>>({});
+  // Options are shown in a random order so the answer is never in a predictable spot.
+  const [optionOrder, setOptionOrder] = useState<Record<string, number[]>>({});
 
   const [queue, setQueue] = useState<number[]>([]);
   const [done, setDone] = useState<Set<number>>(new Set());
@@ -73,6 +75,7 @@ export function LessonPlayer({ lessonName }: { lessonName: string }) {
         setAttemptId(attemptId);
         setLesson(lesson);
         setTokenOrder(Object.fromEntries(lesson.exercises.map((e) => [e.id, shuffled(e.tokens?.length ?? 0)])));
+        setOptionOrder(Object.fromEntries(lesson.exercises.map((e) => [e.id, shuffled(e.options?.length ?? 0)])));
         setQueue(lesson.exercises.map((_, i) => i));
         setDone(new Set());
         setBudget(BUDGET);
@@ -185,11 +188,11 @@ export function LessonPlayer({ lessonName }: { lessonName: string }) {
       }
       const n = Number.parseInt(e.key, 10);
       const count = current?.type === "choice" || current?.type === "fill" ? (current.options?.length ?? 0) : 0;
-      if (!feedback && n >= 1 && n <= count) choose(n - 1);
+      if (!feedback && n >= 1 && n <= count) choose(optionOrder[current!.id]?.[n - 1] ?? n - 1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [check, choose, current, feedback, next]);
+  }, [check, choose, current, feedback, next, optionOrder]);
 
   const toggleSound = () => {
     setSoundEnabled(!sound);
@@ -242,12 +245,15 @@ export function LessonPlayer({ lessonName }: { lessonName: string }) {
           <h2 className="prompt">
             <RichText text={current.prompt} />
           </h2>
-          {current.type === "choice" && <ChoiceExercise exercise={current} selection={selection} verdict={verdict} onChoose={choose} />}
+          {current.type === "choice" && (
+            <ChoiceExercise exercise={current} selection={selection} verdict={verdict} order={optionOrder[current.id]} onChoose={choose} />
+          )}
           {current.type === "fill" && (
             <FillExercise
               exercise={current}
               selection={selection}
               verdict={verdict}
+              order={optionOrder[current.id]}
               onChoose={choose}
               onClear={() => !feedback && setSelection(EMPTY)}
             />

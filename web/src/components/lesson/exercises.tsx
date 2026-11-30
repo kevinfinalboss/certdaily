@@ -31,7 +31,12 @@ function Term({ title, children, className = "" }: { title: string; children: Re
   );
 }
 
-export function ChoiceExercise({ exercise, selection, verdict, onChoose }: Props) {
+/** Option indexes in display order; selections always use the original index. */
+function displayOrder(count: number, order?: number[]) {
+  return order && order.length === count ? order : Array.from({ length: count }, (_, i) => i);
+}
+
+export function ChoiceExercise({ exercise, selection, verdict, order, onChoose }: Props & { order?: number[] }) {
   const options = exercise.options ?? [];
   const mono = options.every(looksLikeCode);
   return (
@@ -46,13 +51,13 @@ export function ChoiceExercise({ exercise, selection, verdict, onChoose }: Props
         </Term>
       )}
       <div className="options">
-        {options.map((o, i) => {
+        {displayOrder(options.length, order).map((i, pos) => {
           const state = selection.choice === i ? (verdict ?? "sel") : "";
           return (
             <button key={i} className={`opt ${mono ? "mono" : ""} ${state}`} onClick={() => onChoose(i)}>
-              <span className="key">{i + 1}</span>
+              <span className="key">{pos + 1}</span>
               <span className="label">
-                <RichText text={o} />
+                <RichText text={options[i]} />
               </span>
             </button>
           );
@@ -62,7 +67,14 @@ export function ChoiceExercise({ exercise, selection, verdict, onChoose }: Props
   );
 }
 
-export function FillExercise({ exercise, selection, verdict, onChoose, onClear }: Props & { onClear: () => void }) {
+export function FillExercise({
+  exercise,
+  selection,
+  verdict,
+  order,
+  onChoose,
+  onClear,
+}: Props & { order?: number[]; onClear: () => void }) {
   const { t } = useI18n();
   const picked = selection.choice;
   const slot = verdict ?? (picked !== null ? "filled" : "empty");
@@ -83,10 +95,10 @@ export function FillExercise({ exercise, selection, verdict, onChoose, onClear }
         </div>
       </div>
       <div className="ltray">
-        {exercise.options?.map((o, i) => (
+        {displayOrder(exercise.options?.length ?? 0, order).map((i, pos) => (
           <button key={i} className={`keycap ${picked === i ? "used" : ""}`} onClick={() => onChoose(i)}>
-            <small>{i + 1}</small>
-            {o}
+            <small>{pos + 1}</small>
+            {exercise.options![i]}
           </button>
         ))}
       </div>

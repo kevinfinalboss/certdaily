@@ -127,3 +127,14 @@ make test          # controllers (envtest), scoring and streak rules, grading an
 make lab-test      # labs end to end against the running cluster
 cd web && pnpm lint && pnpm build
 ```
+
+The store and HTTP API tests run against a real Postgres, each test in its own schema. Without `TEST_DATABASE_URL` they are skipped:
+
+```sh
+make test-db       # starts Postgres in Docker on port 55432 and prints the variable to export
+export TEST_DATABASE_URL=postgres://certdaily:certdaily@localhost:55432/certdaily?sslmode=disable
+make test
+make test-db-down
+```
+
+CI starts Postgres as a service, so these tests always run there.

@@ -63,6 +63,24 @@ vet: ## Run go vet against code.
 test: manifests generate fmt vet setup-envtest ## Run tests.
 	KUBEBUILDER_ASSETS="$(shell "$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" go test $$(go list ./... | grep -v /e2e) -coverprofile cover.out
 
+# Store and API tests need Postgres. They are skipped unless TEST_DATABASE_URL is set:
+#   make test-db
+#   export TEST_DATABASE_URL=postgres://certdaily:certdaily@localhost:55432/certdaily?sslmode=disable
+TEST_DB_CONTAINER ?= certdaily-test-pg
+TEST_DB_PORT ?= 55432
+
+.PHONY: test-db
+test-db: ## Start a throwaway Postgres for store and API tests.
+	@$(CONTAINER_TOOL) start $(TEST_DB_CONTAINER) >/dev/null 2>&1 || \
+		$(CONTAINER_TOOL) run -d --name $(TEST_DB_CONTAINER) -p $(TEST_DB_PORT):5432 \
+			-e POSTGRES_USER=certdaily -e POSTGRES_PASSWORD=certdaily -e POSTGRES_DB=certdaily postgres:17-alpine >/dev/null
+	@until $(CONTAINER_TOOL) exec $(TEST_DB_CONTAINER) pg_isready -U certdaily >/dev/null 2>&1; do sleep 1; done
+	@echo "export TEST_DATABASE_URL=postgres://certdaily:certdaily@localhost:$(TEST_DB_PORT)/certdaily?sslmode=disable"
+
+.PHONY: test-db-down
+test-db-down: ## Remove the test Postgres.
+	-@$(CONTAINER_TOOL) rm -f $(TEST_DB_CONTAINER) >/dev/null
+
 # TODO(user): To use a different vendor for e2e tests, modify the setup under 'tests/e2e'.
 # The default setup assumes Kind is pre-installed and builds/loads the Manager Docker image locally.
 # kubectl kuberc is disabled by default for test isolation; enable with:

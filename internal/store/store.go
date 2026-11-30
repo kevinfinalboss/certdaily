@@ -1,0 +1,234 @@
+// Package store keeps learner progress in Postgres.
+package store
+
+import (
+	"context"
+	"embed"
+	"errors"
+	"fmt"
+	"io/fs"
+	"sort"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/doublekt-corporate/certdaily/internal/learning"
+)
+
+var (
+	ErrNotFound         = errors.New("not found")
+	ErrAlreadyCompleted = errors.New("attempt already completed")
+)
+
+//go:embed migrations/*.sql
+var migrations embed.FS
+
+type Store struct {
+	pool *pgxpool.Pool
+}
+
+func Open(ctx context.Context, url string) (*Store, error) {
+	pool, err := pgxpool.New(ctx, url)
+	if err != nil {
+		return nil, err
+	}
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
+		return nil, err
+	}
+	return &Store{pool: pool}, nil
+}
+
+func (s *Store) Close() { s.pool.Close() }
+
+func (s *Store) Ping(ctx context.Context) error { return s.pool.Ping(ctx) }
+
+// Migrate applies pending migrations in file name order, one transaction each.
+func (s *Store) Migrate(ctx context.Context) error {
+	conn, err := s.pool.Acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Release()
+
+	const lockID = 7_428_311
+	if _, err := conn.Exec(ctx, `SELECT pg_advisory_lock($1)`, lockID); err != nil {
+		return err
+	}
+	defer conn.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock($1)`, lockID) //nolint:errcheck
+
+	if _, err := conn.Exec(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
+		version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`); err != nil {
+		return err
+	}
+
+	files, err := fs.Glob(migrations, "migrations/*.sql")
+	if err != nil {
+		return err
+	}
+	sort.Strings(files)
+	for _, f := range files {
+		var exists bool
+		if err := conn.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE version = $1)`, f).Scan(&exists); err != nil {
+			return err
+		}
+		if exists {
+			continue
+		}
+		sql, err := migrations.ReadFile(f)
+		if err != nil {
+			return err
+		}
+		err = pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, string(sql)); err != nil {
+				return err
+			}
+			_, err := tx.Exec(ctx, `INSERT INTO schema_migrations (version) VALUES ($1)`, f)
+			return err
+		})
+		if err != nil {
+			return fmt.Errorf("migration %s: %w", f, err)
+		}
+	}
+	return nil
+}
+
+type User struct {
+	ID             string
+	XP             int64
+	Streak         int
+	LongestStreak  int
+	LastActiveDate *time.Time
+}
+
+func (s *Store) EnsureUser(ctx context.Context, id string) error {
+	_, err := s.pool.Exec(ctx, `INSERT INTO users (id) VALUES ($1) ON CONFLICT (id) DO NOTHING`, id)
+	return err
+}
+
+func (s *Store) User(ctx context.Context, id string) (User, error) {
+	u := User{ID: id}
+	err := s.pool.QueryRow(ctx,
+		`SELECT xp, streak, longest_streak, last_active_date FROM users WHERE id = $1`, id).
+		Scan(&u.XP, &u.Streak, &u.LongestStreak, &u.LastActiveDate)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return u, ErrNotFound
+	}
+	return u, err
+}
+
+func (s *Store) CompletedLessons(ctx context.Context, userID string) (map[string]bool, error) {
+	rows, err := s.pool.Query(ctx,
+		`SELECT DISTINCT lesson FROM lesson_attempts WHERE user_id = $1 AND completed_at IS NOT NULL`, userID)
+	if err != nil {
+		return nil, err
+	}
+	lessons, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]bool, len(lessons))
+	for _, l := range lessons {
+		out[l] = true
+	}
+	return out, nil
+}
+
+type Attempt struct {
+	ID          string
+	UserID      string
+	Lesson      string
+	StartedAt   time.Time
+	CompletedAt *time.Time
+}
+
+func (s *Store) CreateAttempt(ctx context.Context, userID, lesson string) (Attempt, error) {
+	a := Attempt{UserID: userID, Lesson: lesson}
+	err := s.pool.QueryRow(ctx,
+		`INSERT INTO lesson_attempts (user_id, lesson) VALUES ($1, $2) RETURNING id::text, started_at`,
+		userID, lesson).Scan(&a.ID, &a.StartedAt)
+	return a, err
+}
+
+// Attempt returns an attempt owned by userID.
+func (s *Store) Attempt(ctx context.Context, id, userID string) (Attempt, error) {
+	a := Attempt{ID: id, UserID: userID}
+	err := s.pool.QueryRow(ctx,
+		`SELECT lesson, started_at, completed_at FROM lesson_attempts WHERE id::text = $1 AND user_id = $2`,
+		id, userID).Scan(&a.Lesson, &a.StartedAt, &a.CompletedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return a, ErrNotFound
+	}
+	return a, err
+}
+
+func (s *Store) AddAnswer(ctx context.Context, attemptID, exerciseID string, correct bool) error {
+	_, err := s.pool.Exec(ctx,
+		`INSERT INTO attempt_answers (attempt_id, exercise_id, correct) VALUES ($1::uuid, $2, $3)`,
+		attemptID, exerciseID, correct)
+	return err
+}
+
+func (s *Store) Answers(ctx context.Context, attemptID string) ([]learning.Answer, error) {
+	rows, err := s.pool.Query(ctx,
+		`SELECT exercise_id, correct FROM attempt_answers WHERE attempt_id = $1::uuid ORDER BY id`, attemptID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (learning.Answer, error) {
+		var a learning.Answer
+		return a, r.Scan(&a.ExerciseID, &a.Correct)
+	})
+}
+
+type Completion struct {
+	User           User
+	StreakExtended bool
+}
+
+// CompleteAttempt awards xp, updates the streak for today and closes the attempt.
+func (s *Store) CompleteAttempt(ctx context.Context, attemptID, userID string, xp int, today time.Time) (Completion, error) {
+	var c Completion
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var completedAt *time.Time
+		err := tx.QueryRow(ctx,
+			`SELECT completed_at FROM lesson_attempts WHERE id = $1::uuid AND user_id = $2 FOR UPDATE`,
+			attemptID, userID).Scan(&completedAt)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if completedAt != nil {
+			return ErrAlreadyCompleted
+		}
+
+		u := User{ID: userID}
+		if err := tx.QueryRow(ctx,
+			`SELECT xp, streak, longest_streak, last_active_date FROM users WHERE id = $1 FOR UPDATE`, userID).
+			Scan(&u.XP, &u.Streak, &u.LongestStreak, &u.LastActiveDate); err != nil {
+			return err
+		}
+
+		u.Streak, c.StreakExtended = learning.NextStreak(u.Streak, u.LastActiveDate, today)
+		u.LongestStreak = max(u.LongestStreak, u.Streak)
+		u.XP += int64(xp)
+		u.LastActiveDate = &today
+
+		if _, err := tx.Exec(ctx,
+			`UPDATE users SET xp = $2, streak = $3, longest_streak = $4, last_active_date = $5 WHERE id = $1`,
+			userID, u.XP, u.Streak, u.LongestStreak, today); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx,
+			`UPDATE lesson_attempts SET completed_at = now(), xp_awarded = $2 WHERE id = $1::uuid`,
+			attemptID, xp); err != nil {
+			return err
+		}
+		c.User = u
+		return nil
+	})
+	return c, err
+}

@@ -1,0 +1,86 @@
+package learning
+
+import (
+	"testing"
+	"time"
+)
+
+func TestScoreLesson(t *testing.T) {
+	ok := func(id string) Answer { return Answer{ExerciseID: id, Correct: true} }
+	bad := func(id string) Answer { return Answer{ExerciseID: id} }
+
+	tests := []struct {
+		name    string
+		answers []Answer
+		want    Score
+	}{
+		{
+			name:    "perfect run gets both bonuses",
+			answers: []Answer{ok("a"), ok("b"), ok("c")},
+			want:    Score{Base: 30, PerfectBonus: 10, ComboBonus: 5, Total: 45, Attempts: 3, MaxCombo: 3, Accuracy: 100},
+		},
+		{
+			name:    "a mistake drops the perfect bonus and resets the combo",
+			answers: []Answer{ok("a"), bad("b"), ok("b"), ok("c")},
+			want:    Score{Base: 30, Total: 30, Attempts: 4, Mistakes: 1, MaxCombo: 2, Accuracy: 75},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := ScoreLesson(3, tt.answers); got != tt.want {
+				t.Fatalf("got %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestFinished(t *testing.T) {
+	ids := []string{"a", "b"}
+	if Finished(ids, []Answer{{"a", true}, {"b", false}}) {
+		t.Fatal("lesson with an unsolved exercise reported as finished")
+	}
+	if !Finished(ids, []Answer{{"a", true}, {"b", false}, {"b", true}}) {
+		t.Fatal("lesson with every exercise solved reported as unfinished")
+	}
+}
+
+func TestStreak(t *testing.T) {
+	day := func(d int) *time.Time { v := time.Date(2026, 11, d, 0, 0, 0, 0, time.UTC); return &v }
+	today := *day(29)
+
+	cases := []struct {
+		name         string
+		current      int
+		last         *time.Time
+		wantStreak   int
+		wantExtended bool
+		wantShown    int
+	}{
+		{"first lesson ever", 0, nil, 1, true, 0},
+		{"second lesson today", 4, day(29), 4, false, 4},
+		{"practiced yesterday", 4, day(28), 5, true, 4},
+		{"missed a day", 4, day(27), 1, true, 0},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			s, ext := NextStreak(c.current, c.last, today)
+			if s != c.wantStreak || ext != c.wantExtended {
+				t.Fatalf("NextStreak = (%d, %v), want (%d, %v)", s, ext, c.wantStreak, c.wantExtended)
+			}
+			if got := CurrentStreak(c.current, c.last, today); got != c.wantShown {
+				t.Fatalf("CurrentStreak = %d, want %d", got, c.wantShown)
+			}
+		})
+	}
+}
+
+func TestDayUsesLocation(t *testing.T) {
+	sp, err := time.LoadLocation("America/Sao_Paulo")
+	if err != nil {
+		t.Skip("timezone data unavailable")
+	}
+	late := time.Date(2026, 11, 30, 1, 30, 0, 0, time.UTC)
+	if got := Day(late, sp); got.Day() != 29 {
+		t.Fatalf("01:30 UTC should still be the 29th in São Paulo, got %v", got)
+	}
+}

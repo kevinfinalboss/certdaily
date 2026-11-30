@@ -54,6 +54,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/lessons/{lesson}/attempts", s.withUser(s.startAttempt))
 	mux.HandleFunc("POST /api/v1/attempts/{attempt}/answers", s.withUser(s.answer))
 	mux.HandleFunc("POST /api/v1/attempts/{attempt}/complete", s.withUser(s.complete))
+	mux.HandleFunc("GET /api/v1/shift", s.withUser(s.shift))
+	mux.HandleFunc("POST /api/v1/shifts", s.withUser(s.startShift))
+	mux.HandleFunc("POST /api/v1/shifts/{shift}/answers", s.withUser(s.answerShift))
+	mux.HandleFunc("POST /api/v1/shifts/{shift}/complete", s.withUser(s.completeShift))
 	return s.logRequests(mux)
 }
 

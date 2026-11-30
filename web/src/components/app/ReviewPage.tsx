@@ -7,6 +7,7 @@ import { timeAgo } from "@/lib/format";
 import { useApi, useLoad } from "@/lib/useApi";
 import { Icon } from "@/components/icons";
 import { ApiDown } from "./panels";
+import { ShiftCard } from "./ShiftCard";
 
 export function ReviewPage() {
   const { locale, t } = useI18n();
@@ -27,6 +28,8 @@ export function ReviewPage() {
         <h1>{t.review.title}</h1>
         <p>{t.review.lede}</p>
       </div>
+      <ShiftCard />
+      {done.length > 0 && <h2 className="section-label">{t.review.lessons}</h2>}
       {tracks.error && <ApiDown onRetry={tracks.reload} />}
       {!tracks.error && tracks.data === null && <p className="loading">{t.app.loading}</p>}
       {tracks.data && done.length === 0 && (

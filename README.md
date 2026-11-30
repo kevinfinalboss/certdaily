@@ -91,6 +91,12 @@ make lab-test LAB=scale-web-tier
 
 The first time a learner completes a lesson or passes a lab, they get its full XP. Repeating it on a later day is a review and pays a fifth of the XP (at least 1). Repeating it again the same day pays nothing. Every completion still counts for the streak. The rules live in `internal/learning` and are applied inside the completion transaction, so two completions at once cannot both be paid as the first.
 
+## Review shifts
+
+Every exercise of a passed lesson enters a spaced-repetition queue: back in 3 days when it was right the first time, tomorrow when it took more tries. A daily **review shift** (`/{locale}/oncall`) asks up to 8 due exercises from different lessons, most overdue and most missed first. In a shift, the first answer to each exercise reschedules it: right moves it along 1, 3, 7, 14, 30 and 60 days, wrong brings it back tomorrow.
+
+The first shift of the day pays like a lesson; another one the same day pays nothing but counts for the streak. Shift exercises are identified as `<lesson>:<exercise>`, and exercises whose lesson or exercise was removed are skipped. The queue lives in `review_items`; see `internal/store/review.go`.
+
 ## Design
 
 The interface borrows from the tools its audience already uses: lessons run in terminal windows, a track is a CI pipeline of jobs, the streak is **uptime**, mistakes spend **error budget** and the daily goal is an **SLO**. Tokens live in `web/src/styles/tokens.css`; shared pieces (keycap buttons, terminals, panels) in `ui.css`.

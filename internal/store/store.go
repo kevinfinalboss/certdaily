@@ -248,6 +248,9 @@ func (s *Store) CompleteAttempt(ctx context.Context, attemptID, userID string, f
 			attemptID, xp); err != nil {
 			return err
 		}
+		if err := seedReviews(ctx, tx, attemptID, userID, lesson, day.Date); err != nil {
+			return err
+		}
 		c.User = u
 		return nil
 	})

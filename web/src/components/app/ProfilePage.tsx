@@ -92,8 +92,11 @@ export function ProfilePage() {
                     {activity.data.recent.map((e) => (
                       <tr key={`${e.kind}-${e.completedAt}`}>
                         <td className="wrap-cell">
-                          <Link href={e.kind === "lab" ? `/${locale}/labs` : `/${locale}/lesson/${e.lesson}`} style={{ textDecoration: "none" }}>
-                            {e.title}
+                          <Link
+                            href={e.kind === "lab" ? `/${locale}/labs` : e.kind === "review" ? `/${locale}/review` : `/${locale}/lesson/${e.lesson}`}
+                            style={{ textDecoration: "none" }}
+                          >
+                            {e.kind === "review" ? t.shift.title : e.title}
                           </Link>
                         </td>
                         <td className="num" style={{ color: "var(--run)" }}>

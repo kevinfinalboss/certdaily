@@ -7,12 +7,15 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// events unions everything that earns XP: finished lessons and passed labs.
+// events unions everything that earns XP: finished lessons, passed labs and review shifts.
 const events = `WITH events AS (
 	SELECT user_id, lesson AS item, 'lesson' AS kind, COALESCE(xp_awarded, 0) AS xp, completed_at
 	FROM lesson_attempts WHERE completed_at IS NOT NULL
 	UNION ALL
 	SELECT user_id, lab AS item, 'lab' AS kind, xp, completed_at FROM lab_completions
+	UNION ALL
+	SELECT user_id, 'oncall' AS item, 'review' AS kind, COALESCE(xp_awarded, 0) AS xp, completed_at
+	FROM review_shifts WHERE completed_at IS NOT NULL
 )
 `
 

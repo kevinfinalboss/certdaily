@@ -6,6 +6,7 @@ import { currentTrack, useChosenTrack } from "@/lib/tracks";
 import { useAppData } from "./AppData";
 import { ActivityPanel, ApiDown, BoardPanel, DailyJobsPanel, TodayPanel, UpsellPanel } from "./panels";
 import { TrackHeader, TrackPipeline } from "./TrackPipeline";
+import { ShiftCard } from "./ShiftCard";
 import { TrackSwitcher } from "./TrackSwitcher";
 
 export function LearnHome() {
@@ -43,6 +44,7 @@ export function LearnHome() {
         )}
       </main>
       <aside className="side-col" aria-label={t.learn.today}>
+        <ShiftCard />
         <TodayPanel me={me} />
         <DailyJobsPanel me={me} />
         <BoardPanel board={board.data} />

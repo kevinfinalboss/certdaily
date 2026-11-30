@@ -130,3 +130,17 @@ func TestRepeatsEarnLess(t *testing.T) {
 		t.Errorf("review of 33 XP: got %d, want 7 (rounded)", got)
 	}
 }
+
+func TestReviewIntervals(t *testing.T) {
+	steps := []int{1, 3, 7, 14, 30, 60, 60}
+	cur := 0
+	for _, want := range steps {
+		cur = NextInterval(cur)
+		if cur != want {
+			t.Fatalf("got %d, want %d", cur, want)
+		}
+	}
+	if FirstInterval(true) != 3 || FirstInterval(false) != 1 {
+		t.Fatal("first intervals")
+	}
+}

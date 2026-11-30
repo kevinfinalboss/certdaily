@@ -68,6 +68,8 @@ type Exercise struct {
 	Tokens  []string `json:"tokens,omitempty"`
 	File    string   `json:"file,omitempty"`
 	Lines   []string `json:"lines,omitempty"`
+	// Source is the title of the lesson the exercise comes from, set in review shifts.
+	Source string `json:"source,omitempty"`
 }
 
 type Lesson struct {
@@ -177,18 +179,23 @@ func (c *Catalog) RawLesson(ctx context.Context, name string) (*contentv1alpha1.
 // Public converts a lesson into what learners are allowed to see, in the given locale.
 func Public(l *contentv1alpha1.Lesson, locale string) Lesson {
 	out := Lesson{Name: l.Name, Title: l.Spec.Title.In(locale), Track: l.Spec.TrackRef.Name, Unit: l.Spec.Unit, Concepts: []Link{}}
-	for _, e := range l.Spec.Exercises {
-		options := make([]string, 0, len(e.Options))
-		for _, o := range e.Options {
-			options = append(options, o.In(locale))
-		}
-		out.Exercises = append(out.Exercises, Exercise{
-			ID: e.ID, Type: string(e.Type), Prompt: e.Prompt.In(locale), Code: e.Code,
-			Before: e.Before, After: e.After, Options: options,
-			Tokens: e.Tokens, File: e.File, Lines: e.Lines,
-		})
+	for i := range l.Spec.Exercises {
+		out.Exercises = append(out.Exercises, PublicExercise(&l.Spec.Exercises[i], locale))
 	}
 	return out
+}
+
+// PublicExercise converts an exercise into what learners may see: no answer, no explanation.
+func PublicExercise(e *contentv1alpha1.Exercise, locale string) Exercise {
+	options := make([]string, 0, len(e.Options))
+	for _, o := range e.Options {
+		options = append(options, o.In(locale))
+	}
+	return Exercise{
+		ID: e.ID, Type: string(e.Type), Prompt: e.Prompt.In(locale), Code: e.Code,
+		Before: e.Before, After: e.After, Options: options,
+		Tokens: e.Tokens, File: e.File, Lines: e.Lines,
+	}
 }
 
 // ExerciseIDs lists the exercise ids of a lesson in order.

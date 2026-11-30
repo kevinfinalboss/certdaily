@@ -160,3 +160,29 @@ func XPFor(full int, r Reward) int {
 		return 0
 	}
 }
+
+// ShiftSize is the most exercises a daily review shift asks.
+const ShiftSize = 8
+
+// reviewIntervals is the spacing, in days, between reviews of an exercise
+// answered right each time. A wrong answer starts it over.
+var reviewIntervals = []int{1, 3, 7, 14, 30, 60}
+
+// NextInterval is the interval after answering right with the current one.
+func NextInterval(current int) int {
+	for _, d := range reviewIntervals {
+		if d > current {
+			return d
+		}
+	}
+	return reviewIntervals[len(reviewIntervals)-1]
+}
+
+// FirstInterval is the interval for an exercise just learned in a lesson:
+// sooner when it took more than one try.
+func FirstInterval(rightFirstTime bool) int {
+	if rightFirstTime {
+		return 3
+	}
+	return 1
+}

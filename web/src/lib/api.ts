@@ -11,6 +11,8 @@ export type Exercise = {
   tokens?: string[];
   file?: string;
   lines?: string[];
+  /** In a review shift, the title of the lesson the exercise comes from. */
+  source?: string;
 };
 
 export type Link = { name: string; title: string };
@@ -58,8 +60,11 @@ export type Me = {
 
 export type Activity = {
   days: { date: string; xp: number }[];
-  recent: { kind: "lesson" | "lab"; lesson: string; title: string; xp: number; completedAt: string }[];
+  recent: { kind: "lesson" | "lab" | "review"; lesson: string; title: string; xp: number; completedAt: string }[];
 };
+
+/** Today's review queue: due exercises, how many the next shift asks and when more come due. */
+export type ShiftStatus = { due: number; size: number; doneToday: boolean; nextDue?: string };
 
 export type Leaderboard = {
   entries: { rank: number; user: string; xp: number; me: boolean }[];
@@ -148,6 +153,14 @@ export function apiFor(locale: string) {
     complete: (attemptId: string) => call<Completion>(`/attempts/${attemptId}/complete`, locale, { method: "POST" }),
     concept: (name: string) => call<Concept>(`/concepts/${encodeURIComponent(name)}`, locale),
     readConcept: (name: string) => call<void>(`/concepts/${encodeURIComponent(name)}/read`, locale, { method: "POST" }),
+    shift: () => call<ShiftStatus>("/shift", locale),
+    startShift: () => call<{ attemptId: string; lesson: Lesson }>("/shifts", locale, { method: "POST" }),
+    answerShift: (shiftId: string, exerciseId: string, submission: Submission) =>
+      call<AnswerResult>(`/shifts/${shiftId}/answers`, locale, {
+        method: "POST",
+        body: JSON.stringify({ exerciseId, ...submission }),
+      }),
+    completeShift: (shiftId: string) => call<Completion>(`/shifts/${shiftId}/complete`, locale, { method: "POST" }),
     labs: () => call<{ labs: LabSummary[]; active: LabSession | null }>("/labs", locale),
     startLab: (lab: string) => call<LabSession>(`/labs/${encodeURIComponent(lab)}/sessions`, locale, { method: "POST" }),
     labSession: (id: string) => call<LabSession>(`/lab-sessions/${encodeURIComponent(id)}`, locale),

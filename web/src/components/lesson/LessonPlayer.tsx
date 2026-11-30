@@ -41,7 +41,11 @@ function expected(ex: Exercise, r: AnswerResult, t: Dictionary) {
   }
 }
 
-export function LessonPlayer({ lessonName }: { lessonName: string }) {
+/**
+ * Plays a lesson, or with shift a daily review shift. Both share the player;
+ * only the API calls and a few labels differ.
+ */
+export function LessonPlayer({ lessonName, shift = false }: { lessonName?: string; shift?: boolean }) {
   const { locale, t } = useI18n();
   const api = useApi();
   const reduceMotion = useReducedMotion();
@@ -66,11 +70,18 @@ export function LessonPlayer({ lessonName }: { lessonName: string }) {
   const [sound, setSound] = useState(true);
 
   const started = useRef<string | null>(null);
+  const source = useMemo(
+    () =>
+      shift
+        ? { start: api.startShift, answer: api.answerShift, complete: api.completeShift }
+        : { start: () => api.startAttempt(lessonName ?? ""), answer: api.answer, complete: api.complete },
+    [api, lessonName, shift],
+  );
 
   const start = useCallback(() => {
     setPhase("loading");
-    api
-      .startAttempt(lessonName)
+    source
+      .start()
       .then(({ attemptId, lesson }) => {
         setAttemptId(attemptId);
         setLesson(lesson);
@@ -87,17 +98,18 @@ export function LessonPlayer({ lessonName }: { lessonName: string }) {
         setPhase("playing");
       })
       .catch((e: unknown) => {
-        setError(e instanceof ApiError && e.status === 404 ? t.lesson.errorNotFound : t.lesson.errorLoad);
+        if (shift && e instanceof ApiError && e.status === 409) setError(t.shift.nothingDue);
+        else setError(e instanceof ApiError && e.status === 404 ? t.lesson.errorNotFound : t.lesson.errorLoad);
         setPhase("error");
       });
-  }, [api, lessonName, t]);
+  }, [source, shift, t]);
 
   useEffect(() => {
-    const key = `${locale}:${lessonName}`;
+    const key = `${locale}:${shift ? "shift" : lessonName}`;
     if (started.current === key) return;
     started.current = key;
     start();
-  }, [locale, lessonName, start]);
+  }, [locale, lessonName, shift, start]);
 
   const current = lesson && queue.length > 0 ? lesson.exercises[queue[0]] : null;
   const verdict: Verdict = feedback ? (feedback.correct ? "ok" : "bad") : null;
@@ -122,7 +134,7 @@ export function LessonPlayer({ lessonName }: { lessonName: string }) {
     try {
       const submission =
         current.type === "build" ? { tokens: selection.built.map((i) => current.tokens![i]) } : { choice: selection.choice! };
-      const result = await api.answer(attemptId, current.id, submission);
+      const result = await source.answer(attemptId, current.id, submission);
       const idx = queue[0];
       setFeedback(result);
       if (result.correct) {
@@ -141,7 +153,7 @@ export function LessonPlayer({ lessonName }: { lessonName: string }) {
     } finally {
       setChecking(false);
     }
-  }, [api, attemptId, canCheck, current, queue, selection, t]);
+  }, [source, attemptId, canCheck, current, queue, selection, t]);
 
   const next = useCallback(async () => {
     if (!feedback) return;
@@ -157,7 +169,7 @@ export function LessonPlayer({ lessonName }: { lessonName: string }) {
     if (remaining.length === 0) {
       setPhase("finishing");
       try {
-        setCompletion(await api.complete(attemptId));
+        setCompletion(await source.complete(attemptId));
         setPhase("done");
       } catch {
         setError(t.lesson.errorSave);
@@ -167,7 +179,7 @@ export function LessonPlayer({ lessonName }: { lessonName: string }) {
     }
     setQueue(remaining);
     setTurn((n) => n + 1);
-  }, [api, attemptId, budget, feedback, queue, t]);
+  }, [source, attemptId, budget, feedback, queue, t]);
 
   const skip = useCallback(() => {
     if (feedback || queue.length < 2) return;
@@ -224,7 +236,13 @@ export function LessonPlayer({ lessonName }: { lessonName: string }) {
       </section>
     );
   } else if (phase === "done" && completion && lesson) {
-    body = <LessonResult result={completion} lessonName={lesson.name} exerciseCount={lesson.exercises.length} />;
+    body = (
+      <LessonResult
+        result={completion}
+        command={shift ? "certdaily oncall run" : `certdaily lesson run ${lesson.name}`}
+        exerciseCount={lesson.exercises.length}
+      />
+    );
   } else if (current) {
     body = (
       <AnimatePresence mode="wait" initial={false}>
@@ -236,6 +254,7 @@ export function LessonPlayer({ lessonName }: { lessonName: string }) {
         >
           <div className="lmeta">
             <span className="kicker">{t.lesson.kinds[current.type]}</span>
+            {current.source && <span className="lsource mono">{current.source}</span>}
             {combo >= 2 && (
               <span className="combo" key={combo}>
                 {t.lesson.combo(combo)}

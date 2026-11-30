@@ -163,7 +163,10 @@ func newEnv(t *testing.T, objs ...client.Object) *env {
 }
 
 // as returns the API handler acting as user.
-func (e *env) as(user string) http.Handler {
+func (e *env) as(user string) http.Handler { return e.asAt(user, time.Now) }
+
+// asAt returns the API handler acting as user with a different clock.
+func (e *env) asAt(user string, now func() time.Time) http.Handler {
 	s := &Server{
 		Catalog:       catalog.New(e.k8s, contentNS),
 		Store:         e.store,
@@ -171,7 +174,7 @@ func (e *env) as(user string) http.Handler {
 		LabsNamespace: labsNS,
 		Location:      e.loc,
 		DevUser:       user,
-		Now:           time.Now,
+		Now:           now,
 		Log:           slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 	return s.Handler()

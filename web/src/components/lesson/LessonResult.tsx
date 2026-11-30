@@ -32,7 +32,7 @@ function duration(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-export function LessonResult({ result, lessonName, exerciseCount }: { result: Completion; lessonName: string; exerciseCount: number }) {
+export function LessonResult({ result, command, exerciseCount }: { result: Completion; command: string; exerciseCount: number }) {
   const { locale, t } = useI18n();
   const r = t.result;
   const { score, me } = result;
@@ -48,7 +48,7 @@ export function LessonResult({ result, lessonName, exerciseCount }: { result: Co
   }, []);
 
   const lines: [string, React.ReactNode][] = [
-    ["b", `$ certdaily lesson run ${lessonName}`],
+    ["b", `$ ${command}`],
     ["g", `✓ ${r.exercises(exerciseCount)}`],
   ];
   if (score.mistakes > 0) lines.push(["a", `↻ ${r.mistakes(score.mistakes)}`]);

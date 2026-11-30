@@ -90,6 +90,15 @@ spec:
                 x-kubernetes-list-map-keys:
                 - id
                 x-kubernetes-list-type: map
+              concepts:
+                description: concepts the lab practices, by Concept name, shown as
+                  references next to the terminal.
+                items:
+                  maxLength: 63
+                  type: string
+                maxItems: 10
+                type: array
+                x-kubernetes-list-type: set
               durationMinutes:
                 default: 30
                 description: durationMinutes is how long the environment lives.
@@ -168,6 +177,11 @@ spec:
                   rule: self.all(k, k in ['en', 'pt-BR'])
               track:
                 description: track this lab belongs to, for display.
+                type: string
+              unit:
+                description: |-
+                  unit of the track the lab is shown in. Labs without a unit are listed
+                  after the units of their track.
                 type: string
               xp:
                 default: 50

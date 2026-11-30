@@ -22,6 +22,9 @@ resources:
 # default, aiding admins in cluster management. Those roles are
 # not used by the certdaily itself. You can comment the following lines
 # if you do not want those helpers be installed with your Project.
+- content_concept_admin_role.yaml
+- content_concept_editor_role.yaml
+- content_concept_viewer_role.yaml
 - labs_labsession_admin_role.yaml
 - labs_labsession_editor_role.yaml
 - labs_labsession_viewer_role.yaml

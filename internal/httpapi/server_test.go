@@ -46,6 +46,7 @@ func lesson() *contentv1alpha1.Lesson {
 			TrackRef: contentv1alpha1.TrackReference{Name: "docker"},
 			Unit:     "basics",
 			Title:    contentv1alpha1.LocalizedText{"en": "First commands", "pt-BR": "Primeiros comandos"},
+			Concepts: []string{"container", "missing-concept"},
 			Exercises: []contentv1alpha1.Exercise{
 				{
 					ID:          "ps",
@@ -80,6 +81,26 @@ func track() *contentv1alpha1.Track {
 			Conditions: ready(),
 		},
 	}
+}
+
+func concept(name string, order int32, isReady bool, related ...string) *contentv1alpha1.Concept {
+	c := &contentv1alpha1.Concept{
+		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: contentNS},
+		Spec: contentv1alpha1.ConceptSpec{
+			TrackRef:       contentv1alpha1.TrackReference{Name: "docker"},
+			Unit:           "basics",
+			Order:          order,
+			Title:          contentv1alpha1.LocalizedText{"en": "The " + name, "pt-BR": "O " + name},
+			Summary:        contentv1alpha1.LocalizedText{"en": "About " + name},
+			ReadingMinutes: 3,
+			Body:           contentv1alpha1.LocalizedText{"en": "## " + name, "pt-BR": "## " + name + " em pt"},
+			Related:        related,
+		},
+	}
+	if isReady {
+		c.Status.Conditions = ready()
+	}
+	return c
 }
 
 func labTemplate(name string, xp int32) *labsv1alpha1.LabTemplate {
@@ -120,7 +141,10 @@ func newEnv(t *testing.T, objs ...client.Object) *env {
 	scheme := runtime.NewScheme()
 	utilruntime.Must(contentv1alpha1.AddToScheme(scheme))
 	utilruntime.Must(labsv1alpha1.AddToScheme(scheme))
-	objs = append(objs, lesson(), track())
+	objs = append(objs, lesson(), track(),
+		concept("container", 2, true, "image", "draft"),
+		concept("image", 1, true),
+		concept("draft", 3, false))
 	k8s := fake.NewClientBuilder().
 		WithScheme(scheme).
 		WithObjects(objs...).

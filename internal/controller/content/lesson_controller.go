@@ -19,6 +19,7 @@ package content
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"k8s.io/apimachinery/pkg/api/equality"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -42,6 +43,7 @@ type LessonReconciler struct {
 // +kubebuilder:rbac:groups=content.certdaily.io,resources=lessons,verbs=get;list;watch
 // +kubebuilder:rbac:groups=content.certdaily.io,resources=lessons/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=content.certdaily.io,resources=tracks,verbs=get;list;watch
+// +kubebuilder:rbac:groups=content.certdaily.io,resources=concepts,verbs=get;list;watch
 
 func (r *LessonReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	var lesson contentv1alpha1.Lesson
@@ -49,27 +51,20 @@ func (r *LessonReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctr
 		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
 
-	cond := metav1.Condition{
-		Type:               ConditionReady,
-		Status:             metav1.ConditionTrue,
-		Reason:             "Valid",
-		Message:            "lesson is part of its track",
-		ObservedGeneration: lesson.Generation,
-	}
-
-	var track contentv1alpha1.Track
-	err := r.Get(ctx, client.ObjectKey{Namespace: lesson.Namespace, Name: lesson.Spec.TrackRef.Name}, &track)
-	switch {
-	case apierrors.IsNotFound(err):
-		cond.Status = metav1.ConditionFalse
-		cond.Reason = "TrackNotFound"
-		cond.Message = fmt.Sprintf("track %q does not exist", lesson.Spec.TrackRef.Name)
-	case err != nil:
+	track, cond, err := placement(ctx, r.Client, lesson.Namespace, lesson.Spec.TrackRef.Name, lesson.Spec.Unit, lesson.Generation)
+	if err != nil {
 		return ctrl.Result{}, err
-	case !hasUnit(&track, lesson.Spec.Unit):
-		cond.Status = metav1.ConditionFalse
-		cond.Reason = "UnitNotFound"
-		cond.Message = fmt.Sprintf("track %q has no unit %q", track.Name, lesson.Spec.Unit)
+	}
+	if cond.Status == metav1.ConditionTrue {
+		missing, err := missingConcepts(ctx, r.Client, lesson.Namespace, lesson.Spec.Concepts)
+		if err != nil {
+			return ctrl.Result{}, err
+		}
+		if len(missing) > 0 {
+			cond.Status = metav1.ConditionFalse
+			cond.Reason = "ConceptNotFound"
+			cond.Message = fmt.Sprintf("concepts do not exist: %s", strings.Join(missing, ", "))
+		}
 	}
 
 	status := lesson.Status.DeepCopy()
@@ -88,6 +83,51 @@ func (r *LessonReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctr
 	patch := client.MergeFrom(lesson.DeepCopy())
 	lesson.Status = *status
 	return ctrl.Result{}, r.Status().Patch(ctx, &lesson, patch)
+}
+
+// placement checks that a track exists and has the given unit. The returned
+// condition is the Ready condition for the object placed there.
+func placement(ctx context.Context, c client.Client, namespace, trackName, unit string, generation int64) (
+	*contentv1alpha1.Track, metav1.Condition, error) {
+	cond := metav1.Condition{
+		Type:               ConditionReady,
+		Status:             metav1.ConditionTrue,
+		Reason:             "Valid",
+		Message:            "lesson is part of its track",
+		ObservedGeneration: generation,
+	}
+	var track contentv1alpha1.Track
+	err := c.Get(ctx, client.ObjectKey{Namespace: namespace, Name: trackName}, &track)
+	switch {
+	case apierrors.IsNotFound(err):
+		cond.Status = metav1.ConditionFalse
+		cond.Reason = "TrackNotFound"
+		cond.Message = fmt.Sprintf("track %q does not exist", trackName)
+	case err != nil:
+		return nil, cond, err
+	case !hasUnit(&track, unit):
+		cond.Status = metav1.ConditionFalse
+		cond.Reason = "UnitNotFound"
+		cond.Message = fmt.Sprintf("track %q has no unit %q", track.Name, unit)
+	}
+	return &track, cond, nil
+}
+
+// missingConcepts returns the names that do not match a Concept.
+func missingConcepts(ctx context.Context, c client.Client, namespace string, names []string) ([]string, error) {
+	var missing []string
+	for _, name := range names {
+		var concept contentv1alpha1.Concept
+		err := c.Get(ctx, client.ObjectKey{Namespace: namespace, Name: name}, &concept)
+		if apierrors.IsNotFound(err) {
+			missing = append(missing, name)
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	return missing, nil
 }
 
 func hasUnit(track *contentv1alpha1.Track, unit string) bool {
@@ -111,6 +151,19 @@ func (r *LessonReconciler) SetupWithManager(mgr ctrl.Manager) error {
 				}
 				reqs := make([]reconcile.Request, 0, len(lessons))
 				for _, l := range lessons {
+					reqs = append(reqs, requestFor(l.Namespace, l.Name))
+				}
+				return reqs
+			})).
+		Watches(&contentv1alpha1.Concept{}, handler.EnqueueRequestsFromMapFunc(
+			func(ctx context.Context, o client.Object) []reconcile.Request {
+				var list contentv1alpha1.LessonList
+				if err := r.List(ctx, &list, client.InNamespace(o.GetNamespace()),
+					client.MatchingFields{LessonConceptField: o.GetName()}); err != nil {
+					return nil
+				}
+				reqs := make([]reconcile.Request, 0, len(list.Items))
+				for _, l := range list.Items {
 					reqs = append(reqs, requestFor(l.Namespace, l.Name))
 				}
 				return reqs

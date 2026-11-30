@@ -56,6 +56,27 @@ var _ = Describe("Lesson Controller", func() {
 		Expect(reconcileReason(lesson)).To(Equal("Valid"))
 	})
 
+	It("reports concepts that do not exist", func() {
+		track := newTrack("helm", "basics")
+		Expect(k8sClient.Create(ctx, track)).To(Succeed())
+		lesson := newLesson("charts", "helm", "basics", 1)
+		lesson.Spec.Concepts = []string{"chart", "release"}
+		Expect(k8sClient.Create(ctx, lesson)).To(Succeed())
+		chart := newConcept("chart", "helm")
+		Expect(k8sClient.Create(ctx, chart)).To(Succeed())
+		DeferCleanup(cleanup, track, lesson, chart)
+
+		Expect(reconcileReason(lesson)).To(Equal("ConceptNotFound"))
+		var got contentv1alpha1.Lesson
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(lesson), &got)).To(Succeed())
+		Expect(apimeta.FindStatusCondition(got.Status.Conditions, ConditionReady).Message).To(Equal("concepts do not exist: release"))
+
+		release := newConcept("release", "helm")
+		Expect(k8sClient.Create(ctx, release)).To(Succeed())
+		DeferCleanup(cleanup, release)
+		Expect(reconcileReason(lesson)).To(Equal("Valid"))
+	})
+
 	It("reports missing translations for the locales of the track", func() {
 		track := newTrack("linux", "shell")
 		track.Spec.Locales = []string{"en", "pt-BR"}

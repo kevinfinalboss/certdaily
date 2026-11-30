@@ -286,6 +286,11 @@ func (in *LabTemplateSpec) DeepCopyInto(out *LabTemplateSpec) {
 			(*out)[key] = val
 		}
 	}
+	if in.Concepts != nil {
+		in, out := &in.Concepts, &out.Concepts
+		*out = make([]string, len(*in))
+		copy(*out, *in)
+	}
 	if in.Checks != nil {
 		in, out := &in.Checks, &out.Checks
 		*out = make([]LabCheck, len(*in))

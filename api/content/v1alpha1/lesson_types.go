@@ -137,6 +137,14 @@ type LessonSpec struct {
 	// +required
 	Title LocalizedText `json:"title"`
 
+	// concepts the lesson practices, by Concept name. They are linked from the
+	// lesson so learners can read up after answering.
+	// +kubebuilder:validation:MaxItems=10
+	// +kubebuilder:validation:items:MaxLength=63
+	// +listType=set
+	// +optional
+	Concepts []string `json:"concepts,omitempty"`
+
 	// exercises in the order they are presented.
 	// +listType=map
 	// +listMapKey=id

@@ -76,6 +76,18 @@ type LabTemplateSpec struct {
 	// +optional
 	Track string `json:"track,omitempty"`
 
+	// unit of the track the lab is shown in. Labs without a unit are listed
+	// after the units of their track.
+	// +optional
+	Unit string `json:"unit,omitempty"`
+
+	// concepts the lab practices, by Concept name, shown as references next to the terminal.
+	// +kubebuilder:validation:MaxItems=10
+	// +kubebuilder:validation:items:MaxLength=63
+	// +listType=set
+	// +optional
+	Concepts []string `json:"concepts,omitempty"`
+
 	// durationMinutes is how long the environment lives.
 	// +kubebuilder:default=30
 	// +kubebuilder:validation:Minimum=5

@@ -12,6 +12,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	contentv1alpha1 "github.com/doublekt-corporate/certdaily/api/content/v1alpha1"
+	labsv1alpha1 "github.com/doublekt-corporate/certdaily/api/labs/v1alpha1"
 )
 
 var ErrNotFound = errors.New("not found")
@@ -34,11 +35,15 @@ type LessonSummary struct {
 	Completed     bool   `json:"completed"`
 }
 
+// Unit holds, in reading order, the concepts to read, the lessons to practice
+// and the labs to apply them.
 type Unit struct {
-	ID          string          `json:"id"`
-	Title       string          `json:"title"`
-	Description string          `json:"description,omitempty"`
-	Lessons     []LessonSummary `json:"lessons"`
+	ID          string           `json:"id"`
+	Title       string           `json:"title"`
+	Description string           `json:"description,omitempty"`
+	Concepts    []ConceptSummary `json:"concepts"`
+	Lessons     []LessonSummary  `json:"lessons"`
+	Labs        []LabSummary     `json:"labs"`
 }
 
 type Track struct {
@@ -47,6 +52,8 @@ type Track struct {
 	Description string `json:"description,omitempty"`
 	Level       string `json:"level"`
 	Units       []Unit `json:"units"`
+	// Labs of the track that are not placed in a unit.
+	Labs []LabSummary `json:"labs"`
 }
 
 // Exercise is what a learner sees: no answers, no explanation.
@@ -68,11 +75,20 @@ type Lesson struct {
 	Title     string     `json:"title"`
 	Track     string     `json:"track"`
 	Unit      string     `json:"unit"`
+	Concepts  []Link     `json:"concepts"`
 	Exercises []Exercise `json:"exercises"`
 }
 
-// Tracks lists every ready track in the given locale. completed marks lessons the learner has finished.
-func (c *Catalog) Tracks(ctx context.Context, locale string, completed map[string]bool) ([]Track, error) {
+// Progress is what a learner has done, used to mark items in listings.
+type Progress struct {
+	CompletedLessons map[string]bool
+	PassedLabs       map[string]bool
+	ReadConcepts     map[string]bool
+}
+
+// Tracks lists every ready track in the given locale, with each unit's
+// concepts, lessons and labs marked with the learner's progress.
+func (c *Catalog) Tracks(ctx context.Context, locale string, p Progress) ([]Track, error) {
 	var tracks contentv1alpha1.TrackList
 	if err := c.reader.List(ctx, &tracks, client.InNamespace(c.namespace)); err != nil {
 		return nil, err
@@ -85,6 +101,14 @@ func (c *Catalog) Tracks(ctx context.Context, locale string, completed map[strin
 	for i := range lessons.Items {
 		byName[lessons.Items[i].Name] = &lessons.Items[i]
 	}
+	concepts, err := c.readyConcepts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var labs labsv1alpha1.LabTemplateList
+	if err := c.reader.List(ctx, &labs, client.InNamespace(c.namespace)); err != nil {
+		return nil, err
+	}
 
 	out := make([]Track, 0, len(tracks.Items))
 	for i := range tracks.Items {
@@ -92,7 +116,10 @@ func (c *Catalog) Tracks(ctx context.Context, locale string, completed map[strin
 		if !apimeta.IsStatusConditionTrue(t.Status.Conditions, conditionReady) {
 			continue
 		}
-		out = append(out, toTrack(t, locale, byName, completed))
+		tr := toTrack(t, locale, byName, p.CompletedLessons)
+		placeConcepts(&tr, concepts, locale, p.ReadConcepts)
+		placeLabs(&tr, labs.Items, locale, p.PassedLabs)
+		out = append(out, tr)
 	}
 	slices.SortFunc(out, func(a, b Track) int { return compareStrings(a.Title, b.Title) })
 	return out, nil
@@ -108,9 +135,13 @@ func toTrack(t *contentv1alpha1.Track, locale string, lessons map[string]*conten
 		Title:       t.Spec.Title.In(locale),
 		Description: t.Spec.Description.In(locale),
 		Level:       string(t.Spec.Level),
+		Labs:        []LabSummary{},
 	}
 	for _, u := range t.Spec.Units {
-		unit := Unit{ID: u.ID, Title: u.Title.In(locale), Description: u.Description.In(locale), Lessons: []LessonSummary{}}
+		unit := Unit{
+			ID: u.ID, Title: u.Title.In(locale), Description: u.Description.In(locale),
+			Concepts: []ConceptSummary{}, Lessons: []LessonSummary{}, Labs: []LabSummary{},
+		}
 		for _, name := range syllabus[u.ID] {
 			l, ok := lessons[name]
 			if !ok {
@@ -145,7 +176,7 @@ func (c *Catalog) RawLesson(ctx context.Context, name string) (*contentv1alpha1.
 
 // Public converts a lesson into what learners are allowed to see, in the given locale.
 func Public(l *contentv1alpha1.Lesson, locale string) Lesson {
-	out := Lesson{Name: l.Name, Title: l.Spec.Title.In(locale), Track: l.Spec.TrackRef.Name, Unit: l.Spec.Unit}
+	out := Lesson{Name: l.Name, Title: l.Spec.Title.In(locale), Track: l.Spec.TrackRef.Name, Unit: l.Spec.Unit, Concepts: []Link{}}
 	for _, e := range l.Spec.Exercises {
 		options := make([]string, 0, len(e.Options))
 		for _, o := range e.Options {

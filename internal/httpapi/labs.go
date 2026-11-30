@@ -27,19 +27,20 @@ type labCheck struct {
 }
 
 type labSessionView struct {
-	ID           string      `json:"id"`
-	Lab          string      `json:"lab"`
-	Title        string      `json:"title"`
-	Instructions string      `json:"instructions"`
-	Phase        string      `json:"phase"`
-	ExpiresAt    *time.Time  `json:"expiresAt,omitempty"`
-	SecondsLeft  int         `json:"secondsLeft"`
-	PreviewURL   string      `json:"previewUrl,omitempty"`
-	Checks       []labCheck  `json:"checks"`
-	Checking     bool        `json:"checking"`
-	XP           int32       `json:"xp"`
-	XPAwarded    int         `json:"xpAwarded,omitempty"`
-	Me           *meResponse `json:"me,omitempty"`
+	ID           string         `json:"id"`
+	Lab          string         `json:"lab"`
+	Title        string         `json:"title"`
+	Instructions string         `json:"instructions"`
+	Phase        string         `json:"phase"`
+	ExpiresAt    *time.Time     `json:"expiresAt,omitempty"`
+	SecondsLeft  int            `json:"secondsLeft"`
+	PreviewURL   string         `json:"previewUrl,omitempty"`
+	Checks       []labCheck     `json:"checks"`
+	Concepts     []catalog.Link `json:"concepts"`
+	Checking     bool           `json:"checking"`
+	XP           int32          `json:"xp"`
+	XPAwarded    int            `json:"xpAwarded,omitempty"`
+	Me           *meResponse    `json:"me,omitempty"`
 }
 
 func (s *Server) labs(w http.ResponseWriter, r *http.Request) {
@@ -235,6 +236,7 @@ func (s *Server) sessionView(r *http.Request, ls *labsv1alpha1.LabSession) (*lab
 		Phase:      string(ls.Status.Phase),
 		PreviewURL: ls.Status.PreviewURL,
 		Checks:     []labCheck{},
+		Concepts:   []catalog.Link{},
 		Checking:   ls.Spec.CheckRequest > ls.Status.ObservedCheckRequest,
 	}
 	if view.Phase == "" {
@@ -257,6 +259,9 @@ func (s *Server) sessionView(r *http.Request, ls *labsv1alpha1.LabSession) (*lab
 	view.Title = tmpl.Spec.Title.In(loc)
 	view.Instructions = tmpl.Spec.Instructions.In(loc)
 	view.XP = tmpl.Spec.XP
+	if view.Concepts, err = s.Catalog.ConceptLinks(ctx, tmpl.Spec.Concepts, loc); err != nil {
+		return nil, err
+	}
 
 	results := map[string]labsv1alpha1.CheckResult{}
 	for _, c := range ls.Status.Checks {

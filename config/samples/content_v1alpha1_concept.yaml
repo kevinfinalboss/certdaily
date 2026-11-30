@@ -1,0 +1,22 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  labels:
+    app.kubernetes.io/name: certdaily
+    app.kubernetes.io/managed-by: kustomize
+  name: concept-sample
+spec:
+  trackRef:
+    name: track-sample
+  unit: basics
+  order: 1
+  readingMinutes: 2
+  title:
+    en: Container
+  summary:
+    en: A process running in isolation from an image.
+  body:
+    en: |
+      ## What it is
+
+      A container runs a process from an image. Read about [images](man:image) next.

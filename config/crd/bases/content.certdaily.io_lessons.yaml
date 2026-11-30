@@ -58,6 +58,16 @@ spec:
           spec:
             description: spec defines the desired state of Lesson
             properties:
+              concepts:
+                description: |-
+                  concepts the lesson practices, by Concept name. They are linked from the
+                  lesson so learners can read up after answering.
+                items:
+                  maxLength: 63
+                  type: string
+                maxItems: 10
+                type: array
+                x-kubernetes-list-type: set
               exercises:
                 description: exercises in the order they are presented.
                 items:

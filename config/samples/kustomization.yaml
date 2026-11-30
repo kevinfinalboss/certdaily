@@ -4,4 +4,5 @@ resources:
 - content_v1alpha1_lesson.yaml
 - labs_v1alpha1_labtemplate.yaml
 - labs_v1alpha1_labsession.yaml
+- content_v1alpha1_concept.yaml
 # +kubebuilder:scaffold:manifestskustomizesamples

@@ -12,6 +12,8 @@ import (
 
 const ConditionTranslated = "Translated"
 
+const fieldTitle = "title"
+
 // field is a learner-facing text that must exist in every locale of the track.
 type field struct {
 	name string
@@ -19,7 +21,7 @@ type field struct {
 }
 
 func trackFields(t *contentv1alpha1.Track) []field {
-	fs := []field{{"title", t.Spec.Title}}
+	fs := []field{{fieldTitle, t.Spec.Title}}
 	if len(t.Spec.Description) > 0 {
 		fs = append(fs, field{"description", t.Spec.Description})
 	}
@@ -34,7 +36,7 @@ func trackFields(t *contentv1alpha1.Track) []field {
 
 // lessonFields leaves out options: they are often commands that read the same in every language.
 func lessonFields(l *contentv1alpha1.Lesson) []field {
-	fs := []field{{"title", l.Spec.Title}}
+	fs := []field{{fieldTitle, l.Spec.Title}}
 	for _, e := range l.Spec.Exercises {
 		fs = append(fs, field{"exercises[" + e.ID + "].prompt", e.Prompt})
 		if len(e.Explanation) > 0 {
@@ -42,6 +44,10 @@ func lessonFields(l *contentv1alpha1.Lesson) []field {
 		}
 	}
 	return fs
+}
+
+func conceptFields(c *contentv1alpha1.Concept) []field {
+	return []field{{fieldTitle, c.Spec.Title}, {"summary", c.Spec.Summary}, {"body", c.Spec.Body}}
 }
 
 // translatedCondition reports which fields are missing for each required locale.

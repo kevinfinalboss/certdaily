@@ -348,3 +348,26 @@ func TestStatsUseLocalDays(t *testing.T) {
 		t.Fatalf("Leaderboard: %+v, want %+v", board, want)
 	}
 }
+
+func TestConceptReads(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	newUser(t, s, "ana")
+	newUser(t, s, "bia")
+
+	for range 2 {
+		if err := s.MarkConceptRead(ctx, "ana", "k8s-pod"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read, err := s.ReadConcepts(ctx, "ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(read) != 1 || !read["k8s-pod"] {
+		t.Fatalf("ana read: %v", read)
+	}
+	if read, _ := s.ReadConcepts(ctx, "bia"); len(read) != 0 {
+		t.Fatalf("bia read: %v", read)
+	}
+}

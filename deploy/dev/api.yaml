@@ -11,7 +11,7 @@ metadata:
   namespace: certdaily-content
 rules:
   - apiGroups: ["content.certdaily.io"]
-    resources: ["tracks", "lessons"]
+    resources: ["tracks", "lessons", "concepts"]
     verbs: ["get", "list", "watch"]
   - apiGroups: ["labs.certdaily.io"]
     resources: ["labtemplates"]

@@ -14,11 +14,30 @@ import (
 // against the API server and against the manager cache index.
 const LessonTrackField = "spec.trackRef.name"
 
+// ConceptTrackField indexes Concepts by the Track they belong to.
+const ConceptTrackField = "spec.trackRef.name"
+
+// LessonConceptField indexes Lessons by the Concepts they reference.
+const LessonConceptField = "spec.concepts"
+
 // SetupIndexes registers the cache indexes used by the content controllers.
 func SetupIndexes(ctx context.Context, mgr ctrl.Manager) error {
-	return mgr.GetFieldIndexer().IndexField(ctx, &contentv1alpha1.Lesson{}, LessonTrackField,
+	idx := mgr.GetFieldIndexer()
+	if err := idx.IndexField(ctx, &contentv1alpha1.Lesson{}, LessonTrackField,
 		func(o client.Object) []string {
 			return []string{o.(*contentv1alpha1.Lesson).Spec.TrackRef.Name}
+		}); err != nil {
+		return err
+	}
+	if err := idx.IndexField(ctx, &contentv1alpha1.Lesson{}, LessonConceptField,
+		func(o client.Object) []string {
+			return o.(*contentv1alpha1.Lesson).Spec.Concepts
+		}); err != nil {
+		return err
+	}
+	return idx.IndexField(ctx, &contentv1alpha1.Concept{}, ConceptTrackField,
+		func(o client.Object) []string {
+			return []string{o.(*contentv1alpha1.Concept).Spec.TrackRef.Name}
 		})
 }
 

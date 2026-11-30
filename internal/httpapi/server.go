@@ -45,6 +45,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/lab-sessions/{session}/check", s.withUser(s.checkLabSession))
 	mux.HandleFunc("DELETE /api/v1/lab-sessions/{session}", s.withUser(s.stopLabSession))
 	mux.HandleFunc("GET /api/v1/tracks", s.withUser(s.tracks))
+	mux.HandleFunc("GET /api/v1/concepts/{concept}", s.withUser(s.concept))
+	mux.HandleFunc("POST /api/v1/concepts/{concept}/read", s.withUser(s.readConcept))
 	mux.HandleFunc("POST /api/v1/lessons/{lesson}/attempts", s.withUser(s.startAttempt))
 	mux.HandleFunc("POST /api/v1/attempts/{attempt}/answers", s.withUser(s.answer))
 	mux.HandleFunc("POST /api/v1/attempts/{attempt}/complete", s.withUser(s.complete))
@@ -231,13 +233,28 @@ func (s *Server) meFrom(u store.User) meResponse {
 	}
 }
 
+// progress loads what the current user has done, to mark it in listings.
+func (s *Server) progress(ctx context.Context) (catalog.Progress, error) {
+	var p catalog.Progress
+	var err error
+	id := userID(ctx)
+	if p.CompletedLessons, err = s.Store.CompletedLessons(ctx, id); err != nil {
+		return p, err
+	}
+	if p.PassedLabs, err = s.Store.PassedLabs(ctx, id); err != nil {
+		return p, err
+	}
+	p.ReadConcepts, err = s.Store.ReadConcepts(ctx, id)
+	return p, err
+}
+
 func (s *Server) tracks(w http.ResponseWriter, r *http.Request) {
-	done, err := s.Store.CompletedLessons(r.Context(), userID(r.Context()))
+	p, err := s.progress(r.Context())
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	tracks, err := s.Catalog.Tracks(r.Context(), locale(r), done)
+	tracks, err := s.Catalog.Tracks(r.Context(), locale(r), p)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -256,7 +273,44 @@ func (s *Server) startAttempt(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{"attemptId": a.ID, "lesson": catalog.Public(lesson, locale(r))})
+	pub := catalog.Public(lesson, locale(r))
+	if pub.Concepts, err = s.Catalog.ConceptLinks(r.Context(), lesson.Spec.Concepts, locale(r)); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"attemptId": a.ID, "lesson": pub})
+}
+
+func (s *Server) concept(w http.ResponseWriter, r *http.Request) {
+	p, err := s.progress(r.Context())
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	c, err := s.Catalog.Concept(r.Context(), r.PathValue("concept"), locale(r), p)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, c)
+}
+
+// readConcept marks a concept as read. It earns no XP, so opening pages is not a way to farm it.
+func (s *Server) readConcept(w http.ResponseWriter, r *http.Request) {
+	links, err := s.Catalog.ConceptLinks(r.Context(), []string{r.PathValue("concept")}, locale(r))
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if len(links) == 0 {
+		writeError(w, http.StatusNotFound, "not found")
+		return
+	}
+	if err := s.Store.MarkConceptRead(r.Context(), userID(r.Context()), links[0].Name); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 type answerRequest struct {

@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -10,13 +11,17 @@ import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 import { formatNumber } from "@/lib/format";
 import { AppDataProvider, useAppData } from "./AppData";
 
-const TABS: { key: "learn" | "review" | "labs" | "leaderboard" | "profile"; icon: IconName }[] = [
+type TabKey = "learn" | "tracks" | "review" | "labs" | "leaderboard" | "profile";
+
+const TABS: { key: TabKey; icon: IconName }[] = [
   { key: "learn", icon: "map" },
+  { key: "tracks", icon: "layers" },
   { key: "review", icon: "review" },
   { key: "labs", icon: "term" },
   { key: "leaderboard", icon: "rank" },
-  { key: "profile", icon: "user" },
 ];
+
+const MOBILE_TABS: TabKey[] = ["learn", "tracks", "review", "labs", "profile"];
 
 function StatusPills() {
   const { locale, t } = useI18n();
@@ -42,11 +47,33 @@ function StatusPills() {
   );
 }
 
+function TabLinks({ variant, active }: { variant: "top" | "bottom"; active: TabKey | null }) {
+  const { locale, t } = useI18n();
+  const base = `/${locale}`;
+  const keys = variant === "top" ? TABS.map((tab) => tab.key) : MOBILE_TABS;
+  return (
+    <>
+      {keys.map((key) => (
+        <Link key={key} href={`${base}/${key}`} aria-current={active === key ? "page" : undefined}>
+          <Icon name={key === "profile" ? "user" : TABS.find((tab) => tab.key === key)!.icon} />
+          {variant === "top" ? t.app.tabs[key] : <span>{t.app.tabs[key]}</span>}
+        </Link>
+      ))}
+    </>
+  );
+}
+
+/** Reads the URL, so it must render inside Suspense on routes with dynamic params. */
+function ActiveTabLinks({ variant }: { variant: "top" | "bottom" }) {
+  const { locale } = useI18n();
+  const pathname = usePathname();
+  const active = [...TABS.map((tab) => tab.key), "profile" as const].find((key) => pathname.startsWith(`/${locale}/${key}`)) ?? null;
+  return <TabLinks variant={variant} active={active} />;
+}
+
 function Shell({ children }: { children: React.ReactNode }) {
   const { locale, t } = useI18n();
-  const pathname = usePathname();
   const base = `/${locale}`;
-  const isActive = (key: string) => pathname.startsWith(`${base}/${key}`);
 
   return (
     <>
@@ -54,28 +81,24 @@ function Shell({ children }: { children: React.ReactNode }) {
         <div className="wrap">
           <Brand href={base} withName={false} />
           <nav className="tabs" aria-label="App">
-            {TABS.slice(0, 4).map((tab) => (
-              <Link key={tab.key} href={`${base}/${tab.key}`} aria-current={isActive(tab.key) ? "page" : undefined}>
-                <Icon name={tab.icon} />
-                {t.app.tabs[tab.key]}
-              </Link>
-            ))}
+            <Suspense fallback={<TabLinks variant="top" active={null} />}>
+              <ActiveTabLinks variant="top" />
+            </Suspense>
           </nav>
           <StatusPills />
-          <LocaleSwitcher />
-          <Link className="avatar" href={`${base}/profile`} aria-label={t.app.tabs.profile} aria-current={isActive("profile") ? "page" : undefined}>
+          <Suspense fallback={null}>
+            <LocaleSwitcher />
+          </Suspense>
+          <Link className="avatar" href={`${base}/profile`} aria-label={t.app.tabs.profile}>
             D
           </Link>
         </div>
       </header>
       <div className="app-main">{children}</div>
       <nav className="tabbar" aria-label="App">
-        {TABS.map((tab) => (
-          <Link key={tab.key} href={`${base}/${tab.key}`} aria-current={isActive(tab.key) ? "page" : undefined}>
-            <Icon name={tab.icon} />
-            <span>{t.app.tabs[tab.key]}</span>
-          </Link>
-        ))}
+        <Suspense fallback={<TabLinks variant="bottom" active={null} />}>
+          <ActiveTabLinks variant="bottom" />
+        </Suspense>
       </nav>
     </>
   );

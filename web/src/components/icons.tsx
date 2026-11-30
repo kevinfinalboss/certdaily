@@ -43,6 +43,7 @@ const paths = {
   loop: <path d="M17 2l3 3-3 3M3 11V9a4 4 0 0 1 4-4h13M7 22l-3-3 3-3M21 13v2a4 4 0 0 1-4 4H4" />,
   flask: <path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21.5h11.6a2 2 0 0 0 1.7-3L14 9V3M7 15h10" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
+  layers: <path d="m12 3 9 5-9 5-9-5 9-5zM3 13l9 5 9-5" />,
   soundOn: (
     <>
       <path d="M4 9v6h4l5 4V5L8 9H4z" />

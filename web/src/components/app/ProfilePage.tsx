@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { Suspense, useMemo } from "react";
 import Link from "next/link";
 import { useI18n } from "@/i18n/I18nProvider";
 import { localeTags } from "@/i18n/config";
@@ -38,7 +38,9 @@ export function ProfilePage() {
       </div>
       <div className="profile-lang">
         <span className="mono">{t.language.label}</span>
-        <LocaleSwitcher />
+        <Suspense fallback={null}>
+          <LocaleSwitcher />
+        </Suspense>
       </div>
       {activity.error && <ApiDown onRetry={activity.reload} />}
       <div className="stat-grid">

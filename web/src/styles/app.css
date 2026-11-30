@@ -127,3 +127,53 @@ a.job:hover, button.job:hover { background: color-mix(in srgb, var(--sunken) 60%
 .lab-card.live { border-color: var(--line-strong); }
 .lab-card-body > div:last-child { margin-top: 4px; }
 .notice.running { border-style: solid; border-color: color-mix(in srgb, var(--run) 40%, var(--line)); background: color-mix(in srgb, var(--run-tint) 50%, transparent); }
+
+/* Track navigation */
+.crumbs a { color: var(--muted); text-decoration: none; }
+.crumbs a:hover { color: var(--accent); }
+.switcher { position: relative; margin-bottom: 18px; }
+.switcher-btn { display: inline-flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 10px; padding: 7px 12px; box-shadow: inset 0 -2px 0 var(--sunken); }
+.switcher-btn:hover { border-color: var(--accent); }
+.switcher-btn .mono { font-size: 11.5px; color: var(--muted); }
+.switcher-btn b { font-weight: 600; font-size: 14.5px; }
+.switcher-btn .chev { color: var(--muted); font-size: 12px; }
+.switcher-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 25; width: min(340px, calc(100vw - 32px)); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-pop); padding: 8px; display: grid; gap: 2px; animation: rise .2s var(--ease); }
+.switcher-label { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); padding: 6px 10px 4px; }
+.switcher-item { display: grid; gap: 6px; text-align: left; border: 0; background: transparent; border-radius: 8px; padding: 9px 10px; }
+.switcher-item:hover { background: var(--sunken); }
+.switcher-item[aria-checked="true"] { background: var(--accent-tint); }
+.switcher-item-title { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.switcher-item-title b { font-weight: 600; font-size: 14.5px; }
+.switcher-item-title .mono { font-size: 12px; color: var(--muted); }
+.switcher-item .gauge { height: 6px; }
+.switcher-all { font-family: var(--font-mono); font-size: 12.5px; color: var(--accent); text-decoration: none; padding: 10px 10px 6px; border-top: 1px solid var(--line); margin-top: 4px; }
+
+.level-filter { margin-bottom: 8px; }
+.track-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.track-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; display: flex; flex-direction: column; transition: border-color .2s, transform .25s var(--ease); }
+.track-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+.track-card.current { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.track-card-link { display: grid; gap: 10px; padding: 18px 18px 12px; text-decoration: none; flex: 1; align-content: start; }
+.track-card header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.track-card header .mono { font-size: 12px; color: var(--muted); }
+.track-card .tag { font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: #fff; background: var(--accent); border-radius: 5px; padding: 1px 7px; }
+.track-card h3 { font-size: 21px; font-weight: 700; }
+.track-card p { color: var(--muted); font-size: 14.5px; }
+.track-card .meta { display: flex; gap: 10px; flex-wrap: wrap; font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+.track-card-progress { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.track-card-progress .gauge { flex: 1; height: 6px; }
+.track-card-progress .mono { font-size: 12px; color: var(--muted); }
+.track-card-actions { padding: 0 18px 18px; }
+.track-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: -8px 0 24px; }
+.job.lab .st { background: var(--term-bg); }
+.job.lab .st svg { stroke: var(--t-blue); }
+.job.lab.passed .st { background: var(--run-tint); }
+.job.lab.passed .st svg { stroke: var(--run); }
+.stage-head .sdot svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+@media (max-width: 1100px) {
+  .track-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .track-grid { grid-template-columns: minmax(0, 1fr); }
+}

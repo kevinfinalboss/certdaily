@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Runs every check against the learner namespace and writes the results as
+# JSON to the termination message, where the operator reads them.
+set -uo pipefail
+source /usr/local/lib/lab.sh
+use_namespace "$NS"
+
+results="[]"
+while IFS= read -r check; do
+  id=$(jq -r .id <<<"$check")
+  script=$(jq -r .script <<<"$check")
+  if output=$(timeout 30 bash -c "$script" 2>&1); then passed=true; else passed=false; fi
+  results=$(jq -c --arg id "$id" --argjson passed "$passed" --arg msg "${output: -300}" \
+    '. + [{id: $id, passed: $passed, message: $msg}]' <<<"$results")
+done < <(jq -c '.[]' <<<"$CHECKS")
+
+printf '%s' "$results" | head -c 4000 > /dev/termination-log
+echo "$results"

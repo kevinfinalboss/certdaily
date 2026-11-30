@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Prepares a learner namespace by running the template setup script.
+set -euo pipefail
+source /usr/local/lib/lab.sh
+use_namespace "$NS"
+bash -euo pipefail -c "$SCRIPT"

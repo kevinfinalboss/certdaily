@@ -1,0 +1,24 @@
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: manager-role
+rules:
+- apiGroups:
+  - content.certdaily.io
+  resources:
+  - lessons
+  - tracks
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - content.certdaily.io
+  resources:
+  - lessons/status
+  - tracks/status
+  verbs:
+  - get
+  - patch
+  - update

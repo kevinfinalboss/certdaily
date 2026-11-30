@@ -1,0 +1,9 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Track
+metadata:
+  labels:
+    app.kubernetes.io/name: certdaily
+    app.kubernetes.io/managed-by: kustomize
+  name: track-sample
+spec:
+  # TODO(user): Add fields here

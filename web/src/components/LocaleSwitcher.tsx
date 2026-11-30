@@ -10,7 +10,7 @@ export function LocaleSwitcher() {
   const pathname = usePathname();
 
   return (
-    <nav className="locale-switcher" aria-label={t.language.label}>
+    <nav className="seg" aria-label={t.language.label}>
       {locales.map((l) => (
         <Link
           key={l}
@@ -18,12 +18,12 @@ export function LocaleSwitcher() {
           hrefLang={localeTags[l]}
           lang={localeTags[l]}
           aria-current={l === locale ? "true" : undefined}
+          title={localeNames[l]}
           onClick={() => {
             document.cookie = `${localeCookie}=${l}; path=/; max-age=31536000; samesite=lax`;
           }}
         >
-          {l === "en" ? "EN" : "PT"}
-          <span className="sr-only"> {localeNames[l]}</span>
+          {l}
         </Link>
       ))}
     </nav>

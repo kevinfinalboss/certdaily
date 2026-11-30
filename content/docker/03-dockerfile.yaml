@@ -1,0 +1,41 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: docker-dockerfile
+spec:
+  trackRef:
+    name: docker
+  unit: imagens
+  order: 1
+  title: Seu primeiro Dockerfile
+  exercises:
+    - id: construir-imagem
+      type: build
+      prompt: Construa a imagem app:1.0 a partir do diretório atual.
+      tokens: ["build", "-p", "docker", ".", "app:1.0", "run", "-t"]
+      answerTokens: ["docker", "build", "-t", "app:1.0", "."]
+      explanation: "O `.` no final é o contexto de build, o diretório onde está o Dockerfile."
+    - id: bug-entrypoint
+      type: bug
+      prompt: Toque na linha que impede este container de iniciar.
+      file: Dockerfile
+      lines:
+        - "FROM node:22-alpine"
+        - "WORKDIR /app"
+        - "COPY package*.json ./"
+        - "RUN npm ci"
+        - "COPY . ."
+        - "EXPOSE 3000"
+        - 'ENTRYPOINT ["npm" "start"]'
+      answer: 6
+      explanation: 'No formato exec, o array precisa ser JSON válido. Faltou a vírgula: `["npm", "start"]`.'
+    - id: cache-de-camadas
+      type: choice
+      prompt: Por que copiar o package.json antes do resto do código?
+      options:
+        - "Para reaproveitar o cache do npm ci quando só o código muda"
+        - "Porque o Docker exige essa ordem"
+        - "Para a imagem final ficar menor"
+        - "Para o EXPOSE funcionar"
+      answer: 0
+      explanation: "Cada instrução vira uma camada. Se as dependências não mudam, o Docker reaproveita a camada do `npm ci` e o build fica muito mais rápido."

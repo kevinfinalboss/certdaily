@@ -1,0 +1,15 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Track
+metadata:
+  name: docker
+spec:
+  title: Docker
+  description: Do primeiro container até imagens próprias prontas para produção.
+  level: beginner
+  units:
+    - id: fundamentos
+      title: Fundamentos
+      description: Rodar, listar e conectar containers.
+    - id: imagens
+      title: Imagens
+      description: Escrever Dockerfiles e construir imagens.

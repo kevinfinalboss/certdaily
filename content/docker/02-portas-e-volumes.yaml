@@ -1,0 +1,41 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: docker-portas-e-volumes
+spec:
+  trackRef:
+    name: docker
+  unit: fundamentos
+  order: 2
+  title: Portas e volumes
+  exercises:
+    - id: publicar-porta
+      type: fill
+      prompt: Publique a porta 80 do container na porta 8080 do host.
+      before: docker run -d
+      after: 8080:80 nginx
+      options: ["-p", "-v", "-e", "--name"]
+      answer: 0
+      explanation: "`-p host:container` publica portas. `-v` monta volumes e `-e` define variáveis de ambiente."
+    - id: ordem-da-porta
+      type: choice
+      prompt: "Em `-p 3000:8080`, qual porta é a do container?"
+      options: ["8080", "3000", "As duas", "Nenhuma, é um intervalo"]
+      answer: 0
+      explanation: "O formato é `host:container`. A aplicação escuta na 8080 dentro do container e você acessa pela 3000."
+    - id: montar-volume
+      type: build
+      prompt: Monte a pasta ./site em /usr/share/nginx/html.
+      tokens: ["-v", "docker", "run", "./site:/usr/share/nginx/html", "nginx", "-p", "-d"]
+      answerTokens: ["docker", "run", "-d", "-v", "./site:/usr/share/nginx/html", "nginx"]
+      explanation: "`-v origem:destino` monta um caminho do host dentro do container. Alterações aparecem nos dois lados."
+    - id: variavel-ambiente
+      type: choice
+      prompt: Como passar a variável POSTGRES_PASSWORD para o container?
+      options:
+        - "-e POSTGRES_PASSWORD=segredo"
+        - "--env-file POSTGRES_PASSWORD"
+        - "-v POSTGRES_PASSWORD=segredo"
+        - "--set POSTGRES_PASSWORD=segredo"
+      answer: 0
+      explanation: "`-e CHAVE=valor` define uma variável. `--env-file` espera o caminho de um arquivo com várias variáveis."

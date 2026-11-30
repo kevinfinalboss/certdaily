@@ -288,3 +288,7 @@ dev-down: ## Remove what Tilt deployed, keeping the cluster.
 .PHONY: dev-delete
 dev-delete: ## Delete the kind cluster.
 	kind delete cluster --name $(DEV_CLUSTER)
+
+.PHONY: lab-test
+lab-test: ## Prove every lab fails when untouched and passes with its solution (needs make dev running).
+	hack/lab-test.sh $(LAB)

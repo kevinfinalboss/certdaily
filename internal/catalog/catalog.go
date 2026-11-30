@@ -71,8 +71,8 @@ type Lesson struct {
 	Exercises []Exercise `json:"exercises"`
 }
 
-// Tracks lists every ready track. completed marks lessons the learner has finished.
-func (c *Catalog) Tracks(ctx context.Context, completed map[string]bool) ([]Track, error) {
+// Tracks lists every ready track in the given locale. completed marks lessons the learner has finished.
+func (c *Catalog) Tracks(ctx context.Context, locale string, completed map[string]bool) ([]Track, error) {
 	var tracks contentv1alpha1.TrackList
 	if err := c.reader.List(ctx, &tracks, client.InNamespace(c.namespace)); err != nil {
 		return nil, err
@@ -92,20 +92,25 @@ func (c *Catalog) Tracks(ctx context.Context, completed map[string]bool) ([]Trac
 		if !apimeta.IsStatusConditionTrue(t.Status.Conditions, conditionReady) {
 			continue
 		}
-		out = append(out, toTrack(t, byName, completed))
+		out = append(out, toTrack(t, locale, byName, completed))
 	}
 	slices.SortFunc(out, func(a, b Track) int { return compareStrings(a.Title, b.Title) })
 	return out, nil
 }
 
-func toTrack(t *contentv1alpha1.Track, lessons map[string]*contentv1alpha1.Lesson, completed map[string]bool) Track {
+func toTrack(t *contentv1alpha1.Track, locale string, lessons map[string]*contentv1alpha1.Lesson, completed map[string]bool) Track {
 	syllabus := make(map[string][]string, len(t.Status.Syllabus))
 	for _, su := range t.Status.Syllabus {
 		syllabus[su.ID] = su.Lessons
 	}
-	tr := Track{Name: t.Name, Title: t.Spec.Title, Description: t.Spec.Description, Level: string(t.Spec.Level)}
+	tr := Track{
+		Name:        t.Name,
+		Title:       t.Spec.Title.In(locale),
+		Description: t.Spec.Description.In(locale),
+		Level:       string(t.Spec.Level),
+	}
 	for _, u := range t.Spec.Units {
-		unit := Unit{ID: u.ID, Title: u.Title, Description: u.Description, Lessons: []LessonSummary{}}
+		unit := Unit{ID: u.ID, Title: u.Title.In(locale), Description: u.Description.In(locale), Lessons: []LessonSummary{}}
 		for _, name := range syllabus[u.ID] {
 			l, ok := lessons[name]
 			if !ok {
@@ -113,7 +118,7 @@ func toTrack(t *contentv1alpha1.Track, lessons map[string]*contentv1alpha1.Lesso
 			}
 			unit.Lessons = append(unit.Lessons, LessonSummary{
 				Name:          l.Name,
-				Title:         l.Spec.Title,
+				Title:         l.Spec.Title.In(locale),
 				ExerciseCount: len(l.Spec.Exercises),
 				Completed:     completed[l.Name],
 			})
@@ -138,13 +143,17 @@ func (c *Catalog) RawLesson(ctx context.Context, name string) (*contentv1alpha1.
 	return &l, nil
 }
 
-// Public converts a lesson into what learners are allowed to see.
-func Public(l *contentv1alpha1.Lesson) Lesson {
-	out := Lesson{Name: l.Name, Title: l.Spec.Title, Track: l.Spec.TrackRef.Name, Unit: l.Spec.Unit}
+// Public converts a lesson into what learners are allowed to see, in the given locale.
+func Public(l *contentv1alpha1.Lesson, locale string) Lesson {
+	out := Lesson{Name: l.Name, Title: l.Spec.Title.In(locale), Track: l.Spec.TrackRef.Name, Unit: l.Spec.Unit}
 	for _, e := range l.Spec.Exercises {
+		var options []string
+		for _, o := range e.Options {
+			options = append(options, o.In(locale))
+		}
 		out.Exercises = append(out.Exercises, Exercise{
-			ID: e.ID, Type: string(e.Type), Prompt: e.Prompt, Code: e.Code,
-			Before: e.Before, After: e.After, Options: e.Options,
+			ID: e.ID, Type: string(e.Type), Prompt: e.Prompt.In(locale), Code: e.Code,
+			Before: e.Before, After: e.After, Options: options,
 			Tokens: e.Tokens, File: e.File, Lines: e.Lines,
 		})
 	}

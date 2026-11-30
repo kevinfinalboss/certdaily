@@ -30,9 +30,9 @@ func FindExercise(l *contentv1alpha1.Lesson, id string) (*contentv1alpha1.Exerci
 	return nil, false
 }
 
-// Grade checks a submission against an exercise.
-func Grade(e *contentv1alpha1.Exercise, s Submission) (bool, Solution) {
-	sol := Solution{Explanation: e.Explanation}
+// Grade checks a submission against an exercise. The explanation is returned in locale.
+func Grade(e *contentv1alpha1.Exercise, s Submission, locale string) (bool, Solution) {
+	sol := Solution{Explanation: e.Explanation.In(locale)}
 	switch e.Type {
 	case contentv1alpha1.ExerciseBuild:
 		sol.Tokens = e.AnswerTokens

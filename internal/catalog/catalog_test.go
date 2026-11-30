@@ -17,17 +17,24 @@ func sampleLesson() *contentv1alpha1.Lesson {
 		Spec: contentv1alpha1.LessonSpec{
 			TrackRef: contentv1alpha1.TrackReference{Name: "docker"},
 			Unit:     "fundamentos",
-			Title:    "Primeiros comandos",
+			Title:    contentv1alpha1.LocalizedText{"en": "First commands", "pt-BR": "Primeiros comandos"},
 			Exercises: []contentv1alpha1.Exercise{
-				{ID: "ps", Type: "choice", Prompt: "Lista containers?", Options: []string{"docker ps", "docker images"}, Answer: ptr.To[int32](0), Explanation: "SECRET-EXPLANATION"},
-				{ID: "build", Type: "build", Prompt: "Monte", Tokens: []string{".", "build", "docker"}, AnswerTokens: []string{"docker", "build", "."}},
+				{
+					ID:          "ps",
+					Type:        "choice",
+					Prompt:      contentv1alpha1.LocalizedText{"en": "Lists containers?", "pt-BR": "Lista containers?"},
+					Options:     []contentv1alpha1.LocalizedText{{"en": "docker ps"}, {"en": "None", "pt-BR": "Nenhum"}},
+					Answer:      ptr.To[int32](0),
+					Explanation: contentv1alpha1.LocalizedText{"en": "SECRET-EXPLANATION"},
+				},
+				{ID: "build", Type: "build", Prompt: contentv1alpha1.LocalizedText{"en": "Build"}, Tokens: []string{".", "build", "docker"}, AnswerTokens: []string{"docker", "build", "."}},
 			},
 		},
 	}
 }
 
 func TestPublicHidesAnswers(t *testing.T) {
-	b, err := json.Marshal(Public(sampleLesson()))
+	b, err := json.Marshal(Public(sampleLesson(), "en"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,12 +65,30 @@ func TestGrade(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			got, sol := Grade(c.ex, c.sub)
+			got, sol := Grade(c.ex, c.sub, "en")
 			if got != c.want {
 				t.Fatalf("Grade = %v, want %v", got, c.want)
 			}
 			if sol.Choice == nil && sol.Tokens == nil {
 				t.Fatal("solution is empty")
+			}
+		})
+	}
+}
+
+func TestPublicLocalizes(t *testing.T) {
+	cases := map[string]struct{ title, option0, option1 string }{
+		"pt-BR": {"Primeiros comandos", "docker ps", "Nenhum"},
+		"pt":    {"Primeiros comandos", "docker ps", "Nenhum"},
+		"en":    {"First commands", "docker ps", "None"},
+		"fr":    {"First commands", "docker ps", "None"},
+	}
+	for locale, want := range cases {
+		t.Run(locale, func(t *testing.T) {
+			l := Public(sampleLesson(), locale)
+			got := []string{l.Title, l.Exercises[0].Options[0], l.Exercises[0].Options[1]}
+			if got[0] != want.title || got[1] != want.option0 || got[2] != want.option1 {
+				t.Fatalf("got %v, want %+v", got, want)
 			}
 		})
 	}

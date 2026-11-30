@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	contentv1alpha1 "github.com/doublekt-corporate/certdaily/api/content/v1alpha1"
@@ -41,6 +42,22 @@ func (s *Server) Handler() http.Handler {
 type userKey struct{}
 
 func userID(ctx context.Context) string { return ctx.Value(userKey{}).(string) }
+
+// locale picks the language for learner-facing text: the locale query
+// parameter first, then the first Accept-Language entry, then English.
+func locale(r *http.Request) string {
+	if l := r.URL.Query().Get("locale"); l != "" {
+		return l
+	}
+	if h := r.Header.Get("Accept-Language"); h != "" {
+		first, _, _ := strings.Cut(h, ",")
+		first, _, _ = strings.Cut(first, ";")
+		if first = strings.TrimSpace(first); first != "" && first != "*" {
+			return first
+		}
+	}
+	return contentv1alpha1.DefaultLocale
+}
 
 func (s *Server) withUser(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -95,7 +112,7 @@ func (s *Server) tracks(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	tracks, err := s.Catalog.Tracks(r.Context(), done)
+	tracks, err := s.Catalog.Tracks(r.Context(), locale(r), done)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -114,7 +131,7 @@ func (s *Server) startAttempt(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{"attemptId": a.ID, "lesson": catalog.Public(lesson)})
+	writeJSON(w, http.StatusCreated, map[string]any{"attemptId": a.ID, "lesson": catalog.Public(lesson, locale(r))})
 }
 
 type answerRequest struct {
@@ -130,7 +147,7 @@ type answerResponse struct {
 func (s *Server) answer(w http.ResponseWriter, r *http.Request) {
 	var req answerRequest
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "corpo da requisição inválido")
+		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
 	attempt, lesson, ok := s.openAttempt(w, r)
@@ -139,10 +156,10 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request) {
 	}
 	ex, found := catalog.FindExercise(lesson, req.ExerciseID)
 	if !found {
-		writeError(w, http.StatusBadRequest, "exercício não existe nesta lição")
+		writeError(w, http.StatusBadRequest, "exercise is not part of this lesson")
 		return
 	}
-	correct, sol := catalog.Grade(ex, req.Submission)
+	correct, sol := catalog.Grade(ex, req.Submission, locale(r))
 	if err := s.Store.AddAnswer(r.Context(), attempt.ID, ex.ID, correct); err != nil {
 		s.fail(w, r, err)
 		return
@@ -168,7 +185,7 @@ func (s *Server) complete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !learning.Finished(catalog.ExerciseIDs(lesson), answers) {
-		writeError(w, http.StatusConflict, "ainda há exercícios sem resposta certa")
+		writeError(w, http.StatusConflict, "some exercises have no correct answer yet")
 		return
 	}
 	score := learning.ScoreLesson(len(lesson.Spec.Exercises), answers)
@@ -193,7 +210,7 @@ func (s *Server) openAttempt(w http.ResponseWriter, r *http.Request) (store.Atte
 		return a, nil, false
 	}
 	if a.CompletedAt != nil {
-		writeError(w, http.StatusConflict, "esta lição já foi concluída")
+		writeError(w, http.StatusConflict, "lesson attempt already completed")
 		return a, nil, false
 	}
 	l, err := s.Catalog.RawLesson(r.Context(), a.Lesson)
@@ -209,12 +226,12 @@ func (s *Server) today() time.Time { return learning.Day(s.Now(), s.Location) }
 func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, catalog.ErrNotFound), errors.Is(err, store.ErrNotFound):
-		writeError(w, http.StatusNotFound, "não encontrado")
+		writeError(w, http.StatusNotFound, "not found")
 	case errors.Is(err, store.ErrAlreadyCompleted):
-		writeError(w, http.StatusConflict, "esta lição já foi concluída")
+		writeError(w, http.StatusConflict, "lesson attempt already completed")
 	default:
 		s.Log.Error("request failed", "method", r.Method, "path", r.URL.Path, "err", err)
-		writeError(w, http.StatusInternalServerError, "erro interno")
+		writeError(w, http.StatusInternalServerError, "internal error")
 	}
 }
 

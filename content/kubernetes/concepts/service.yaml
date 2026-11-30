@@ -25,6 +25,29 @@ spec:
 
       [Pods](man:k8s-pod) come and go, and every new pod gets a new IP. A Service hides that: its name and IP never change, and it always points at whatever pods match its **selector** right now.
 
+      ```diagram
+      nodes:
+        - {id: client, icon: pod, label: frontend, at: [0, 1]}
+        - {id: svc, icon: service, label: Service api, note: "80 → 8080", at: [1.5, 1]}
+        - {id: a1, icon: pod, label: api-1, note: app=api, at: [3, 0], state: ok}
+        - {id: a2, icon: pod, label: api-2, note: app=api, at: [3, 1], state: ok}
+        - {id: a3, icon: pod, label: api-3, note: app=api, at: [3, 2], state: ok}
+      groups:
+        - {label: "namespace shop", icon: namespace, nodes: [client, svc, a1, a2, a3]}
+      edges:
+        - {from: client, to: svc, label: "api:80", flow: true}
+        - {from: svc, to: a1, flow: true}
+        - {from: svc, to: a2, flow: true}
+        - {from: svc, to: a3, flow: true}
+      steps:
+        - caption: "The frontend calls api:80. The Service spreads connections across the Ready pods."
+        - caption: "api-3 fails its readiness probe. It leaves the endpoints and gets no traffic; nothing restarts."
+          states: {a3: bad}
+          flows: [client->svc, svc->a1, svc->a2]
+          hide: [svc->a3]
+        - caption: "api-3 is Ready again and is added back automatically. The frontend never noticed."
+      ```
+
       ## A minimal Service
 
       ```yaml
@@ -84,6 +107,29 @@ spec:
       ## Por que existe
 
       [Pods](man:k8s-pod) vêm e vão, e cada pod novo ganha um IP novo. O Service esconde isso: o nome e o IP dele nunca mudam, e ele sempre aponta para os pods que batem com o **seletor** naquele momento.
+
+      ```diagram
+      nodes:
+        - {id: client, icon: pod, label: frontend, at: [0, 1]}
+        - {id: svc, icon: service, label: Service api, note: "80 → 8080", at: [1.5, 1]}
+        - {id: a1, icon: pod, label: api-1, note: app=api, at: [3, 0], state: ok}
+        - {id: a2, icon: pod, label: api-2, note: app=api, at: [3, 1], state: ok}
+        - {id: a3, icon: pod, label: api-3, note: app=api, at: [3, 2], state: ok}
+      groups:
+        - {label: "namespace shop", icon: namespace, nodes: [client, svc, a1, a2, a3]}
+      edges:
+        - {from: client, to: svc, label: "api:80", flow: true}
+        - {from: svc, to: a1, flow: true}
+        - {from: svc, to: a2, flow: true}
+        - {from: svc, to: a3, flow: true}
+      steps:
+        - caption: "O frontend chama api:80. O Service distribui as conexões entre os pods Ready."
+        - caption: "O api-3 falha na readiness probe. Ele sai dos endpoints e para de receber tráfego; nada reinicia."
+          states: {a3: bad}
+          flows: [client->svc, svc->a1, svc->a2]
+          hide: [svc->a3]
+        - caption: "O api-3 volta a ficar Ready e entra de novo sozinho. O frontend nem percebeu."
+      ```
 
       ## Um Service mínimo
 

@@ -43,6 +43,8 @@ spec:
 
       The image pulled fine and the process started, then it exited. Kubernetes restarts it, waiting longer each time (10s, 20s, 40s… up to 5 minutes). That growing wait is the *back-off*.
 
+      ![kubectl get pods -w shows the pod alternating between Error and CrashLoopBackOff, then kubectl logs --previous shows the nginx error](media:kubernetes/crashloop.gif "The restart count climbs while the pod alternates between Error and CrashLoopBackOff. The previous logs show why.")
+
       The cause is almost always in the logs of the **previous** container:
 
       ```text
@@ -94,6 +96,8 @@ spec:
       ## CrashLoopBackOff, passo a passo
 
       A imagem baixou e o processo iniciou, depois saiu. O Kubernetes reinicia, esperando cada vez mais (10s, 20s, 40s… até 5 minutos). Essa espera crescente é o *back-off*.
+
+      ![kubectl get pods -w mostra o pod alternando entre Error e CrashLoopBackOff, depois kubectl logs --previous mostra o erro do nginx](media:kubernetes/crashloop.gif "O contador de restarts sobe enquanto o pod alterna entre Error e CrashLoopBackOff. Os logs anteriores mostram o motivo.")
 
       A causa quase sempre está nos logs do container **anterior**:
 

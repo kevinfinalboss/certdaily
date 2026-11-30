@@ -7,7 +7,7 @@ if k8s_context() != CONTEXT:
 # Dev-only credentials; scrubbing would hide every occurrence of "certdaily" in the logs.
 secret_settings(disable_scrub=True)
 
-GO_DEPS = ['go.mod', 'go.sum', 'api', 'cmd', 'internal']
+GO_DEPS = ['go.mod', 'go.sum', 'api', 'cmd', 'internal', 'content/embed.go', 'content/media']
 
 # --- CRDs, generated from api/ ---
 local_resource(

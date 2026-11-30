@@ -255,6 +255,13 @@ const ptBR: Dictionary = {
     back: "Voltar ao manual",
     learnMore: "Saiba mais:",
     references: "Referências",
+    diagram: {
+      play: "Tocar",
+      pause: "Pausar",
+      prev: "Passo anterior",
+      next: "Próximo passo",
+      step: (n: number, total: number) => `${n}/${total}`,
+    },
   },
   review: {
     title: "Revisar",

@@ -1,0 +1,19 @@
+# title: lab-ls-s59kp — kubectl
+$ kubectl get pods -w
+NAME                   READY   STATUS              RESTARTS
+web-6c9f7d8b5-x2kqp    0/1     ContainerCreating   0
+@1
+web-6c9f7d8b5-x2kqp    0/1     [red]Error[/]               0
+@1
+web-6c9f7d8b5-x2kqp    0/1     [red]Error[/]               1
+@1.2
+web-6c9f7d8b5-x2kqp    0/1     [red]CrashLoopBackOff[/]    1
+@1.5
+web-6c9f7d8b5-x2kqp    0/1     [red]Error[/]               2
+@1.2
+web-6c9f7d8b5-x2kqp    0/1     [red]CrashLoopBackOff[/]    2   [dim]# waits longer each time[/]
+@2
+clear
+$ kubectl logs web-6c9f7d8b5-x2kqp --previous
+[red]nginx: [emerg] unknown directive "listn"[/] in /etc/nginx/conf.d/default.conf:2
+@2.5

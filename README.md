@@ -150,6 +150,45 @@ Lessons and labs list the concepts they practice in `concepts: [k8s-pod]`. The l
 
 Reading a concept marks it as read for the learner. It earns no XP.
 
+#### Diagrams
+
+A fenced block marked `diagram` draws a diagram from YAML. Nodes sit on a grid (`at: [column, row]`, halves allowed) and use the icons in `web/src/components/diagram/icons.json`:
+
+````md
+```diagram
+title: A Service in front of two pods
+nodes:
+  - {id: svc, icon: service, label: Service api, note: "80 → 8080", at: [0, 0]}
+  - {id: a1, icon: pod, label: api-1, at: [1.5, 0], state: ok}
+  - {id: a2, icon: pod, label: api-2, at: [1.5, 1], state: ok}
+groups:
+  - {label: namespace shop, icon: namespace, nodes: [svc, a1, a2]}
+edges:
+  - {from: svc, to: a1, flow: true}            # flow: moving packets
+  - {from: svc, to: a2, flow: true, label: ":8080"}
+steps:                                          # optional: plays like a GIF
+  - caption: Both pods take traffic.
+  - caption: api-2 is not Ready and leaves the Service.
+    states: {a2: bad}                           # ok, bad, pending, new, dim
+    hide: [svc->a2]                             # node, group or edge ids
+    flows: [svc->a1]
+```
+````
+
+Steps play on their own while the diagram is on screen; learners who prefer reduced motion get a step-by-step control instead. Each language has its own copy of the diagram, so labels are translated with the text.
+
+#### Images, GIFs and videos
+
+Put files in `content/media/<track>/` and reference them with `![alt text](media:kubernetes/crashloop.gif "caption")`. The API embeds the folder and serves it under `/api/v1/media/`. GIF, PNG, JPEG, WebP, SVG, MP4 and WebM are accepted, up to 3 MiB each. MP4 and WebM loop silently like a GIF and are much smaller, so prefer them for anything longer than a few seconds.
+
+Terminal recordings are written as `.cast` scripts and rendered to GIFs (needs Pillow):
+
+```sh
+make media      # renders every content/media/**/*.cast to a .gif next to it
+```
+
+`make test` checks that every diagram is valid, every `media:` file exists and every media file is used.
+
 ## Tests
 
 ```sh

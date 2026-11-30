@@ -266,6 +266,13 @@ const en = {
     back: "Back to the manual",
     learnMore: "Learn more:",
     references: "References",
+    diagram: {
+      play: "Play",
+      pause: "Pause",
+      prev: "Previous step",
+      next: "Next step",
+      step: (n: number, total: number) => `${n}/${total}`,
+    },
   },
   review: {
     title: "Review",

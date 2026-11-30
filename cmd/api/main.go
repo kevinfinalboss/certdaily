@@ -21,6 +21,7 @@ import (
 
 	contentv1alpha1 "github.com/doublekt-corporate/certdaily/api/content/v1alpha1"
 	labsv1alpha1 "github.com/doublekt-corporate/certdaily/api/labs/v1alpha1"
+	"github.com/doublekt-corporate/certdaily/content"
 	"github.com/doublekt-corporate/certdaily/internal/catalog"
 	"github.com/doublekt-corporate/certdaily/internal/httpapi"
 	"github.com/doublekt-corporate/certdaily/internal/store"
@@ -105,6 +106,7 @@ func run(log *slog.Logger) error {
 		LabsNamespace: env("LABS_NAMESPACE", "certdaily-labs"),
 		Location:      loc,
 		DevUser:       env("DEV_USER", "dev"),
+		Media:         content.Media(),
 		Now:           time.Now,
 		Log:           log,
 	}

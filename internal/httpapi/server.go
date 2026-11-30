@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -27,8 +28,10 @@ type Server struct {
 	Location      *time.Location
 	// DevUser is used while there is no authentication yet.
 	DevUser string
-	Now     func() time.Time
-	Log     *slog.Logger
+	// Media holds the files concepts show, served under /api/v1/media.
+	Media fs.FS
+	Now   func() time.Time
+	Log   *slog.Logger
 }
 
 func (s *Server) Handler() http.Handler {
@@ -36,6 +39,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	mux.HandleFunc("GET /readyz", s.ready)
 
+	mux.HandleFunc("GET /api/v1/media/{path...}", s.media)
 	mux.HandleFunc("GET /api/v1/me", s.withUser(s.me))
 	mux.HandleFunc("GET /api/v1/me/activity", s.withUser(s.activity))
 	mux.HandleFunc("GET /api/v1/leaderboard", s.withUser(s.leaderboard))

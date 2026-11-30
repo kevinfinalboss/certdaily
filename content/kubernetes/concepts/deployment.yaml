@@ -74,6 +74,48 @@ spec:
 
       With a [readiness probe](man:k8s-probes), a new pod only receives traffic once it is ready, so a broken version stalls the rollout instead of taking the app down.
 
+      ```diagram
+      title: "Rolling update: replicas 3, maxSurge 1, maxUnavailable 0"
+      nodes:
+        - {id: dep, icon: deployment, label: Deployment web, at: [0, 1]}
+        - {id: rs1, icon: replicaset, label: ReplicaSet v1, note: "nginx:1.26", at: [1, 0]}
+        - {id: p1a, icon: pod, label: web-7d4b-a, at: [2, 0], state: ok}
+        - {id: p1b, icon: pod, label: web-7d4b-b, at: [3, 0], state: ok}
+        - {id: p1c, icon: pod, label: web-7d4b-c, at: [4, 0], state: ok}
+        - {id: rs2, icon: replicaset, label: ReplicaSet v2, note: "nginx:1.27", at: [1, 2]}
+        - {id: p2a, icon: pod, label: web-9f2c-a, at: [2, 2]}
+        - {id: p2b, icon: pod, label: web-9f2c-b, at: [3, 2]}
+        - {id: p2c, icon: pod, label: web-9f2c-c, at: [4, 2]}
+      groups:
+        - {id: g1, label: v1, nodes: [rs1, p1a, p1b, p1c]}
+        - {id: g2, label: v2, nodes: [rs2, p2a, p2b, p2c]}
+      edges:
+        - {from: dep, to: rs1}
+        - {from: dep, to: rs2}
+      steps:
+        - caption: "v1 is live: three Ready pods owned by ReplicaSet v1."
+          hide: [g2, rs2, p2a, p2b, p2c]
+        - caption: "You change the image. The Deployment creates ReplicaSet v2."
+          hide: [p2a, p2b, p2c]
+          states: {rs2: new}
+          flows: [dep->rs2]
+        - caption: "v2 starts one extra pod (maxSurge: 1). It is not Ready yet, so v1 keeps all three."
+          hide: [p2b, p2c]
+          states: {p2a: pending}
+          flows: [dep->rs2]
+        - caption: "The new pod is Ready, so one v1 pod is removed. Capacity never dropped (maxUnavailable: 0)."
+          hide: [p1c, p2b, p2c]
+          states: {p2a: ok}
+          flows: [dep->rs2]
+        - caption: "The same step repeats: v2 grows, v1 shrinks."
+          hide: [p1b, p1c, p2c]
+          states: {p2a: ok, p2b: ok}
+          flows: [dep->rs2]
+        - caption: "Done. v2 runs three pods; v1 stays at zero so you can roll back."
+          hide: [p1a, p1b, p1c]
+          states: {rs1: dim, p2a: ok, p2b: ok, p2c: ok}
+      ```
+
       > Changing `replicas` does **not** start a rollout; it only adds or removes pods.
 
       ## Common mistakes
@@ -138,6 +180,48 @@ spec:
       - `maxUnavailable`: quantos podem faltar (padrão 25%).
 
       Com uma [readiness probe](man:k8s-probes), um pod novo só recebe tráfego quando está pronto, então uma versão quebrada trava o rollout em vez de derrubar o app.
+
+      ```diagram
+      title: "Rolling update: replicas 3, maxSurge 1, maxUnavailable 0"
+      nodes:
+        - {id: dep, icon: deployment, label: Deployment web, at: [0, 1]}
+        - {id: rs1, icon: replicaset, label: ReplicaSet v1, note: "nginx:1.26", at: [1, 0]}
+        - {id: p1a, icon: pod, label: web-7d4b-a, at: [2, 0], state: ok}
+        - {id: p1b, icon: pod, label: web-7d4b-b, at: [3, 0], state: ok}
+        - {id: p1c, icon: pod, label: web-7d4b-c, at: [4, 0], state: ok}
+        - {id: rs2, icon: replicaset, label: ReplicaSet v2, note: "nginx:1.27", at: [1, 2]}
+        - {id: p2a, icon: pod, label: web-9f2c-a, at: [2, 2]}
+        - {id: p2b, icon: pod, label: web-9f2c-b, at: [3, 2]}
+        - {id: p2c, icon: pod, label: web-9f2c-c, at: [4, 2]}
+      groups:
+        - {id: g1, label: v1, nodes: [rs1, p1a, p1b, p1c]}
+        - {id: g2, label: v2, nodes: [rs2, p2a, p2b, p2c]}
+      edges:
+        - {from: dep, to: rs1}
+        - {from: dep, to: rs2}
+      steps:
+        - caption: "A v1 está no ar: três pods Ready do ReplicaSet v1."
+          hide: [g2, rs2, p2a, p2b, p2c]
+        - caption: "Você troca a imagem. O Deployment cria o ReplicaSet v2."
+          hide: [p2a, p2b, p2c]
+          states: {rs2: new}
+          flows: [dep->rs2]
+        - caption: "A v2 sobe um pod a mais (maxSurge: 1). Ele ainda não está Ready, então a v1 continua com os três."
+          hide: [p2b, p2c]
+          states: {p2a: pending}
+          flows: [dep->rs2]
+        - caption: "O pod novo ficou Ready, então um pod da v1 sai. A capacidade nunca caiu (maxUnavailable: 0)."
+          hide: [p1c, p2b, p2c]
+          states: {p2a: ok}
+          flows: [dep->rs2]
+        - caption: "O mesmo passo se repete: a v2 cresce e a v1 encolhe."
+          hide: [p1b, p1c, p2c]
+          states: {p2a: ok, p2b: ok}
+          flows: [dep->rs2]
+        - caption: "Pronto. A v2 roda três pods; a v1 fica com zero para você poder voltar."
+          hide: [p1a, p1b, p1c]
+          states: {rs1: dim, p2a: ok, p2b: ok, p2c: ok}
+      ```
 
       > Mudar `replicas` **não** inicia um rollout; só adiciona ou remove pods.
 

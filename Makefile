@@ -307,6 +307,10 @@ dev-down: ## Remove what Tilt deployed, keeping the cluster.
 dev-delete: ## Delete the kind cluster.
 	kind delete cluster --name $(DEV_CLUSTER)
 
+.PHONY: media
+media: ## Render terminal scripts in content/media (*.cast) to GIFs. Needs Pillow.
+	python3 hack/termgif.py $$(find content/media -name '*.cast')
+
 .PHONY: lab-test
 lab-test: ## Prove every lab fails when untouched and passes with its solution (needs make dev running).
 	hack/lab-test.sh $(LAB)

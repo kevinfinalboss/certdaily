@@ -11,7 +11,9 @@ Daily learning for tech professionals: short lessons, gamification and hands-on 
 | **API** | `cmd/api/`, `internal/httpapi/` | HTTP under `/api/v1`. Reads content from the Kubernetes cache, grades answers server side and stores XP, streaks and progress in Postgres. Also serves today's stats, activity and the weekly leaderboard. |
 | **Web** | `web/` | Next.js. Landing, pricing, the signed-in app and the lesson player under `/en/...` and `/pt-br/...`. |
 | **Content** | `content/` | Tracks and lessons as YAML, applied as CRDs in the `certdaily-content` namespace. |
-| **Gateway** | `deploy/gateway/`, `deploy/dev/routes.yaml` | Envoy Gateway (Gateway API). `certdaily.localhost/api` goes to the API, everything else to the web app. |
+| **Labs** | `api/labs/v1alpha1/`, `internal/controller/labs/` | `LabTemplate` describes a hands-on lab; `LabSession` is one learner's run. The operator builds an isolated namespace per session, runs the setup and the checks as Jobs and deletes everything when the timer ends. |
+| **Terminal gateway** | `cmd/terminal-gateway/`, `internal/terminal/` | Bridges the browser terminal (WebSocket) to a shell in the learner's workspace pod through `pods/exec`. |
+| **Gateway** | `deploy/gateway/`, `deploy/dev/routes.yaml` | Envoy Gateway (Gateway API). `certdaily.localhost/api` goes to the API, `/api/v1/terminal` to the terminal gateway, everything else to the web app. Lab previews get `<session>.labs.certdaily.localhost`. |
 
 Correct answers never leave the API: the web app only gets the questions, and grading happens in `POST /api/v1/attempts/{id}/answers`.
 
@@ -24,7 +26,8 @@ Correct answers never leave the API: the web app only gets the questions, and gr
 | `/{locale}/pricing` | Plans |
 | `/{locale}/learn` | Track as a pipeline, with daily SLO, jobs, leaderboard and activity |
 | `/{locale}/review` | Lessons already passed, to practice again |
-| `/{locale}/labs` | Upcoming labs |
+| `/{locale}/labs` | Available and upcoming labs |
+| `/{locale}/lab/{session}` | A running lab: task, checks and a live terminal |
 | `/{locale}/leaderboard` | Weekly leaderboard |
 | `/{locale}/profile` | XP, uptime and activity heatmap |
 | `/{locale}/lesson/{lesson}` | Lesson player |
@@ -36,7 +39,7 @@ URLs use `en` and `pt-br`; the API and `<html lang>` get the BCP 47 tags `en` an
 Requirements: Docker, kind, kubectl, helm, Go 1.26+, Tilt, Node 24 and pnpm.
 
 ```sh
-make dev-cluster   # creates the "certdaily" kind cluster with Envoy Gateway (host port 80)
+make dev-cluster   # creates the "certdaily" kind cluster with Cilium and Envoy Gateway (host port 80)
 make dev           # runs operator, API, Postgres, web and content with hot reload
 ```
 
@@ -56,6 +59,30 @@ If Tilt logs show `too many open files` or the web pod restarts with `No file de
 ```sh
 sudo sysctl fs.inotify.max_user_instances=512
 echo fs.inotify.max_user_instances=512 | sudo tee /etc/sysctl.d/99-inotify.conf
+```
+
+## Labs
+
+```
+browser (xterm.js) ──WebSocket──▶ terminal-gateway ──pods/exec──▶ workspace pod
+      │                                                   (namespace lab-<session>)
+      └── API ──creates / reads──▶ LabSession ◀── operator provisions, checks, tears down
+```
+
+Each session gets its own namespace with:
+
+- a `learner` ServiceAccount bound to `edit` in that namespace only, used by the workspace terminal;
+- a ResourceQuota and LimitRange, Pod Security `baseline` (warn `restricted`);
+- a CiliumNetworkPolicy: DNS, the Kubernetes API and the namespace itself are reachable, the internet and other namespaces are not;
+- an HTTPRoute for the preview, when the template declares one.
+
+Setup and checks run as Jobs in `certdaily-labs` with their own ServiceAccounts (`edit` and `view` in the lab namespace), so learners cannot read or tamper with the check scripts. The checker writes its results to the pod termination message and the operator copies them into `LabSession.status`. Passing a lab awards its XP once, through the API.
+
+To add a lab, write a `LabTemplate` in `content/labs/` with `setup`, `checks` and a `solution`, then run:
+
+```sh
+make lab-test            # every lab must fail untouched and pass with its solution
+make lab-test LAB=scale-web-tier
 ```
 
 ## Design
@@ -97,5 +124,6 @@ kubectl get lesson docker-first-commands -n certdaily-content \
 
 ```sh
 make test          # controllers (envtest), scoring and streak rules, grading and localization
+make lab-test      # labs end to end against the running cluster
 cd web && pnpm lint && pnpm build
 ```

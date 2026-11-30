@@ -10,6 +10,7 @@ spec:
   title:
     en: Rollouts and rollbacks
     pt-BR: Rollouts e rollbacks
+  concepts: [k8s-deployment, k8s-replicaset]
   exercises:
     - id: new-image
       type: build

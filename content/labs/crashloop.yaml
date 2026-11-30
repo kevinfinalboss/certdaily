@@ -10,6 +10,8 @@ spec:
     en: A pod keeps restarting in prod. Find out why and fix it.
     pt-BR: Um pod fica reiniciando em produção. Descubra o motivo e corrija.
   track: kubernetes
+  unit: troubleshooting
+  concepts: [k8s-pod-lifecycle, k8s-configmap, k8s-probes]
   durationMinutes: 25
   xp: 60
   instructions:

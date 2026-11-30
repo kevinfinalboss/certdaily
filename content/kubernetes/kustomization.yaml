@@ -2,6 +2,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - track.yaml
+  - concepts
   - 01-pods-and-kubectl.yaml
   - 02-deployments.yaml
   - 03-rollouts.yaml

@@ -10,6 +10,7 @@ spec:
   title:
     en: Deployments and scaling
     pt-BR: Deployments e escala
+  concepts: [k8s-deployment, k8s-replicaset]
   exercises:
     - id: why-deployment
       type: choice

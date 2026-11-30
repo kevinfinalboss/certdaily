@@ -10,6 +10,8 @@ spec:
     en: The pods are healthy, yet every request to the Service times out. Connect them again.
     pt-BR: Os pods estão saudáveis, mas toda requisição ao Service dá timeout. Conecte os dois de novo.
   track: kubernetes
+  unit: networking
+  concepts: [k8s-service]
   durationMinutes: 20
   xp: 50
   instructions:

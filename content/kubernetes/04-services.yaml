@@ -10,6 +10,7 @@ spec:
   title:
     en: Services
     pt-BR: Services
+  concepts: [k8s-service, k8s-namespace]
   exercises:
     - id: why-service
       type: choice

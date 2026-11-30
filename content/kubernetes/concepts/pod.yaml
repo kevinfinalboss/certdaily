@@ -1,0 +1,130 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-pod
+spec:
+  trackRef:
+    name: kubernetes
+  unit: basics
+  order: 1
+  readingMinutes: 4
+  title:
+    en: Pod
+    pt-BR: Pod
+  summary:
+    en: The smallest thing Kubernetes runs, one or more containers that live and die together.
+    pt-BR: A menor coisa que o Kubernetes roda, um ou mais containers que nascem e morrem juntos.
+  related: [k8s-namespace, k8s-deployment, k8s-pod-lifecycle]
+  body:
+    en: |
+      ## What it is
+
+      A **pod** wraps one or more containers that Kubernetes schedules together onto the same node. The containers in a pod share:
+
+      - **the network**: one IP address, and they reach each other on `localhost`;
+      - **volumes**, when the pod declares them;
+      - **a lifecycle**: the pod is created, runs and is deleted as a unit.
+
+      Most pods run a single container. A second container only makes sense when it is tightly coupled to the first, like a proxy or a log shipper (a *sidecar*).
+
+      ## Why it exists
+
+      Kubernetes needs a unit it can place on a node, give an IP and restart. A container alone is too small: some processes must share a network and files. The pod is that unit.
+
+      ## A minimal pod
+
+      ```yaml
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: web
+        labels:
+          app: web
+      spec:
+        containers:
+          - name: nginx
+            image: nginx:1.27-alpine
+            ports:
+              - containerPort: 80
+      ```
+
+      **Labels** like `app: web` are how other objects find this pod. A [Service](man:k8s-service) and a [Deployment](man:k8s-deployment) both select pods by label.
+
+      ## Everyday commands
+
+      ```bash
+      kubectl run web --image=nginx      # quick test pod
+      kubectl get pods -o wide           # status, IP and node
+      kubectl describe pod web           # containers, conditions and events
+      kubectl logs web                   # container output
+      kubectl exec -it web -- sh         # a shell inside the container
+      kubectl delete pod web
+      ```
+
+      ## Pods are disposable
+
+      A pod is never moved or repaired. If its node dies, the pod is gone; if you delete it, nothing brings it back. That is why real apps do not create pods directly: a [Deployment](man:k8s-deployment) creates them and replaces the ones that disappear.
+
+      > Each new pod gets a **new IP**. Never hard-code pod IPs; call a [Service](man:k8s-service) instead.
+
+      ## Common mistakes
+
+      - Creating bare pods for an app that must stay up. Use a Deployment.
+      - Putting several unrelated apps in one pod. They then scale and restart together.
+      - Reading `kubectl logs` of a pod stuck in `Pending`: it has no container yet. Use `kubectl describe`.
+    pt-BR: |
+      ## O que é
+
+      Um **pod** envolve um ou mais containers que o Kubernetes agenda juntos no mesmo nó. Os containers de um pod compartilham:
+
+      - **a rede**: um único endereço IP, e eles se falam por `localhost`;
+      - **volumes**, quando o pod declara algum;
+      - **o ciclo de vida**: o pod é criado, roda e é apagado como uma unidade.
+
+      A maioria dos pods roda um container só. Um segundo container só faz sentido quando está muito ligado ao primeiro, como um proxy ou um coletor de logs (um *sidecar*).
+
+      ## Por que existe
+
+      O Kubernetes precisa de uma unidade que ele consiga colocar num nó, dar um IP e reiniciar. Um container sozinho é pequeno demais: alguns processos precisam dividir rede e arquivos. O pod é essa unidade.
+
+      ## Um pod mínimo
+
+      ```yaml
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: web
+        labels:
+          app: web
+      spec:
+        containers:
+          - name: nginx
+            image: nginx:1.27-alpine
+            ports:
+              - containerPort: 80
+      ```
+
+      Os **labels**, como `app: web`, são o jeito de outros objetos acharem este pod. Um [Service](man:k8s-service) e um [Deployment](man:k8s-deployment) selecionam pods por label.
+
+      ## Comandos do dia a dia
+
+      ```bash
+      kubectl run web --image=nginx      # pod rápido para teste
+      kubectl get pods -o wide           # status, IP e nó
+      kubectl describe pod web           # containers, condições e eventos
+      kubectl logs web                   # saída do container
+      kubectl exec -it web -- sh         # um shell dentro do container
+      kubectl delete pod web
+      ```
+
+      ## Pods são descartáveis
+
+      Um pod nunca é movido nem consertado. Se o nó morre, o pod some; se você apaga, nada traz de volta. Por isso apps de verdade não criam pods direto: um [Deployment](man:k8s-deployment) cria os pods e repõe os que somem.
+
+      > Cada pod novo ganha um **IP novo**. Nunca fixe IP de pod no código; chame um [Service](man:k8s-service).
+
+      ## Erros comuns
+
+      - Criar pods avulsos para um app que precisa ficar no ar. Use um Deployment.
+      - Colocar vários apps sem relação no mesmo pod. Eles passam a escalar e reiniciar juntos.
+      - Ler `kubectl logs` de um pod travado em `Pending`: ele ainda não tem container. Use `kubectl describe`.

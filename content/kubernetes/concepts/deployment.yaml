@@ -1,0 +1,148 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-deployment
+spec:
+  trackRef:
+    name: kubernetes
+  unit: workloads
+  order: 1
+  readingMinutes: 5
+  title:
+    en: Deployment
+    pt-BR: Deployment
+  summary:
+    en: Keeps a number of identical pods running and rolls out new versions without downtime.
+    pt-BR: Mantém um número de pods iguais rodando e publica versões novas sem derrubar o app.
+  related: [k8s-replicaset, k8s-pod, k8s-service, k8s-probes]
+  body:
+    en: |
+      ## What it is
+
+      A **Deployment** describes the pods you want: which image, how many copies (`replicas`) and how to replace them when something changes. Kubernetes then works continuously to make reality match that description.
+
+      ## Why it exists
+
+      [Pods](man:k8s-pod) are disposable. If one dies, nothing recreates it. A Deployment watches its pods and:
+
+      - **replaces** pods that crash or whose node disappears;
+      - **scales** up and down when you change `replicas`;
+      - **rolls out** a new version gradually and lets you **roll back**.
+
+      ## A minimal Deployment
+
+      ```yaml
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: web
+      spec:
+        replicas: 3
+        selector:
+          matchLabels:
+            app: web
+        template:                 # the pod to create
+          metadata:
+            labels:
+              app: web            # must match the selector
+          spec:
+            containers:
+              - name: nginx
+                image: nginx:1.27-alpine
+      ```
+
+      The `selector` says which pods belong to this Deployment. It **must** match the labels in `template`, or the API server rejects it.
+
+      ## Everyday commands
+
+      ```bash
+      kubectl create deployment web --image=nginx --replicas=3
+      kubectl scale deployment web --replicas=5
+      kubectl set image deployment/web nginx=nginx:1.27
+      kubectl rollout status deployment/web
+      kubectl rollout history deployment/web
+      kubectl rollout undo deployment/web
+      kubectl rollout restart deployment/web     # recreate pods, e.g. after a config change
+      ```
+
+      ## How a rollout works
+
+      Changing anything in `template` (image, env, labels) creates a new [ReplicaSet](man:k8s-replicaset). The default `RollingUpdate` strategy then starts new pods and stops old ones a few at a time:
+
+      - `maxSurge`: how many extra pods may exist during the rollout (default 25%);
+      - `maxUnavailable`: how many may be missing (default 25%).
+
+      With a [readiness probe](man:k8s-probes), a new pod only receives traffic once it is ready, so a broken version stalls the rollout instead of taking the app down.
+
+      > Changing `replicas` does **not** start a rollout; it only adds or removes pods.
+
+      ## Common mistakes
+
+      - Editing pods by hand: the Deployment overwrites or replaces them. Edit the Deployment.
+      - Using the `latest` tag: Kubernetes cannot tell versions apart, and rollbacks become meaningless.
+      - Changing a ConfigMap and expecting pods to notice. Run `kubectl rollout restart`.
+    pt-BR: |
+      ## O que é
+
+      Um **Deployment** descreve os pods que você quer: qual imagem, quantas cópias (`replicas`) e como substituir quando algo muda. O Kubernetes então trabalha o tempo todo para a realidade bater com essa descrição.
+
+      ## Por que existe
+
+      [Pods](man:k8s-pod) são descartáveis. Se um morre, nada recria. Um Deployment vigia os seus pods e:
+
+      - **repõe** pods que quebram ou cujo nó some;
+      - **escala** para cima e para baixo quando você muda `replicas`;
+      - **publica** uma versão nova aos poucos e deixa você **voltar** (rollback).
+
+      ## Um Deployment mínimo
+
+      ```yaml
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: web
+      spec:
+        replicas: 3
+        selector:
+          matchLabels:
+            app: web
+        template:                 # o pod a ser criado
+          metadata:
+            labels:
+              app: web            # precisa bater com o selector
+          spec:
+            containers:
+              - name: nginx
+                image: nginx:1.27-alpine
+      ```
+
+      O `selector` diz quais pods pertencem a este Deployment. Ele **precisa** bater com os labels do `template`, senão o API server rejeita.
+
+      ## Comandos do dia a dia
+
+      ```bash
+      kubectl create deployment web --image=nginx --replicas=3
+      kubectl scale deployment web --replicas=5
+      kubectl set image deployment/web nginx=nginx:1.27
+      kubectl rollout status deployment/web
+      kubectl rollout history deployment/web
+      kubectl rollout undo deployment/web
+      kubectl rollout restart deployment/web     # recria os pods, por exemplo depois de mudar uma config
+      ```
+
+      ## Como um rollout funciona
+
+      Mudar qualquer coisa no `template` (imagem, env, labels) cria um [ReplicaSet](man:k8s-replicaset) novo. A estratégia padrão `RollingUpdate` então sobe pods novos e derruba os antigos aos poucos:
+
+      - `maxSurge`: quantos pods a mais podem existir durante o rollout (padrão 25%);
+      - `maxUnavailable`: quantos podem faltar (padrão 25%).
+
+      Com uma [readiness probe](man:k8s-probes), um pod novo só recebe tráfego quando está pronto, então uma versão quebrada trava o rollout em vez de derrubar o app.
+
+      > Mudar `replicas` **não** inicia um rollout; só adiciona ou remove pods.
+
+      ## Erros comuns
+
+      - Editar pods na mão: o Deployment sobrescreve ou substitui. Edite o Deployment.
+      - Usar a tag `latest`: o Kubernetes não diferencia versões, e o rollback perde o sentido.
+      - Mudar um ConfigMap e esperar que os pods percebam. Rode `kubectl rollout restart`.

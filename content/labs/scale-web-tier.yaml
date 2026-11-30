@@ -10,6 +10,8 @@ spec:
     en: Traffic is growing. Scale a Deployment to three replicas and keep every pod Ready.
     pt-BR: O tráfego está crescendo. Escale um Deployment para três réplicas e mantenha todos os pods Ready.
   track: kubernetes
+  unit: workloads
+  concepts: [k8s-deployment, k8s-replicaset, k8s-service]
   durationMinutes: 30
   xp: 50
   instructions:

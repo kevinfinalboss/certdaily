@@ -1,0 +1,122 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-pod-lifecycle
+spec:
+  trackRef:
+    name: kubernetes
+  unit: troubleshooting
+  order: 1
+  readingMinutes: 5
+  title:
+    en: Pod statuses
+    pt-BR: Status de um pod
+  summary:
+    en: What Pending, ImagePullBackOff, CrashLoopBackOff and OOMKilled mean, and where to look for each.
+    pt-BR: O que significam Pending, ImagePullBackOff, CrashLoopBackOff e OOMKilled, e onde olhar em cada caso.
+  related: [k8s-pod, k8s-probes, k8s-configmap]
+  body:
+    en: |
+      ## Reading the STATUS column
+
+      `kubectl get pods` shows one word per pod. Each word points to a different stage that went wrong, and each has its own place to look.
+
+      | Status | What happened | Look at |
+      |---|---|---|
+      | `Pending` | no node can take the pod yet | `kubectl describe pod` → `FailedScheduling` event |
+      | `ContainerCreating` | volumes or the network are being set up | `kubectl describe pod` events |
+      | `ImagePullBackOff` / `ErrImagePull` | the image could not be downloaded | `kubectl describe pod` → the registry error |
+      | `CrashLoopBackOff` | the container starts, then exits, again and again | `kubectl logs --previous` |
+      | `OOMKilled` (in Last State) | the container used more memory than its limit | `kubectl describe pod` → Last State |
+      | `Running` but `READY 0/1` | the readiness probe fails | `kubectl describe pod` → probe events |
+
+      ## The debugging order
+
+      ```bash
+      kubectl get pods                       # 1. which status?
+      kubectl describe pod <name>            # 2. events at the bottom, Last State, Reason
+      kubectl logs <name> --previous         # 3. output of the container that crashed
+      kubectl get events --sort-by=.lastTimestamp   # 4. the wider picture
+      ```
+
+      ## CrashLoopBackOff, step by step
+
+      The image pulled fine and the process started, then it exited. Kubernetes restarts it, waiting longer each time (10s, 20s, 40s… up to 5 minutes). That growing wait is the *back-off*.
+
+      The cause is almost always in the logs of the **previous** container:
+
+      ```text
+      $ kubectl logs web --previous
+      nginx: [emerg] unknown directive "listn" in /etc/nginx/conf.d/default.conf:2
+      ```
+
+      Typical causes: a bad config file, a missing environment variable or [Secret](man:k8s-secret), a wrong command, or a dependency that is not reachable at startup.
+
+      After fixing a [ConfigMap](man:k8s-configmap), recreate the pods with `kubectl rollout restart deployment/<name>`.
+
+      ## Exit codes worth knowing
+
+      | Code | Usually means |
+      |---|---|
+      | 1 | the app reported an error |
+      | 127 | command not found in the image |
+      | 137 | killed with SIGKILL, often OOMKilled |
+      | 143 | stopped with SIGTERM, a normal shutdown |
+
+      ## Common mistakes
+
+      - Reading `kubectl logs` without `--previous` and seeing an empty, freshly started container.
+      - Raising replicas to fix a crash: every replica crashes the same way.
+      - Deleting the pod and hoping: the Deployment recreates it with the same bug.
+    pt-BR: |
+      ## Lendo a coluna STATUS
+
+      O `kubectl get pods` mostra uma palavra por pod. Cada palavra aponta para uma etapa diferente que deu errado, e cada uma tem o seu lugar certo para investigar.
+
+      | Status | O que aconteceu | Onde olhar |
+      |---|---|---|
+      | `Pending` | nenhum nó consegue receber o pod ainda | `kubectl describe pod` → evento `FailedScheduling` |
+      | `ContainerCreating` | volumes ou rede estão sendo preparados | eventos do `kubectl describe pod` |
+      | `ImagePullBackOff` / `ErrImagePull` | não deu para baixar a imagem | `kubectl describe pod` → o erro do registry |
+      | `CrashLoopBackOff` | o container inicia e sai, de novo e de novo | `kubectl logs --previous` |
+      | `OOMKilled` (em Last State) | o container usou mais memória que o limite | `kubectl describe pod` → Last State |
+      | `Running` mas `READY 0/1` | a readiness probe está falhando | `kubectl describe pod` → eventos da probe |
+
+      ## A ordem para depurar
+
+      ```bash
+      kubectl get pods                       # 1. qual status?
+      kubectl describe pod <nome>            # 2. eventos no fim, Last State, Reason
+      kubectl logs <nome> --previous         # 3. saída do container que quebrou
+      kubectl get events --sort-by=.lastTimestamp   # 4. o quadro geral
+      ```
+
+      ## CrashLoopBackOff, passo a passo
+
+      A imagem baixou e o processo iniciou, depois saiu. O Kubernetes reinicia, esperando cada vez mais (10s, 20s, 40s… até 5 minutos). Essa espera crescente é o *back-off*.
+
+      A causa quase sempre está nos logs do container **anterior**:
+
+      ```text
+      $ kubectl logs web --previous
+      nginx: [emerg] unknown directive "listn" in /etc/nginx/conf.d/default.conf:2
+      ```
+
+      Causas típicas: um arquivo de configuração errado, uma variável de ambiente ou um [Secret](man:k8s-secret) faltando, um comando errado, ou uma dependência fora do ar na hora de subir.
+
+      Depois de corrigir um [ConfigMap](man:k8s-configmap), recrie os pods com `kubectl rollout restart deployment/<nome>`.
+
+      ## Códigos de saída que valem conhecer
+
+      | Código | Costuma significar |
+      |---|---|
+      | 1 | o app reportou um erro |
+      | 127 | comando não encontrado na imagem |
+      | 137 | morto com SIGKILL, muitas vezes OOMKilled |
+      | 143 | parado com SIGTERM, um desligamento normal |
+
+      ## Erros comuns
+
+      - Ler `kubectl logs` sem `--previous` e ver um container recém-iniciado, vazio.
+      - Aumentar réplicas para resolver um crash: todas as réplicas quebram igual.
+      - Apagar o pod e torcer: o Deployment recria com o mesmo bug.

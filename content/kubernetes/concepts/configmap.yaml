@@ -1,0 +1,164 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-configmap
+spec:
+  trackRef:
+    name: kubernetes
+  unit: networking
+  order: 2
+  readingMinutes: 4
+  title:
+    en: ConfigMap
+    pt-BR: ConfigMap
+  summary:
+    en: Configuration kept outside the image, delivered to pods as environment variables or files.
+    pt-BR: Configuração guardada fora da imagem, entregue aos pods como variáveis de ambiente ou arquivos.
+  related: [k8s-secret, k8s-deployment]
+  body:
+    en: |
+      ## What it is
+
+      A **ConfigMap** stores non-secret configuration as key-value pairs. Pods read it as environment variables or as files in a mounted folder.
+
+      ## Why it exists
+
+      The same image should run in dev, staging and production. What changes between them, like log levels, URLs and feature flags, belongs in a ConfigMap, not baked into the image.
+
+      ## Creating one
+
+      ```bash
+      kubectl create configmap app-config \
+        --from-literal=LOG_LEVEL=debug \
+        --from-file=nginx.conf
+      ```
+
+      ```yaml
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: app-config
+      data:
+        LOG_LEVEL: debug
+        nginx.conf: |
+          server { listen 80; }
+      ```
+
+      ## Using it in a pod
+
+      As environment variables:
+
+      ```yaml
+      containers:
+        - name: app
+          envFrom:
+            - configMapRef:
+                name: app-config        # every key becomes a variable
+          env:
+            - name: LEVEL
+              valueFrom:
+                configMapKeyRef:        # a single key
+                  name: app-config
+                  key: LOG_LEVEL
+      ```
+
+      As files:
+
+      ```yaml
+      volumes:
+        - name: config
+          configMap:
+            name: app-config
+      containers:
+        - name: nginx
+          volumeMounts:
+            - name: config
+              mountPath: /etc/nginx/conf.d   # each key becomes a file
+      ```
+
+      ## When do pods see a change?
+
+      | Delivered as | After you edit the ConfigMap |
+      |---|---|
+      | environment variables | never, until the pod restarts |
+      | mounted files | updated in place after up to a minute (not with `subPath`) |
+
+      Either way, the app may only read its config at startup. The safe move is `kubectl rollout restart deployment/<name>`.
+
+      ## Common mistakes
+
+      - Putting passwords in a ConfigMap. Use a [Secret](man:k8s-secret).
+      - A syntax error in a config file: the app crashes on start and the pod ends up in `CrashLoopBackOff`. Check `kubectl logs --previous`.
+    pt-BR: |
+      ## O que é
+
+      Um **ConfigMap** guarda configurações que não são segredo, como pares chave-valor. Os pods leem como variáveis de ambiente ou como arquivos numa pasta montada.
+
+      ## Por que existe
+
+      A mesma imagem deveria rodar em dev, homologação e produção. O que muda entre eles, como nível de log, URLs e feature flags, fica num ConfigMap, não embutido na imagem.
+
+      ## Criando um
+
+      ```bash
+      kubectl create configmap app-config \
+        --from-literal=LOG_LEVEL=debug \
+        --from-file=nginx.conf
+      ```
+
+      ```yaml
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: app-config
+      data:
+        LOG_LEVEL: debug
+        nginx.conf: |
+          server { listen 80; }
+      ```
+
+      ## Usando num pod
+
+      Como variáveis de ambiente:
+
+      ```yaml
+      containers:
+        - name: app
+          envFrom:
+            - configMapRef:
+                name: app-config        # cada chave vira uma variável
+          env:
+            - name: LEVEL
+              valueFrom:
+                configMapKeyRef:        # uma chave só
+                  name: app-config
+                  key: LOG_LEVEL
+      ```
+
+      Como arquivos:
+
+      ```yaml
+      volumes:
+        - name: config
+          configMap:
+            name: app-config
+      containers:
+        - name: nginx
+          volumeMounts:
+            - name: config
+              mountPath: /etc/nginx/conf.d   # cada chave vira um arquivo
+      ```
+
+      ## Quando os pods veem a mudança?
+
+      | Entregue como | Depois de editar o ConfigMap |
+      |---|---|
+      | variáveis de ambiente | nunca, até o pod reiniciar |
+      | arquivos montados | atualizados no lugar em até um minuto (não com `subPath`) |
+
+      De um jeito ou de outro, o app pode só ler a configuração ao iniciar. O caminho seguro é `kubectl rollout restart deployment/<nome>`.
+
+      ## Erros comuns
+
+      - Colocar senhas num ConfigMap. Use um [Secret](man:k8s-secret).
+      - Um erro de sintaxe num arquivo de configuração: o app quebra ao iniciar e o pod cai em `CrashLoopBackOff`. Confira `kubectl logs --previous`.

@@ -7,7 +7,7 @@ Daily learning for tech professionals: short lessons, gamification and hands-on 
 | Component | Where | What it does |
 |---|---|---|
 | **Operator** | `cmd/main.go`, `internal/controller/` | Reconciles the content CRDs. `Track` builds the ordered syllabus of its lessons; `Lesson` checks that its track and unit exist. Both report missing translations in a `Translated` condition. |
-| **CRDs** | `api/content/v1alpha1/` | `Track` (units) and `Lesson` (exercises). Exercise rules and supported locales are validated with CEL by the API server. |
+| **CRDs** | `api/content/v1alpha1/` | `Track` (units), `Lesson` (exercises) and `Concept` (a short reading in Markdown). Exercise rules and supported locales are validated with CEL by the API server. |
 | **API** | `cmd/api/`, `internal/httpapi/` | HTTP under `/api/v1`. Reads content from the Kubernetes cache, grades answers server side and stores XP, streaks and progress in Postgres. Also serves today's stats, activity and the weekly leaderboard. |
 | **Web** | `web/` | Next.js. Landing, pricing, the signed-in app and the lesson player under `/en/...` and `/pt-br/...`. |
 | **Content** | `content/` | Tracks and lessons as YAML, applied as CRDs in the `certdaily-content` namespace. |
@@ -26,6 +26,8 @@ Correct answers never leave the API: the web app only gets the questions, and gr
 | `/{locale}/pricing` | Plans |
 | `/{locale}/learn` | Track as a pipeline, with daily SLO, jobs, leaderboard and activity |
 | `/{locale}/review` | Lessons already passed, to practice again |
+| `/{locale}/man` | Manual: every concept, grouped by track and unit, with search |
+| `/{locale}/man/{concept}` | A concept, with what to practice and read next |
 | `/{locale}/labs` | Available and upcoming labs |
 | `/{locale}/lab/{session}` | A running lab: task, checks and a live terminal |
 | `/{locale}/leaderboard` | Weekly leaderboard |
@@ -115,10 +117,38 @@ Commands and code (`code`, `before`, `after`, `tokens`, `answerTokens`, `file`, 
 Use backticks in `prompt` and `explanation` to highlight code. With Tilt running, saving a YAML file in `content/` applies it to the cluster. Invalid YAML is rejected by the API server with the message of the rule that failed. To see what still needs translating:
 
 ```sh
-kubectl get tracks,lessons -n certdaily-content
+kubectl get tracks,lessons,concepts -n certdaily-content
 kubectl get lesson docker-first-commands -n certdaily-content \
   -o jsonpath='{.status.conditions[?(@.type=="Translated")].message}'
 ```
+
+### Concepts
+
+A concept is a 3 to 5 minute reading, kept in `content/<track>/concepts/`. Each unit of a track shows, in order, its concepts to read, its lessons to practice and its labs:
+
+```yaml
+kind: Concept
+metadata:
+  name: k8s-pod
+spec:
+  trackRef: {name: kubernetes}
+  unit: basics
+  order: 1
+  readingMinutes: 4
+  title: {en: Pod, pt-BR: Pod}
+  summary: {en: The smallest thing Kubernetes runs., pt-BR: A menor coisa que o Kubernetes roda.}
+  related: [k8s-deployment, k8s-service]
+  body:
+    en: |
+      ## What it is
+      ...
+```
+
+`body` is Markdown with tables and fenced code blocks, up to 30000 characters per language. Link another concept with `[Deployment](man:k8s-deployment)`. Keep the same outline in every concept: what it is, why it exists, a minimal example, everyday commands and common mistakes.
+
+Lessons and labs list the concepts they practice in `concepts: [k8s-pod]`. The lesson player links them after each answer and the lab runner shows them next to the terminal. A lesson that names a concept that does not exist is not Ready. Labs are placed in a unit with `unit:`; labs without one are listed after the units of their track.
+
+Reading a concept marks it as read for the learner. It earns no XP.
 
 ## Tests
 

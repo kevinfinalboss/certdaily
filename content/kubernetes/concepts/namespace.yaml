@@ -1,0 +1,96 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-namespace
+spec:
+  trackRef:
+    name: kubernetes
+  unit: basics
+  order: 2
+  readingMinutes: 3
+  title:
+    en: Namespace
+    pt-BR: Namespace
+  summary:
+    en: A folder inside the cluster that groups resources, names and permissions.
+    pt-BR: Uma pasta dentro do cluster que agrupa recursos, nomes e permissões.
+  related: [k8s-pod, k8s-service]
+  body:
+    en: |
+      ## What it is
+
+      A **namespace** splits one cluster into named groups. Most objects, like pods, Deployments, Services, ConfigMaps and Secrets, live in exactly one namespace. A few are cluster-wide, like nodes and namespaces themselves.
+
+      Names only need to be unique **inside** a namespace: `shop` and `billing` can each have a Service called `api`.
+
+      ## Why it exists
+
+      - **Organization**: one namespace per team, app or environment.
+      - **Access control**: RBAC rules are usually granted per namespace.
+      - **Limits**: a `ResourceQuota` caps how much CPU, memory and how many pods a namespace may use.
+
+      > Namespaces are not a network wall. By default, pods in different namespaces can talk to each other. Use NetworkPolicies to block that.
+
+      ## Everyday commands
+
+      ```bash
+      kubectl get namespaces
+      kubectl create namespace shop
+      kubectl get pods -n shop            # one namespace
+      kubectl get pods -A                 # all namespaces
+      kubectl config set-context --current --namespace=shop   # change the default
+      ```
+
+      ## DNS across namespaces
+
+      A Service called `api` in namespace `billing` answers to:
+
+      | From | Name |
+      |---|---|
+      | the same namespace | `api` |
+      | another namespace | `api.billing` |
+      | anywhere, fully qualified | `api.billing.svc.cluster.local` |
+
+      ## Common mistakes
+
+      - Running a command and getting `No resources found`: you are looking at the wrong namespace. Add `-n` or `-A`.
+      - Deleting a namespace to "clean up": it deletes **everything** inside it.
+    pt-BR: |
+      ## O que é
+
+      Um **namespace** divide um cluster em grupos com nome. A maioria dos objetos, como pods, Deployments, Services, ConfigMaps e Secrets, vive em exatamente um namespace. Alguns valem para o cluster todo, como os nós e os próprios namespaces.
+
+      Os nomes só precisam ser únicos **dentro** do namespace: `shop` e `billing` podem ter, cada um, um Service chamado `api`.
+
+      ## Por que existe
+
+      - **Organização**: um namespace por time, app ou ambiente.
+      - **Controle de acesso**: regras de RBAC costumam ser dadas por namespace.
+      - **Limites**: uma `ResourceQuota` limita quanta CPU, memória e quantos pods um namespace pode usar.
+
+      > Namespace não é uma barreira de rede. Por padrão, pods de namespaces diferentes se falam. Use NetworkPolicies para bloquear isso.
+
+      ## Comandos do dia a dia
+
+      ```bash
+      kubectl get namespaces
+      kubectl create namespace shop
+      kubectl get pods -n shop            # um namespace
+      kubectl get pods -A                 # todos os namespaces
+      kubectl config set-context --current --namespace=shop   # muda o padrão
+      ```
+
+      ## DNS entre namespaces
+
+      Um Service chamado `api` no namespace `billing` responde por:
+
+      | De onde | Nome |
+      |---|---|
+      | o mesmo namespace | `api` |
+      | outro namespace | `api.billing` |
+      | qualquer lugar, nome completo | `api.billing.svc.cluster.local` |
+
+      ## Erros comuns
+
+      - Rodar um comando e receber `No resources found`: você está olhando o namespace errado. Use `-n` ou `-A`.
+      - Apagar um namespace para "limpar": isso apaga **tudo** que está dentro dele.

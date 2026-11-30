@@ -1,0 +1,92 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-replicaset
+spec:
+  trackRef:
+    name: kubernetes
+  unit: workloads
+  order: 2
+  readingMinutes: 3
+  title:
+    en: ReplicaSet
+    pt-BR: ReplicaSet
+  summary:
+    en: The controller that keeps exactly N copies of a pod running. Deployments create one per version.
+    pt-BR: O controller que mantém exatamente N cópias de um pod rodando. O Deployment cria um por versão.
+  related: [k8s-deployment, k8s-pod]
+  body:
+    en: |
+      ## What it is
+
+      A **ReplicaSet** has one job: make sure the number of pods matching its selector equals `replicas`. Too few, it creates pods; too many, it deletes some.
+
+      You almost never create one yourself. A [Deployment](man:k8s-deployment) creates and manages ReplicaSets for you.
+
+      ## The chain of ownership
+
+      ```text
+      Deployment web
+      ├── ReplicaSet web-7d4b9c8f6d   (current version, 3 replicas)
+      │   ├── Pod web-7d4b9c8f6d-abcde
+      │   ├── Pod web-7d4b9c8f6d-fghij
+      │   └── Pod web-7d4b9c8f6d-klmno
+      └── ReplicaSet web-5f6c7b8a9e   (previous version, 0 replicas)
+      ```
+
+      The suffix in the name is a hash of the pod template, so each version of the template gets its own ReplicaSet.
+
+      ## How rollouts and rollbacks use it
+
+      - **Rollout**: the Deployment scales the new ReplicaSet up and the old one down, step by step.
+      - **Rollback**: `kubectl rollout undo` scales an old ReplicaSet back up. That is why old ReplicaSets are kept with 0 replicas (`revisionHistoryLimit`, 10 by default).
+
+      ## Everyday commands
+
+      ```bash
+      kubectl get replicasets            # or: kubectl get rs
+      kubectl describe rs web-7d4b9c8f6d
+      kubectl get pods --show-labels     # pod-template-hash shows which RS owns a pod
+      ```
+
+      ## Common mistakes
+
+      - Scaling a ReplicaSet owned by a Deployment: the Deployment sets it back. Scale the Deployment.
+      - Deleting old ReplicaSets to "tidy up": you lose the ability to roll back to them.
+    pt-BR: |
+      ## O que é
+
+      Um **ReplicaSet** tem uma única tarefa: garantir que o número de pods que batem com o seletor dele seja igual a `replicas`. Faltou, ele cria pods; sobrou, ele apaga alguns.
+
+      Você quase nunca cria um na mão. Um [Deployment](man:k8s-deployment) cria e gerencia os ReplicaSets por você.
+
+      ## A cadeia de dono
+
+      ```text
+      Deployment web
+      ├── ReplicaSet web-7d4b9c8f6d   (versão atual, 3 réplicas)
+      │   ├── Pod web-7d4b9c8f6d-abcde
+      │   ├── Pod web-7d4b9c8f6d-fghij
+      │   └── Pod web-7d4b9c8f6d-klmno
+      └── ReplicaSet web-5f6c7b8a9e   (versão anterior, 0 réplicas)
+      ```
+
+      O sufixo do nome é um hash do template do pod, então cada versão do template ganha o seu próprio ReplicaSet.
+
+      ## Como rollouts e rollbacks usam isso
+
+      - **Rollout**: o Deployment aumenta o ReplicaSet novo e diminui o antigo, passo a passo.
+      - **Rollback**: `kubectl rollout undo` volta a escalar um ReplicaSet antigo. Por isso os ReplicaSets antigos ficam guardados com 0 réplicas (`revisionHistoryLimit`, 10 por padrão).
+
+      ## Comandos do dia a dia
+
+      ```bash
+      kubectl get replicasets            # ou: kubectl get rs
+      kubectl describe rs web-7d4b9c8f6d
+      kubectl get pods --show-labels     # o pod-template-hash mostra de qual RS é o pod
+      ```
+
+      ## Erros comuns
+
+      - Escalar um ReplicaSet que pertence a um Deployment: o Deployment volta o valor. Escale o Deployment.
+      - Apagar ReplicaSets antigos para "organizar": você perde a chance de voltar para eles.

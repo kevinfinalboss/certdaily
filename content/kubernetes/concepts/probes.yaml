@@ -1,0 +1,122 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-probes
+spec:
+  trackRef:
+    name: kubernetes
+  unit: troubleshooting
+  order: 2
+  readingMinutes: 4
+  title:
+    en: Probes
+    pt-BR: Probes
+  summary:
+    en: Health checks that tell Kubernetes when a container is ready for traffic and when to restart it.
+    pt-BR: Checagens de saúde que dizem ao Kubernetes quando um container pode receber tráfego e quando reiniciar.
+  related: [k8s-pod-lifecycle, k8s-deployment, k8s-service]
+  body:
+    en: |
+      ## What they are
+
+      A **probe** is a check the kubelet runs against a container on a schedule. There are three kinds, and they answer different questions:
+
+      | Probe | Question | When it fails |
+      |---|---|---|
+      | `readinessProbe` | Can it take traffic now? | removed from [Service](man:k8s-service) endpoints, not restarted |
+      | `livenessProbe` | Is it stuck? | the container is **restarted** |
+      | `startupProbe` | Has it finished starting? | the other probes wait; restarted if it never succeeds |
+
+      ## A typical setup
+
+      ```yaml
+      containers:
+        - name: api
+          image: shop/api:1.4.0
+          readinessProbe:
+            httpGet: { path: /ready, port: 8080 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            periodSeconds: 10
+            failureThreshold: 3
+          startupProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            failureThreshold: 30     # up to 30 x 10s to start
+            periodSeconds: 10
+      ```
+
+      Besides `httpGet`, a probe can use `tcpSocket` (the port accepts connections), `exec` (a command exits 0) or `grpc`.
+
+      ## Why readiness matters for rollouts
+
+      During a [Deployment](man:k8s-deployment) rollout, Kubernetes only removes old pods once new ones are **Ready**. Without a readiness probe, a pod counts as ready as soon as the process starts, even if the app is still booting or broken.
+
+      ## Liveness can make things worse
+
+      A liveness probe that checks the database will restart **every** pod when the database is slow, turning a small hiccup into an outage. Liveness should only check that the process itself is alive.
+
+      ## Debugging
+
+      ```bash
+      kubectl describe pod api     # look for "Readiness probe failed" / "Liveness probe failed" events
+      kubectl get pods             # READY 0/1 with Running = failing readiness
+      ```
+
+      ## Common mistakes
+
+      - Pointing a probe at the wrong port or path.
+      - A liveness probe with no startup probe on a slow app: it is killed before it ever starts.
+      - Using the same endpoint and thresholds for readiness and liveness.
+    pt-BR: |
+      ## O que são
+
+      Uma **probe** é uma checagem que o kubelet roda num container de tempos em tempos. São três tipos, e cada um responde uma pergunta diferente:
+
+      | Probe | Pergunta | Quando falha |
+      |---|---|---|
+      | `readinessProbe` | Pode receber tráfego agora? | sai dos endpoints do [Service](man:k8s-service), não reinicia |
+      | `livenessProbe` | Travou? | o container é **reiniciado** |
+      | `startupProbe` | Já terminou de iniciar? | as outras probes esperam; reinicia se nunca passar |
+
+      ## Uma configuração típica
+
+      ```yaml
+      containers:
+        - name: api
+          image: shop/api:1.4.0
+          readinessProbe:
+            httpGet: { path: /ready, port: 8080 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            periodSeconds: 10
+            failureThreshold: 3
+          startupProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            failureThreshold: 30     # até 30 x 10s para iniciar
+            periodSeconds: 10
+      ```
+
+      Além de `httpGet`, uma probe pode usar `tcpSocket` (a porta aceita conexão), `exec` (um comando sai com 0) ou `grpc`.
+
+      ## Por que a readiness importa no rollout
+
+      Durante o rollout de um [Deployment](man:k8s-deployment), o Kubernetes só tira os pods antigos quando os novos estão **Ready**. Sem readiness probe, um pod conta como pronto assim que o processo inicia, mesmo que o app ainda esteja subindo ou quebrado.
+
+      ## A liveness pode piorar as coisas
+
+      Uma liveness probe que checa o banco vai reiniciar **todos** os pods quando o banco ficar lento, transformando um soluço numa queda. A liveness deve checar só se o próprio processo está vivo.
+
+      ## Depurando
+
+      ```bash
+      kubectl describe pod api     # procure eventos "Readiness probe failed" / "Liveness probe failed"
+      kubectl get pods             # READY 0/1 com Running = readiness falhando
+      ```
+
+      ## Erros comuns
+
+      - Apontar a probe para a porta ou o caminho errado.
+      - Liveness sem startup probe num app lento: ele é morto antes de terminar de subir.
+      - Usar o mesmo endpoint e os mesmos limites para readiness e liveness.

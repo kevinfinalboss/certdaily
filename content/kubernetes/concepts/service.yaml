@@ -1,0 +1,138 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-service
+spec:
+  trackRef:
+    name: kubernetes
+  unit: networking
+  order: 1
+  readingMinutes: 5
+  title:
+    en: Service
+    pt-BR: Service
+  summary:
+    en: A stable name and IP that load-balances traffic across the pods matching a selector.
+    pt-BR: Um nome e um IP estáveis que distribuem o tráfego entre os pods que batem com um seletor.
+  related: [k8s-pod, k8s-deployment, k8s-namespace]
+  body:
+    en: |
+      ## What it is
+
+      A **Service** gives a group of pods one stable address. Clients call the Service; Kubernetes forwards each connection to one of the pods behind it.
+
+      ## Why it exists
+
+      [Pods](man:k8s-pod) come and go, and every new pod gets a new IP. A Service hides that: its name and IP never change, and it always points at whatever pods match its **selector** right now.
+
+      ## A minimal Service
+
+      ```yaml
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: api
+      spec:
+        selector:
+          app: api          # sends traffic to pods labeled app=api
+        ports:
+          - port: 80        # what clients call
+            targetPort: 8080   # where the container listens
+      ```
+
+      Two things must line up, or the Service answers nothing:
+
+      1. the **selector** must match the pod labels;
+      2. the **targetPort** must be the port the container really listens on.
+
+      ## Service types
+
+      | Type | Reachable from | Use it for |
+      |---|---|---|
+      | `ClusterIP` (default) | inside the cluster | service-to-service calls |
+      | `NodePort` | a port on every node | quick tests, bare-metal |
+      | `LoadBalancer` | an external load balancer | exposing an app on a cloud |
+
+      For HTTP from the internet, most clusters use an Ingress or the Gateway API in front of a ClusterIP Service.
+
+      ## Everyday commands
+
+      ```bash
+      kubectl expose deployment api --port=80 --target-port=8080
+      kubectl get services                        # or: kubectl get svc
+      kubectl describe service api                # selector, ports and endpoints
+      kubectl get endpointslices -l kubernetes.io/service-name=api
+      kubectl port-forward svc/api 8080:80        # reach it from your laptop
+      ```
+
+      ## Debugging "the Service answers nothing"
+
+      1. `kubectl get endpointslices -l kubernetes.io/service-name=api`: no addresses means the selector matches no **Ready** pod.
+      2. Compare `kubectl describe svc api` (Selector) with `kubectl get pods --show-labels`.
+      3. If endpoints exist, check `targetPort` against the port the container listens on.
+
+      ## Common mistakes
+
+      - A typo in the selector (`app: api-server` vs `app: api`).
+      - `targetPort` pointing at the wrong port.
+      - Calling `localhost` from another pod: each pod has its own `localhost`. Call the Service name.
+    pt-BR: |
+      ## O que é
+
+      Um **Service** dá a um grupo de pods um endereço estável. Os clientes chamam o Service; o Kubernetes encaminha cada conexão para um dos pods por trás dele.
+
+      ## Por que existe
+
+      [Pods](man:k8s-pod) vêm e vão, e cada pod novo ganha um IP novo. O Service esconde isso: o nome e o IP dele nunca mudam, e ele sempre aponta para os pods que batem com o **seletor** naquele momento.
+
+      ## Um Service mínimo
+
+      ```yaml
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: api
+      spec:
+        selector:
+          app: api          # manda tráfego para pods com label app=api
+        ports:
+          - port: 80        # a porta que os clientes chamam
+            targetPort: 8080   # onde o container escuta
+      ```
+
+      Duas coisas precisam bater, senão o Service não responde nada:
+
+      1. o **seletor** precisa bater com os labels dos pods;
+      2. a **targetPort** precisa ser a porta em que o container realmente escuta.
+
+      ## Tipos de Service
+
+      | Tipo | Acessível de | Use para |
+      |---|---|---|
+      | `ClusterIP` (padrão) | dentro do cluster | chamadas entre serviços |
+      | `NodePort` | uma porta em todos os nós | testes rápidos, bare-metal |
+      | `LoadBalancer` | um load balancer externo | expor um app na nuvem |
+
+      Para HTTP vindo da internet, a maioria dos clusters usa um Ingress ou a Gateway API na frente de um Service ClusterIP.
+
+      ## Comandos do dia a dia
+
+      ```bash
+      kubectl expose deployment api --port=80 --target-port=8080
+      kubectl get services                        # ou: kubectl get svc
+      kubectl describe service api                # seletor, portas e endpoints
+      kubectl get endpointslices -l kubernetes.io/service-name=api
+      kubectl port-forward svc/api 8080:80        # acessa do seu computador
+      ```
+
+      ## Depurando "o Service não responde"
+
+      1. `kubectl get endpointslices -l kubernetes.io/service-name=api`: sem endereços quer dizer que o seletor não pega nenhum pod **Ready**.
+      2. Compare o `kubectl describe svc api` (Selector) com `kubectl get pods --show-labels`.
+      3. Se existem endpoints, confira a `targetPort` com a porta em que o container escuta.
+
+      ## Erros comuns
+
+      - Erro de digitação no seletor (`app: api-server` em vez de `app: api`).
+      - `targetPort` apontando para a porta errada.
+      - Chamar `localhost` de outro pod: cada pod tem o seu próprio `localhost`. Chame pelo nome do Service.

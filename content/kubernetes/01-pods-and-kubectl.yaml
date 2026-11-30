@@ -10,6 +10,7 @@ spec:
   title:
     en: Pods and kubectl
     pt-BR: Pods e kubectl
+  concepts: [k8s-pod, k8s-namespace]
   exercises:
     - id: list-pods
       type: choice

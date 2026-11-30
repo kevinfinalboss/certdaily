@@ -10,6 +10,7 @@ spec:
   title:
     en: Debugging pods
     pt-BR: Depurando pods
+  concepts: [k8s-pod-lifecycle, k8s-probes]
   exercises:
     - id: image-pull
       type: choice

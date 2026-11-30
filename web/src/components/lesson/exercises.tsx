@@ -2,6 +2,7 @@
 
 import type { Exercise } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nProvider";
+import { RichText } from "@/components/RichText";
 
 export type Verdict = "ok" | "bad" | null;
 
@@ -14,23 +15,45 @@ type Props = {
   onChoose: (i: number) => void;
 };
 
+const looksLikeCode = (s: string) => /^[a-z0-9_./:-]+( [-a-z0-9_./:="]+)*$/.test(s) || s.startsWith("-");
+
+function Term({ title, children, className = "" }: { title: string; children: React.ReactNode; className?: string }) {
+  return (
+    <div className={`term ${className}`}>
+      <div className="term-head">
+        <i />
+        <i />
+        <i />
+        <span>{title}</span>
+      </div>
+      {children}
+    </div>
+  );
+}
+
 export function ChoiceExercise({ exercise, selection, verdict, onChoose }: Props) {
-  const mono = exercise.options?.every((o) => /^[a-z-]+( |$)/.test(o) && o.length < 40) ?? false;
+  const options = exercise.options ?? [];
+  const mono = options.every(looksLikeCode);
   return (
     <>
       {exercise.code && (
-        <div className="codeblock">
-          <span className="ps">$ </span>
-          {exercise.code}
-        </div>
+        <Term title="bash">
+          <div className="lbody">
+            <div className="lcmd">
+              <span className="g">$</span> {exercise.code}
+            </div>
+          </div>
+        </Term>
       )}
       <div className="options">
-        {exercise.options?.map((o, i) => {
+        {options.map((o, i) => {
           const state = selection.choice === i ? (verdict ?? "sel") : "";
           return (
             <button key={i} className={`opt ${mono ? "mono" : ""} ${state}`} onClick={() => onChoose(i)}>
               <span className="key">{i + 1}</span>
-              <span className="label">{o}</span>
+              <span className="label">
+                <RichText text={o} />
+              </span>
             </button>
           );
         })}
@@ -42,30 +65,32 @@ export function ChoiceExercise({ exercise, selection, verdict, onChoose }: Props
 export function FillExercise({ exercise, selection, verdict, onChoose, onClear }: Props & { onClear: () => void }) {
   const { t } = useI18n();
   const picked = selection.choice;
-  const slotState = verdict ?? (picked !== null ? "filled" : "");
+  const slot = verdict ?? (picked !== null ? "filled" : "empty");
   return (
-    <>
-      <div className="codeblock fill-line">
-        <span className="ps">$ </span>
-        {exercise.before}{" "}
-        <button
-          key={picked ?? "empty"}
-          className={`slot ${slotState}`}
-          onClick={onClear}
-          aria-label={picked !== null ? t.lesson.remove(exercise.options?.[picked] ?? "") : t.lesson.emptySlot}
-        >
-          {picked !== null ? exercise.options?.[picked] : " "}
-        </button>{" "}
-        {exercise.after}
+    <Term title="bash">
+      <div className="lbody">
+        <div className="lcmd">
+          <span className="g">$</span> {exercise.before}{" "}
+          <button
+            key={picked ?? "empty"}
+            className={`slot ${slot}`}
+            onClick={onClear}
+            aria-label={picked !== null ? t.lesson.remove(exercise.options?.[picked] ?? "") : t.lesson.emptySlot}
+          >
+            {picked !== null ? exercise.options?.[picked] : ""}
+          </button>{" "}
+          {exercise.after}
+        </div>
       </div>
-      <div className="chips">
+      <div className="ltray">
         {exercise.options?.map((o, i) => (
-          <button key={i} className={`chip ${picked === i ? "used" : ""}`} onClick={() => onChoose(i)}>
+          <button key={i} className={`keycap ${picked === i ? "used" : ""}`} onClick={() => onChoose(i)}>
+            <small>{i + 1}</small>
             {o}
           </button>
         ))}
       </div>
-    </>
+    </Term>
   );
 }
 
@@ -79,43 +104,44 @@ export function BuildExercise({
 }: Omit<Props, "onChoose"> & { order: number[]; onAdd: (i: number) => void; onRemove: (pos: number) => void }) {
   const tokens = exercise.tokens ?? [];
   return (
-    <>
-      <div className={`answer-line ${verdict ?? ""}`}>
-        <span className="ps">$</span>
-        {selection.built.map((ti, pos) => (
-          <button
-            key={`${ti}-${pos}`}
-            className={`chip ${pos === selection.built.length - 1 ? "in" : ""}`}
-            onClick={() => onRemove(pos)}
-          >
-            {tokens[ti]}
-          </button>
-        ))}
+    <Term title="bash">
+      <div className="lbody">
+        <div className="lcmd">
+          <span className="g">$</span>{" "}
+          <span className={`built ${verdict ?? ""}`}>
+            {selection.built.map((ti, pos) => (
+              <button key={`${ti}-${pos}`} className="keycap" onClick={() => onRemove(pos)}>
+                {tokens[ti]}
+              </button>
+            ))}
+          </span>
+        </div>
       </div>
-      <div className="chips">
+      <div className="ltray">
         {order.map((ti) => (
-          <button key={ti} className={`chip ${selection.built.includes(ti) ? "used" : ""}`} onClick={() => onAdd(ti)}>
+          <button key={ti} className={`keycap ${selection.built.includes(ti) ? "used" : ""}`} onClick={() => onAdd(ti)}>
             {tokens[ti]}
           </button>
         ))}
       </div>
-    </>
+    </Term>
   );
 }
 
 export function BugExercise({ exercise, selection, verdict, onChoose }: Props) {
   return (
-    <div className="bugfile">
-      {exercise.file && <div className="bugfile-head">{exercise.file}</div>}
-      {exercise.lines?.map((l, i) => {
-        const state = selection.choice === i ? (verdict ?? "sel") : "";
-        return (
-          <button key={i} className={`line ${state}`} onClick={() => onChoose(i)}>
-            <span className="ln">{i + 1}</span>
-            {l}
-          </button>
-        );
-      })}
-    </div>
+    <Term title={exercise.file ?? "file"} className="editor">
+      <div className="lbody">
+        {exercise.lines?.map((l, i) => {
+          const state = selection.choice === i ? (verdict ?? "sel") : "";
+          return (
+            <button key={i} className={`line ${state}`} onClick={() => onChoose(i)}>
+              <span className="ln">{i + 1}</span>
+              {l}
+            </button>
+          );
+        })}
+      </div>
+    </Term>
   );
 }

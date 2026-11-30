@@ -3,20 +3,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { apiFor, ApiError, type AnswerResult, type Completion, type Exercise, type Lesson } from "@/lib/api";
-import { useI18n } from "@/i18n/I18nProvider";
-import { localeTags } from "@/i18n/config";
-import type { Dictionary } from "@/i18n/dictionaries/en";
+import { ApiError, type AnswerResult, type Completion, type Exercise, type Lesson } from "@/lib/api";
+import { useApi } from "@/lib/useApi";
 import { setSoundEnabled, sfx } from "@/lib/sound";
+import { useI18n } from "@/i18n/I18nProvider";
+import type { Dictionary } from "@/i18n/dictionaries";
 import { RichText } from "@/components/RichText";
-import { CheckIcon, CloseIcon, CrossIcon, FlameIcon, HeartIcon, SoundIcon } from "@/components/icons";
+import { Icon } from "@/components/icons";
 import { BugExercise, BuildExercise, ChoiceExercise, FillExercise, type Selection, type Verdict } from "./exercises";
 import { LessonResult } from "./LessonResult";
 
-const MAX_HEARTS = 5;
+const BUDGET = 5;
 const EMPTY: Selection = { choice: null, built: [] };
 
-type Phase = "loading" | "playing" | "finishing" | "done" | "no-hearts" | "error";
+type Phase = "loading" | "playing" | "finishing" | "done" | "exhausted" | "error";
 
 function shuffled(n: number) {
   const a = Array.from({ length: n }, (_, i) => i);
@@ -27,7 +27,7 @@ function shuffled(n: number) {
   return a;
 }
 
-function solutionText(ex: Exercise, r: AnswerResult, t: Dictionary) {
+function expected(ex: Exercise, r: AnswerResult, t: Dictionary) {
   const s = r.solution;
   switch (ex.type) {
     case "choice":
@@ -43,7 +43,7 @@ function solutionText(ex: Exercise, r: AnswerResult, t: Dictionary) {
 
 export function LessonPlayer({ lessonName }: { lessonName: string }) {
   const { locale, t } = useI18n();
-  const api = useMemo(() => apiFor(localeTags[locale]), [locale]);
+  const api = useApi();
   const reduceMotion = useReducedMotion();
   const [phase, setPhase] = useState<Phase>("loading");
   const [error, setError] = useState("");
@@ -54,15 +54,14 @@ export function LessonPlayer({ lessonName }: { lessonName: string }) {
   const [queue, setQueue] = useState<number[]>([]);
   const [done, setDone] = useState<Set<number>>(new Set());
   const [turn, setTurn] = useState(0);
-  const [hearts, setHearts] = useState(MAX_HEARTS);
-  const [heartHit, setHeartHit] = useState(0);
+  const [budget, setBudget] = useState(BUDGET);
+  const [budgetHit, setBudgetHit] = useState(0);
   const [combo, setCombo] = useState(0);
   const [selection, setSelection] = useState<Selection>(EMPTY);
   const [feedback, setFeedback] = useState<AnswerResult | null>(null);
   const [checking, setChecking] = useState(false);
   const [completion, setCompletion] = useState<Completion | null>(null);
   const [sound, setSound] = useState(true);
-  const [glow, setGlow] = useState(0);
 
   const started = useRef<string | null>(null);
 
@@ -73,12 +72,10 @@ export function LessonPlayer({ lessonName }: { lessonName: string }) {
       .then(({ attemptId, lesson }) => {
         setAttemptId(attemptId);
         setLesson(lesson);
-        setTokenOrder(
-          Object.fromEntries(lesson.exercises.map((e) => [e.id, shuffled(e.tokens?.length ?? 0)])),
-        );
+        setTokenOrder(Object.fromEntries(lesson.exercises.map((e) => [e.id, shuffled(e.tokens?.length ?? 0)])));
         setQueue(lesson.exercises.map((_, i) => i));
         setDone(new Set());
-        setHearts(MAX_HEARTS);
+        setBudget(BUDGET);
         setCombo(0);
         setSelection(EMPTY);
         setFeedback(null);
@@ -101,7 +98,6 @@ export function LessonPlayer({ lessonName }: { lessonName: string }) {
 
   const current = lesson && queue.length > 0 ? lesson.exercises[queue[0]] : null;
   const verdict: Verdict = feedback ? (feedback.correct ? "ok" : "bad") : null;
-  const progress = lesson ? Math.round((done.size / lesson.exercises.length) * 100) : 0;
 
   const canCheck = useMemo(() => {
     if (!current || feedback || checking) return false;
@@ -122,9 +118,7 @@ export function LessonPlayer({ lessonName }: { lessonName: string }) {
     setChecking(true);
     try {
       const submission =
-        current.type === "build"
-          ? { tokens: selection.built.map((i) => current.tokens![i]) }
-          : { choice: selection.choice! };
+        current.type === "build" ? { tokens: selection.built.map((i) => current.tokens![i]) } : { choice: selection.choice! };
       const result = await api.answer(attemptId, current.id, submission);
       const idx = queue[0];
       setFeedback(result);
@@ -132,12 +126,11 @@ export function LessonPlayer({ lessonName }: { lessonName: string }) {
         sfx.ok();
         setCombo((c) => c + 1);
         setDone((d) => new Set(d).add(idx));
-        setGlow((g) => g + 1);
       } else {
         sfx.bad();
         setCombo(0);
-        setHearts((h) => h - 1);
-        setHeartHit((n) => n + 1);
+        setBudget((b) => b - 1);
+        setBudgetHit((n) => n + 1);
       }
     } catch {
       setError(t.lesson.errorConnection);
@@ -154,8 +147,8 @@ export function LessonPlayer({ lessonName }: { lessonName: string }) {
     setFeedback(null);
     setSelection(EMPTY);
 
-    if (!feedback.correct && hearts <= 0) {
-      setPhase("no-hearts");
+    if (!feedback.correct && budget <= 0) {
+      setPhase("exhausted");
       return;
     }
     if (remaining.length === 0) {
@@ -171,7 +164,7 @@ export function LessonPlayer({ lessonName }: { lessonName: string }) {
     }
     setQueue(remaining);
     setTurn((n) => n + 1);
-  }, [api, attemptId, feedback, hearts, queue, t]);
+  }, [api, attemptId, budget, feedback, queue, t]);
 
   const skip = useCallback(() => {
     if (feedback || queue.length < 2) return;
@@ -191,67 +184,57 @@ export function LessonPlayer({ lessonName }: { lessonName: string }) {
         return;
       }
       const n = Number.parseInt(e.key, 10);
-      if (current?.type === "choice" && !feedback && n >= 1 && n <= (current.options?.length ?? 0)) choose(n - 1);
+      const count = current?.type === "choice" || current?.type === "fill" ? (current.options?.length ?? 0) : 0;
+      if (!feedback && n >= 1 && n <= count) choose(n - 1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [check, choose, current, feedback, next]);
 
   const toggleSound = () => {
-    setSound((s) => {
-      setSoundEnabled(!s);
-      return !s;
-    });
+    setSoundEnabled(!sound);
+    setSound(!sound);
   };
 
   const slide = reduceMotion
     ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } }
-    : { initial: { x: 48, opacity: 0 }, animate: { x: 0, opacity: 1 }, exit: { x: -48, opacity: 0 } };
+    : { initial: { x: 36, opacity: 0 }, animate: { x: 0, opacity: 1 }, exit: { x: -36, opacity: 0 } };
 
   let body: React.ReactNode = null;
   if (phase === "loading" || phase === "finishing") {
-    body = <div className="notice">{phase === "loading" ? t.lesson.preparing : t.lesson.saving}</div>;
-  } else if (phase === "error") {
+    body = <p className="loading">{phase === "loading" ? t.lesson.preparing : t.lesson.saving}</p>;
+  } else if (phase === "error" || phase === "exhausted") {
+    const exhausted = phase === "exhausted";
     body = (
-      <section className="result">
-        <h1 style={{ color: "var(--bad)" }}>{t.lesson.errorTitle}</h1>
-        <p className="sub">{error}</p>
-        <button className="btn" onClick={start}>
-          {t.lesson.tryAgain}
-        </button>
-      </section>
-    );
-  } else if (phase === "no-hearts") {
-    body = (
-      <section className="result">
-        <div className="hearts" style={{ opacity: 0.35 }}>
-          <span style={{ width: 72, height: 72, display: "inline-block" }}>
-            <HeartIcon />
-          </span>
+      <section className="lresult">
+        <div>
+          <span className="kicker">exit 1</span>
+          <h1 style={{ marginTop: 10 }}>{exhausted ? t.lesson.budgetTitle : t.lesson.errorTitle}</h1>
         </div>
-        <h1 style={{ color: "var(--bad)" }}>{t.lesson.noHeartsTitle}</h1>
-        <p className="sub">{t.lesson.noHeartsBody}</p>
-        <button className="btn" onClick={start}>
-          {t.lesson.restart}
+        <p className="sub" style={{ marginTop: 0 }}>
+          {exhausted ? t.lesson.budgetBody : error}
+        </p>
+        <button className="btn lg" onClick={start}>
+          <span>{exhausted ? t.lesson.restart : t.lesson.tryAgain}</span>
+          <kbd>⏎</kbd>
         </button>
       </section>
     );
   } else if (phase === "done" && completion && lesson) {
-    body = <LessonResult result={completion} subtitle={lesson.title} />;
+    body = <LessonResult result={completion} lessonName={lesson.name} exerciseCount={lesson.exercises.length} />;
   } else if (current) {
     body = (
       <AnimatePresence mode="wait" initial={false}>
         <motion.main
           key={turn}
-          className={`stage ${feedback ? "locked" : ""}`}
-          transition={{ type: "spring", stiffness: 420, damping: 32 }}
+          className={`lstage ${feedback ? "locked" : ""}`}
+          transition={{ type: "spring", stiffness: 420, damping: 34 }}
           {...slide}
         >
-          <div className="meta">
-            <span className="kind">{t.lesson.kinds[current.type]}</span>
+          <div className="lmeta">
+            <span className="kicker">{t.lesson.kinds[current.type]}</span>
             {combo >= 2 && (
               <span className="combo" key={combo}>
-                <FlameIcon />
                 {t.lesson.combo(combo)}
               </span>
             )}
@@ -259,9 +242,7 @@ export function LessonPlayer({ lessonName }: { lessonName: string }) {
           <h2 className="prompt">
             <RichText text={current.prompt} />
           </h2>
-          {current.type === "choice" && (
-            <ChoiceExercise exercise={current} selection={selection} verdict={verdict} onChoose={choose} />
-          )}
+          {current.type === "choice" && <ChoiceExercise exercise={current} selection={selection} verdict={verdict} onChoose={choose} />}
           {current.type === "fill" && (
             <FillExercise
               exercise={current}
@@ -289,55 +270,63 @@ export function LessonPlayer({ lessonName }: { lessonName: string }) {
               }}
             />
           )}
-          {current.type === "bug" && (
-            <BugExercise exercise={current} selection={selection} verdict={verdict} onChoose={choose} />
-          )}
+          {current.type === "bug" && <BugExercise exercise={current} selection={selection} verdict={verdict} onChoose={choose} />}
         </motion.main>
       </AnimatePresence>
     );
   }
 
+  const exercises = lesson?.exercises ?? [];
   const playing = phase === "playing" && current;
 
   return (
     <div className="lesson">
-      <header className="topbar">
+      <header className="lesson-top">
         <Link href={`/${locale}/learn`} className="icon-btn" aria-label={t.lesson.exit}>
-          <CloseIcon />
+          <Icon name="close" />
         </Link>
         <div
-          className="progress"
+          className="lsteps"
           role="progressbar"
           aria-label={t.lesson.progress}
           aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={progress}
+          aria-valuemax={exercises.length}
+          aria-valuenow={done.size}
         >
-          <div
-            key={glow}
-            className={`progress-fill ${glow > 0 ? "glow" : ""} ${combo >= 3 ? "hot" : ""}`}
-            style={{ width: `${phase === "done" ? 100 : progress}%` }}
-          />
+          {exercises.map((_, i) => (
+            <i key={i} className={phase === "done" || done.has(i) ? "done" : queue[0] === i && phase === "playing" ? "now" : ""} />
+          ))}
         </div>
-        <div key={heartHit} className={`hearts ${heartHit > 0 ? "hit" : ""}`} aria-label={t.lesson.hearts(hearts)}>
-          <HeartIcon />
-          <span>{hearts}</span>
-        </div>
+        <span
+          key={budgetHit}
+          className={`pill ${budgetHit > 0 ? "hit" : ""}`}
+          aria-label={t.lesson.budget(budget)}
+          title={t.lesson.budget(budget)}
+        >
+          <span className="budget">
+            {Array.from({ length: BUDGET }, (_, i) => (
+              <i key={i} className={i < budget ? "" : "spent"} />
+            ))}
+          </span>
+        </span>
         <button className="icon-btn" onClick={toggleSound} aria-label={sound ? t.lesson.soundOff : t.lesson.soundOn}>
-          <SoundIcon on={sound} />
+          <Icon name={sound ? "soundOn" : "soundOff"} />
         </button>
       </header>
 
       {body}
 
-      {playing && (
-        <footer className="footer">
-          <button className="btn ghost" onClick={skip} disabled={!!feedback || queue.length < 2}>
-            {t.lesson.skip}
-          </button>
-          <button className="btn" onClick={check} disabled={!canCheck}>
-            {checking ? t.lesson.checking : t.lesson.check}
-          </button>
+      {playing && !feedback && (
+        <footer className="lfoot">
+          <div className="lfoot-inner">
+            <button className="btn ghost" onClick={skip} disabled={queue.length < 2}>
+              {t.lesson.skip}
+            </button>
+            <button className="btn" onClick={check} disabled={!canCheck}>
+              <span>{checking ? t.lesson.checking : t.lesson.check}</span>
+              <kbd>⏎</kbd>
+            </button>
+          </div>
         </footer>
       )}
 
@@ -349,12 +338,12 @@ export function LessonPlayer({ lessonName }: { lessonName: string }) {
             initial={{ y: "110%" }}
             animate={{ y: 0 }}
             exit={{ y: "110%" }}
-            transition={{ type: "spring", stiffness: 380, damping: 30 }}
+            transition={{ type: "spring", stiffness: 380, damping: 32 }}
           >
             <div className="sheet-inner">
-              <div className="sheet-badge">{feedback.correct ? <CheckIcon /> : <CrossIcon />}</div>
               <div className="sheet-text">
                 <p className="sheet-title">
+                  <span className="status-tag">{feedback.correct ? t.lesson.pass : t.lesson.fail}</span>
                   {feedback.correct
                     ? combo >= 3
                       ? t.lesson.combo(combo)
@@ -364,14 +353,15 @@ export function LessonPlayer({ lessonName }: { lessonName: string }) {
                 <p className="sheet-body">
                   {!feedback.correct && (
                     <span className="answer">
-                      {t.lesson.correctAnswer} <RichText text={solutionText(current, feedback, t)} />
+                      {t.lesson.correctAnswer} <RichText text={expected(current, feedback, t)} />
                     </span>
                   )}
                   <RichText text={feedback.solution.explanation} />
                 </p>
               </div>
               <button className={`btn ${verdict}`} onClick={next} autoFocus>
-                {t.lesson.continue}
+                <span>{t.lesson.continue}</span>
+                <kbd>⏎</kbd>
               </button>
             </div>
           </motion.div>

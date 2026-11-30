@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { Completion } from "@/lib/api";
 import { FlameIcon } from "@/components/icons";
 import { sfx } from "@/lib/sound";
+import { useI18n } from "@/i18n/I18nProvider";
 
 function useCountUp(to: number, ms: number, delay: number) {
   const [value, setValue] = useState(0);
@@ -33,6 +34,7 @@ function formatDuration(seconds: number) {
 }
 
 export function LessonResult({ result, subtitle }: { result: Completion; subtitle: string }) {
+  const { locale, t } = useI18n();
   const { score, me } = result;
   const xp = useCountUp(score.total, 900, 450);
   const accuracy = useCountUp(score.accuracy, 900, 450);
@@ -62,7 +64,7 @@ export function LessonResult({ result, subtitle }: { result: Completion; subtitl
 
   return (
     <section className="result">
-      <div className="streak-big" aria-label={`${me.streak} dias de sequência`}>
+      <div className="streak-big" aria-label={t.result.streak(me.streak)}>
         <FlameIcon />
         <span className="odo">
           {result.streakExtended ? (
@@ -75,31 +77,31 @@ export function LessonResult({ result, subtitle }: { result: Completion; subtitl
           )}
         </span>
       </div>
-      <h1>{perfect ? "Lição perfeita!" : "Lição concluída!"}</h1>
+      <h1>{perfect ? t.result.perfect : t.result.done}</h1>
       <p className="sub">
-        {subtitle} · {me.streak} {me.streak === 1 ? "dia" : "dias"} de sequência
+        {subtitle} · {t.result.streak(me.streak)}
       </p>
       <div className="stats">
         <div className="stat">
-          <div className="stat-label">XP total</div>
+          <div className="stat-label">{t.result.totalXp}</div>
           <div className="stat-val">{xp}</div>
         </div>
         <div className="stat">
-          <div className="stat-label">Precisão</div>
+          <div className="stat-label">{t.result.accuracy}</div>
           <div className="stat-val">{accuracy}%</div>
         </div>
         <div className="stat">
-          <div className="stat-label">Tempo</div>
+          <div className="stat-label">{t.result.time}</div>
           <div className="stat-val">{formatDuration(result.durationSeconds)}</div>
         </div>
       </div>
       <div className="bonus">
-        <span>+{score.base} exercícios</span>
-        {score.perfectBonus > 0 && <span>+{score.perfectBonus} sem erros</span>}
-        {score.comboBonus > 0 && <span>+{score.comboBonus} combo de {score.maxCombo}</span>}
+        <span>{t.result.bonusExercises(score.base)}</span>
+        {score.perfectBonus > 0 && <span>{t.result.bonusPerfect(score.perfectBonus)}</span>}
+        {score.comboBonus > 0 && <span>{t.result.bonusCombo(score.comboBonus, score.maxCombo)}</span>}
       </div>
-      <Link href="/" className="btn ok">
-        Continuar
+      <Link href={`/${locale}/learn`} className="btn ok">
+        {t.result.continue}
       </Link>
     </section>
   );

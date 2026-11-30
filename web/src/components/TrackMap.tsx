@@ -1,13 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { api, type Me, type Track } from "@/lib/api";
+import { apiFor, type Me, type Track } from "@/lib/api";
+import { useI18n } from "@/i18n/I18nProvider";
 import { BoltIcon, CheckIcon, FlameIcon, StarIcon } from "@/components/icons";
+import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 
 const ZIGZAG = [0, 56, 84, 56, 0, -56, -84, -56];
 
 export function TrackMap() {
+  const { locale, t } = useI18n();
+  const api = useMemo(() => apiFor(locale), [locale]);
   const [me, setMe] = useState<Me | null>(null);
   const [tracks, setTracks] = useState<Track[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -19,7 +23,7 @@ export function TrackMap() {
         setTracks(t);
       })
       .catch(() => setFailed(true));
-  }, []);
+  }, [api]);
 
   const firstOpen = tracks?.flatMap((t) => t.units.flatMap((u) => u.lessons)).find((l) => !l.completed)?.name;
 
@@ -32,21 +36,22 @@ export function TrackMap() {
         <div className="counters">
           <div
             className={`counter streak ${me?.practicedToday ? "" : "cold"}`}
-            title={me?.practicedToday ? "Você já praticou hoje" : "Faça uma lição para manter a sequência"}
+            title={me?.practicedToday ? t.learn.streakDone : t.learn.streakTodo}
           >
             <FlameIcon />
             {me?.streak ?? 0}
           </div>
-          <div className="counter xp" title="XP total">
+          <div className="counter xp" title={t.learn.xp}>
             <BoltIcon />
             {me?.xp ?? 0}
           </div>
+          <LocaleSwitcher />
         </div>
       </header>
 
-      {failed && <p className="notice">Não deu para falar com a API. Confira se o ambiente está rodando (make dev).</p>}
-      {!failed && tracks === null && <p className="notice">Carregando trilhas…</p>}
-      {tracks?.length === 0 && <p className="notice">Nenhuma trilha publicada ainda. Aplique o conteúdo em content/.</p>}
+      {failed && <p className="notice">{t.learn.apiDown}</p>}
+      {!failed && tracks === null && <p className="notice">{t.learn.loading}</p>}
+      {tracks?.length === 0 && <p className="notice">{t.learn.empty}</p>}
 
       {tracks?.map((track) => (
         <section key={track.name}>
@@ -59,7 +64,7 @@ export function TrackMap() {
             return (
               <div key={unit.id}>
                 <div className="unit-banner">
-                  <small>Unidade {ui + 1}</small>
+                  <small>{t.learn.unit(ui + 1)}</small>
                   <strong>{unit.title}</strong>
                   {unit.description && <span>{unit.description}</span>}
                 </div>
@@ -73,11 +78,11 @@ export function TrackMap() {
                         className={`node-wrap ${isNext ? "next" : ""}`}
                         style={{ translate: `${offset}px 0` }}
                       >
-                        {isNext && <span className="start-tag">Começar</span>}
+                        {isNext && <span className="start-tag">{t.learn.start}</span>}
                         <Link
-                          href={`/licao/${lesson.name}`}
+                          href={`/${locale}/lesson/${lesson.name}`}
                           className={`node ${lesson.completed ? "done" : isNext ? "next" : ""}`}
-                          aria-label={`${lesson.title}${lesson.completed ? ", concluída" : ""}`}
+                          aria-label={lesson.completed ? `${lesson.title}, ${t.learn.completed}` : lesson.title}
                         >
                           {lesson.completed ? <CheckIcon /> : <StarIcon />}
                         </Link>

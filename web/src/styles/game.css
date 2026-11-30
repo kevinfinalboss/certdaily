@@ -266,3 +266,11 @@
   .sheet-inner .btn { width: 100%; }
   .stat-val { font-size: 22px; }
 }
+
+/* Language switcher */
+.locale-switcher { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--track); }
+.locale-switcher a {
+  font-size: 12px; font-weight: 900; letter-spacing: .06em; text-decoration: none;
+  color: var(--muted); padding: 5px 8px; border-radius: 9px;
+}
+.locale-switcher a[aria-current="true"] { background: var(--surface); color: var(--primary); box-shadow: 0 2px 0 var(--line); }

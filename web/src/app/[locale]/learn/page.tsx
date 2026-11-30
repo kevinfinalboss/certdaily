@@ -1,5 +1,5 @@
 import { TrackMap } from "@/components/TrackMap";
 
-export default function Home() {
+export default function LearnPage() {
   return <TrackMap />;
 }

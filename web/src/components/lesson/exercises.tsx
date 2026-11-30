@@ -1,6 +1,7 @@
 "use client";
 
 import type { Exercise } from "@/lib/api";
+import { useI18n } from "@/i18n/I18nProvider";
 
 export type Verdict = "ok" | "bad" | null;
 
@@ -39,6 +40,7 @@ export function ChoiceExercise({ exercise, selection, verdict, onChoose }: Props
 }
 
 export function FillExercise({ exercise, selection, verdict, onChoose, onClear }: Props & { onClear: () => void }) {
+  const { t } = useI18n();
   const picked = selection.choice;
   const slotState = verdict ?? (picked !== null ? "filled" : "");
   return (
@@ -50,7 +52,7 @@ export function FillExercise({ exercise, selection, verdict, onChoose, onClear }
           key={picked ?? "empty"}
           className={`slot ${slotState}`}
           onClick={onClear}
-          aria-label={picked !== null ? `Remover ${exercise.options?.[picked]}` : "Lacuna vazia"}
+          aria-label={picked !== null ? t.lesson.remove(exercise.options?.[picked] ?? "") : t.lesson.emptySlot}
         >
           {picked !== null ? exercise.options?.[picked] : " "}
         </button>{" "}

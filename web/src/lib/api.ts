@@ -49,26 +49,32 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api/v1${path}`, {
+async function call<T>(path: string, locale: string, init?: RequestInit): Promise<T> {
+  const sep = path.includes("?") ? "&" : "?";
+  const res = await fetch(`/api/v1${path}${sep}locale=${encodeURIComponent(locale)}`, {
     ...init,
     headers: { "Content-Type": "application/json", ...init?.headers },
     cache: "no-store",
   });
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, body.error ?? `Erro ${res.status}`);
+  if (!res.ok) throw new ApiError(res.status, body.error ?? `Error ${res.status}`);
   return body as T;
 }
 
-export const api = {
-  me: () => call<Me>("/me"),
-  tracks: () => call<{ tracks: Track[] }>("/tracks").then((r) => r.tracks),
-  startAttempt: (lesson: string) =>
-    call<{ attemptId: string; lesson: Lesson }>(`/lessons/${encodeURIComponent(lesson)}/attempts`, { method: "POST" }),
-  answer: (attemptId: string, exerciseId: string, submission: Submission) =>
-    call<AnswerResult>(`/attempts/${attemptId}/answers`, {
-      method: "POST",
-      body: JSON.stringify({ exerciseId, ...submission }),
-    }),
-  complete: (attemptId: string) => call<Completion>(`/attempts/${attemptId}/complete`, { method: "POST" }),
-};
+/** API client bound to the learner's locale, so content comes back translated. */
+export function apiFor(locale: string) {
+  return {
+    me: () => call<Me>("/me", locale),
+    tracks: () => call<{ tracks: Track[] }>("/tracks", locale).then((r) => r.tracks),
+    startAttempt: (lesson: string) =>
+      call<{ attemptId: string; lesson: Lesson }>(`/lessons/${encodeURIComponent(lesson)}/attempts`, locale, {
+        method: "POST",
+      }),
+    answer: (attemptId: string, exerciseId: string, submission: Submission) =>
+      call<AnswerResult>(`/attempts/${attemptId}/answers`, locale, {
+        method: "POST",
+        body: JSON.stringify({ exerciseId, ...submission }),
+      }),
+    complete: (attemptId: string) => call<Completion>(`/attempts/${attemptId}/complete`, locale, { method: "POST" }),
+  };
+}

@@ -52,10 +52,8 @@ type Exercise struct {
 	Type ExerciseType `json:"type"`
 
 	// prompt is the question or instruction.
-	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:MaxLength=500
 	// +required
-	Prompt string `json:"prompt"`
+	Prompt LocalizedText `json:"prompt"`
 
 	// code shown above the options (choice).
 	// +kubebuilder:validation:MaxLength=2000
@@ -72,11 +70,11 @@ type Exercise struct {
 	// +optional
 	After string `json:"after,omitempty"`
 
-	// options to choose from (choice, fill).
+	// options to choose from (choice, fill). Commands only need en, since
+	// learners in every locale see the English text when a translation is missing.
 	// +kubebuilder:validation:MaxItems=6
-	// +kubebuilder:validation:items:MaxLength=200
 	// +optional
-	Options []string `json:"options,omitempty"`
+	Options []LocalizedText `json:"options,omitempty"`
 
 	// answer is the zero-based index of the correct option (choice, fill) or line (bug).
 	// +kubebuilder:validation:Minimum=0
@@ -107,9 +105,8 @@ type Exercise struct {
 	Lines []string `json:"lines,omitempty"`
 
 	// explanation is shown after the learner answers. Inline `code` in backticks is allowed.
-	// +kubebuilder:validation:MaxLength=1000
 	// +optional
-	Explanation string `json:"explanation,omitempty"`
+	Explanation LocalizedText `json:"explanation,omitempty"`
 }
 
 // TrackReference points to a Track in the same namespace.
@@ -137,10 +134,8 @@ type LessonSpec struct {
 	Order int32 `json:"order"`
 
 	// title shown to learners.
-	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:MaxLength=120
 	// +required
-	Title string `json:"title"`
+	Title LocalizedText `json:"title"`
 
 	// exercises in the order they are presented.
 	// +listType=map
@@ -176,6 +171,7 @@ type LessonStatus struct {
 // +kubebuilder:printcolumn:name="Order",type=integer,JSONPath=`.spec.order`
 // +kubebuilder:printcolumn:name="Exercises",type=integer,JSONPath=`.status.exerciseCount`
 // +kubebuilder:printcolumn:name="Ready",type=string,JSONPath=`.status.conditions[?(@.type=="Ready")].status`
+// +kubebuilder:printcolumn:name="Translated",type=string,JSONPath=`.status.conditions[?(@.type=="Translated")].status`
 
 // Lesson is a short sequence of exercises inside a track unit.
 type Lesson struct {

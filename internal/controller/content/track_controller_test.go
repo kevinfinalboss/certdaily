@@ -30,13 +30,15 @@ import (
 func newTrack(name string, units ...string) *contentv1alpha1.Track {
 	t := &contentv1alpha1.Track{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default"},
-		Spec:       contentv1alpha1.TrackSpec{Title: name},
+		Spec:       contentv1alpha1.TrackSpec{Title: en(name), Locales: []string{"en"}},
 	}
 	for _, u := range units {
-		t.Spec.Units = append(t.Spec.Units, contentv1alpha1.Unit{ID: u, Title: u})
+		t.Spec.Units = append(t.Spec.Units, contentv1alpha1.Unit{ID: u, Title: en(u)})
 	}
 	return t
 }
+
+func en(s string) contentv1alpha1.LocalizedText { return contentv1alpha1.LocalizedText{"en": s} }
 
 func newLesson(name, track, unit string, order int32) *contentv1alpha1.Lesson {
 	return &contentv1alpha1.Lesson{
@@ -45,12 +47,12 @@ func newLesson(name, track, unit string, order int32) *contentv1alpha1.Lesson {
 			TrackRef: contentv1alpha1.TrackReference{Name: track},
 			Unit:     unit,
 			Order:    order,
-			Title:    name,
+			Title:    en(name),
 			Exercises: []contentv1alpha1.Exercise{{
 				ID:      "q1",
 				Type:    contentv1alpha1.ExerciseChoice,
-				Prompt:  "Qual comando lista containers?",
-				Options: []string{"docker ps", "docker images"},
+				Prompt:  en("Which command lists containers?"),
+				Options: []contentv1alpha1.LocalizedText{en("docker ps"), en("docker images")},
 				Answer:  ptr.To[int32](0),
 			}},
 		},

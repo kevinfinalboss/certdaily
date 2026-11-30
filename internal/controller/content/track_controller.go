@@ -79,6 +79,7 @@ func (r *TrackReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl
 		cond.Message = "no lessons reference this track"
 	}
 	apimeta.SetStatusCondition(&status.Conditions, cond)
+	apimeta.SetStatusCondition(&status.Conditions, translatedCondition(trackFields(&track), track.Spec.Locales, track.Generation))
 
 	if equality.Semantic.DeepEqual(status, &track.Status) {
 		return ctrl.Result{}, nil

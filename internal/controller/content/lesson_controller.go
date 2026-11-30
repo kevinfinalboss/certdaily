@@ -76,6 +76,11 @@ func (r *LessonReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctr
 	status.ObservedGeneration = lesson.Generation
 	status.ExerciseCount = int32(len(lesson.Spec.Exercises))
 	apimeta.SetStatusCondition(&status.Conditions, cond)
+	if cond.Status == metav1.ConditionTrue {
+		apimeta.SetStatusCondition(&status.Conditions, translatedCondition(lessonFields(&lesson), track.Spec.Locales, lesson.Generation))
+	} else {
+		apimeta.RemoveStatusCondition(&status.Conditions, ConditionTranslated)
+	}
 
 	if equality.Semantic.DeepEqual(status, &lesson.Status) {
 		return ctrl.Result{}, nil

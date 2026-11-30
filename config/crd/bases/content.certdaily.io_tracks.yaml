@@ -15,7 +15,7 @@ spec:
   scope: Namespaced
   versions:
   - additionalPrinterColumns:
-    - jsonPath: .spec.title
+    - jsonPath: .spec.title.en
       name: Title
       type: string
     - jsonPath: .spec.level
@@ -26,6 +26,9 @@ spec:
       type: integer
     - jsonPath: .status.conditions[?(@.type=="Ready")].status
       name: Ready
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Translated")].status
+      name: Translated
       type: string
     name: v1alpha1
     schema:
@@ -54,9 +57,17 @@ spec:
             description: spec defines the desired state of Track
             properties:
               description:
+                additionalProperties:
+                  type: string
                 description: description of what the learner gets out of this track.
-                maxLength: 1000
-                type: string
+                maxProperties: 8
+                minProperties: 1
+                type: object
+                x-kubernetes-validations:
+                - message: an English (en) text is required
+                  rule: '''en'' in self'
+                - message: supported locales are en and pt-BR
+                  rule: self.all(k, k in ['en', 'pt-BR'])
               level:
                 default: beginner
                 description: level is the target difficulty.
@@ -65,11 +76,36 @@ spec:
                 - intermediate
                 - advanced
                 type: string
+              locales:
+                default:
+                - en
+                description: |-
+                  locales the track promises to be fully translated into. The Lesson and
+                  Track controllers report missing translations for these locales.
+                items:
+                  enum:
+                  - en
+                  - pt-BR
+                  type: string
+                maxItems: 8
+                minItems: 1
+                type: array
+                x-kubernetes-list-type: set
+                x-kubernetes-validations:
+                - message: en is always required
+                  rule: '''en'' in self'
               title:
+                additionalProperties:
+                  type: string
                 description: title shown to learners.
-                maxLength: 120
-                minLength: 1
-                type: string
+                maxProperties: 8
+                minProperties: 1
+                type: object
+                x-kubernetes-validations:
+                - message: an English (en) text is required
+                  rule: '''en'' in self'
+                - message: supported locales are en and pt-BR
+                  rule: self.all(k, k in ['en', 'pt-BR'])
               units:
                 description: units in display order.
                 items:
@@ -77,19 +113,34 @@ spec:
                     in the order they are listed.
                   properties:
                     description:
+                      additionalProperties:
+                        type: string
                       description: description shown under the unit title.
-                      maxLength: 500
-                      type: string
+                      maxProperties: 8
+                      minProperties: 1
+                      type: object
+                      x-kubernetes-validations:
+                      - message: an English (en) text is required
+                        rule: '''en'' in self'
+                      - message: supported locales are en and pt-BR
+                        rule: self.all(k, k in ['en', 'pt-BR'])
                     id:
                       description: id is referenced by Lesson.spec.unit.
                       maxLength: 63
                       pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
                       type: string
                     title:
+                      additionalProperties:
+                        type: string
                       description: title shown to learners.
-                      maxLength: 120
-                      minLength: 1
-                      type: string
+                      maxProperties: 8
+                      minProperties: 1
+                      type: object
+                      x-kubernetes-validations:
+                      - message: an English (en) text is required
+                        rule: '''en'' in self'
+                      - message: supported locales are en and pt-BR
+                        rule: self.all(k, k in ['en', 'pt-BR'])
                   required:
                   - id
                   - title

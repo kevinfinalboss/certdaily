@@ -31,6 +31,14 @@ const (
 	LevelAdvanced     Level = "advanced"
 )
 
+// LocalizedText maps a locale (en, pt-BR) to text shown to learners.
+// English is required and is the fallback when a locale is missing.
+// +kubebuilder:validation:MinProperties=1
+// +kubebuilder:validation:MaxProperties=8
+// +kubebuilder:validation:XValidation:rule="'en' in self",message="an English (en) text is required"
+// +kubebuilder:validation:XValidation:rule="self.all(k, k in ['en', 'pt-BR'])",message="supported locales are en and pt-BR"
+type LocalizedText map[string]string
+
 // Unit groups lessons inside a track. Units are shown in the order they are listed.
 type Unit struct {
 	// id is referenced by Lesson.spec.unit.
@@ -40,29 +48,34 @@ type Unit struct {
 	ID string `json:"id"`
 
 	// title shown to learners.
-	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:MaxLength=120
 	// +required
-	Title string `json:"title"`
+	Title LocalizedText `json:"title"`
 
 	// description shown under the unit title.
-	// +kubebuilder:validation:MaxLength=500
 	// +optional
-	Description string `json:"description,omitempty"`
+	Description LocalizedText `json:"description,omitempty"`
 }
 
 // TrackSpec defines the desired state of Track.
 type TrackSpec struct {
 	// title shown to learners.
-	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:MaxLength=120
 	// +required
-	Title string `json:"title"`
+	Title LocalizedText `json:"title"`
 
 	// description of what the learner gets out of this track.
-	// +kubebuilder:validation:MaxLength=1000
 	// +optional
-	Description string `json:"description,omitempty"`
+	Description LocalizedText `json:"description,omitempty"`
+
+	// locales the track promises to be fully translated into. The Lesson and
+	// Track controllers report missing translations for these locales.
+	// +kubebuilder:default={"en"}
+	// +kubebuilder:validation:MinItems=1
+	// +kubebuilder:validation:MaxItems=8
+	// +kubebuilder:validation:items:Enum=en;pt-BR
+	// +kubebuilder:validation:XValidation:rule="'en' in self",message="en is always required"
+	// +listType=set
+	// +optional
+	Locales []string `json:"locales,omitempty"`
 
 	// level is the target difficulty.
 	// +kubebuilder:default=beginner
@@ -111,10 +124,11 @@ type TrackStatus struct {
 
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
-// +kubebuilder:printcolumn:name="Title",type=string,JSONPath=`.spec.title`
+// +kubebuilder:printcolumn:name="Title",type=string,JSONPath=`.spec.title.en`
 // +kubebuilder:printcolumn:name="Level",type=string,JSONPath=`.spec.level`
 // +kubebuilder:printcolumn:name="Lessons",type=integer,JSONPath=`.status.lessonCount`
 // +kubebuilder:printcolumn:name="Ready",type=string,JSONPath=`.status.conditions[?(@.type=="Ready")].status`
+// +kubebuilder:printcolumn:name="Translated",type=string,JSONPath=`.status.conditions[?(@.type=="Translated")].status`
 
 // Track is a learning track (e.g. Docker, Linux) made of units and lessons.
 type Track struct {

@@ -51,9 +51,47 @@ var _ = Describe("Lesson Controller", func() {
 		DeferCleanup(cleanup, track)
 		Expect(reconcileReason(lesson)).To(Equal("UnitNotFound"))
 
-		track.Spec.Units = append(track.Spec.Units, contentv1alpha1.Unit{ID: "basics", Title: "Basics"})
+		track.Spec.Units = append(track.Spec.Units, contentv1alpha1.Unit{ID: "basics", Title: en("Basics")})
 		Expect(k8sClient.Update(ctx, track)).To(Succeed())
 		Expect(reconcileReason(lesson)).To(Equal("Valid"))
+	})
+
+	It("reports missing translations for the locales of the track", func() {
+		track := newTrack("linux", "shell")
+		track.Spec.Locales = []string{"en", "pt-BR"}
+		Expect(k8sClient.Create(ctx, track)).To(Succeed())
+		lesson := newLesson("pwd", "linux", "shell", 1)
+		lesson.Spec.Title["pt-BR"] = "Onde estou?"
+		Expect(k8sClient.Create(ctx, lesson)).To(Succeed())
+		DeferCleanup(cleanup, track, lesson)
+
+		Expect(reconcileReason(lesson)).To(Equal("Valid"))
+		var got contentv1alpha1.Lesson
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(lesson), &got)).To(Succeed())
+		cond := apimeta.FindStatusCondition(got.Status.Conditions, ConditionTranslated)
+		Expect(cond).NotTo(BeNil())
+		Expect(cond.Reason).To(Equal("MissingTranslations"))
+		Expect(cond.Message).To(Equal("pt-BR: exercises[q1].prompt"))
+
+		got.Spec.Exercises[0].Prompt["pt-BR"] = "Qual comando lista containers?"
+		Expect(k8sClient.Update(ctx, &got)).To(Succeed())
+		reconcileReason(&got)
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(lesson), &got)).To(Succeed())
+		Expect(apimeta.IsStatusConditionTrue(got.Status.Conditions, ConditionTranslated)).To(BeTrue())
+	})
+
+	It("requires English text and rejects unknown locales", func() {
+		noEnglish := newLesson("no-english", "git", "basics", 1)
+		noEnglish.Spec.Title = contentv1alpha1.LocalizedText{"pt-BR": "Sem inglês"}
+		err := k8sClient.Create(ctx, noEnglish)
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("an English (en) text is required"))
+
+		unknown := newLesson("unknown-locale", "git", "basics", 1)
+		unknown.Spec.Title["fr"] = "Bonjour"
+		err = k8sClient.Create(ctx, unknown)
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("supported locales are en and pt-BR"))
 	})
 
 	It("rejects exercises whose answer is out of range", func() {
@@ -69,7 +107,7 @@ var _ = Describe("Lesson Controller", func() {
 		lesson.Spec.Exercises[0] = contentv1alpha1.Exercise{
 			ID:           "b1",
 			Type:         contentv1alpha1.ExerciseBuild,
-			Prompt:       "Monte o comando",
+			Prompt:       en("Build the command"),
 			Tokens:       []string{"git", "commit"},
 			AnswerTokens: []string{"git", "push"},
 		}

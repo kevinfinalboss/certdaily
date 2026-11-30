@@ -30,6 +30,9 @@ spec:
     - jsonPath: .status.conditions[?(@.type=="Ready")].status
       name: Ready
       type: string
+    - jsonPath: .status.conditions[?(@.type=="Translated")].status
+      name: Translated
+      type: string
     name: v1alpha1
     schema:
       openAPIV3Schema:
@@ -86,10 +89,18 @@ spec:
                       maxLength: 2000
                       type: string
                     explanation:
+                      additionalProperties:
+                        type: string
                       description: explanation is shown after the learner answers.
                         Inline `code` in backticks is allowed.
-                      maxLength: 1000
-                      type: string
+                      maxProperties: 8
+                      minProperties: 1
+                      type: object
+                      x-kubernetes-validations:
+                      - message: an English (en) text is required
+                        rule: '''en'' in self'
+                      - message: supported locales are en and pt-BR
+                        rule: self.all(k, k in ['en', 'pt-BR'])
                     file:
                       description: file is the file name shown above the lines (bug).
                       maxLength: 120
@@ -108,17 +119,37 @@ spec:
                       maxItems: 40
                       type: array
                     options:
-                      description: options to choose from (choice, fill).
+                      description: |-
+                        options to choose from (choice, fill). Commands only need en, since
+                        learners in every locale see the English text when a translation is missing.
                       items:
-                        maxLength: 200
-                        type: string
+                        additionalProperties:
+                          type: string
+                        description: |-
+                          LocalizedText maps a locale (en, pt-BR) to text shown to learners.
+                          English is required and is the fallback when a locale is missing.
+                        maxProperties: 8
+                        minProperties: 1
+                        type: object
+                        x-kubernetes-validations:
+                        - message: an English (en) text is required
+                          rule: '''en'' in self'
+                        - message: supported locales are en and pt-BR
+                          rule: self.all(k, k in ['en', 'pt-BR'])
                       maxItems: 6
                       type: array
                     prompt:
+                      additionalProperties:
+                        type: string
                       description: prompt is the question or instruction.
-                      maxLength: 500
-                      minLength: 1
-                      type: string
+                      maxProperties: 8
+                      minProperties: 1
+                      type: object
+                      x-kubernetes-validations:
+                      - message: an English (en) text is required
+                        rule: '''en'' in self'
+                      - message: supported locales are en and pt-BR
+                        rule: self.all(k, k in ['en', 'pt-BR'])
                     tokens:
                       description: tokens offered in the word bank, including distractors
                         (build).
@@ -166,10 +197,17 @@ spec:
                 minimum: 1
                 type: integer
               title:
+                additionalProperties:
+                  type: string
                 description: title shown to learners.
-                maxLength: 120
-                minLength: 1
-                type: string
+                maxProperties: 8
+                minProperties: 1
+                type: object
+                x-kubernetes-validations:
+                - message: an English (en) text is required
+                  rule: '''en'' in self'
+                - message: supported locales are en and pt-BR
+                  rule: self.all(k, k in ['en', 'pt-BR'])
               trackRef:
                 description: trackRef is the Track this lesson belongs to.
                 properties:

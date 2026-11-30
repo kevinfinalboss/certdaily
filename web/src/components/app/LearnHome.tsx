@@ -2,7 +2,7 @@
 
 import { useI18n } from "@/i18n/I18nProvider";
 import { useApi, useLoad } from "@/lib/useApi";
-import { currentTrack, labsOf, useChosenTrack } from "@/lib/tracks";
+import { currentTrack, useChosenTrack } from "@/lib/tracks";
 import { useAppData } from "./AppData";
 import { ActivityPanel, ApiDown, BoardPanel, DailyJobsPanel, TodayPanel, UpsellPanel } from "./panels";
 import { TrackHeader, TrackPipeline } from "./TrackPipeline";
@@ -15,7 +15,6 @@ export function LearnHome() {
   const tracks = useLoad(() => api.tracks(), api);
   const activity = useLoad(() => api.activity(), api);
   const board = useLoad(() => api.leaderboard(), api);
-  const labs = useLoad(() => api.labs(), api);
   const chosen = useChosenTrack();
 
   const track = tracks.data ? currentTrack(tracks.data, chosen, activity.data) : undefined;
@@ -29,7 +28,6 @@ export function LearnHome() {
               tracks.reload();
               activity.reload();
               board.reload();
-              labs.reload();
               reloadMe();
             }}
           />
@@ -40,7 +38,7 @@ export function LearnHome() {
           <>
             <TrackSwitcher tracks={tracks.data} current={track} />
             <TrackHeader track={track} />
-            <TrackPipeline track={track} activity={activity.data} labs={labsOf(track, labs.data?.labs)} />
+            <TrackPipeline track={track} activity={activity.data} />
           </>
         )}
       </main>

@@ -80,3 +80,6 @@
   .sheet-inner .btn { width: 100%; }
   .rstats .stat b { font-size: 24px; }
 }
+
+.sheet-more { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 14px; color: var(--muted); margin-top: 4px; }
+.sheet-more a { color: inherit; font-weight: 600; text-underline-offset: 3px; }

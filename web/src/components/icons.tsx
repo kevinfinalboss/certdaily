@@ -44,6 +44,7 @@ const paths = {
   flask: <path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21.5h11.6a2 2 0 0 0 1.7-3L14 9V3M7 15h10" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
   layers: <path d="m12 3 9 5-9 5-9-5 9-5zM3 13l9 5 9-5" />,
+  book: <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5M8 7.5h8M8 11h6" />,
   soundOn: (
     <>
       <path d="M4 9v6h4l5 4V5L8 9H4z" />

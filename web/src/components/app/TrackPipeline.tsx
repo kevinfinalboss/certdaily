@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { Activity, LabSummary, Track } from "@/lib/api";
+import type { Activity, ConceptSummary, LabSummary, Track } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nProvider";
 import { localeTags } from "@/i18n/config";
 import { timeAgo } from "@/lib/format";
@@ -43,9 +43,49 @@ export function TrackHeader({ track, children }: { track: Track; children?: Reac
   );
 }
 
-/** A track as a CI pipeline: units are stages, lessons and labs are jobs. */
-export function TrackPipeline({ track, activity, labs }: { track: Track; activity: Activity | null; labs: LabSummary[] }) {
+function ConceptJob({ concept, first }: { concept: ConceptSummary; first: boolean }) {
   const { locale, t } = useI18n();
+  return (
+    <Link href={`/${locale}/man/${concept.name}`} className={`job doc ${concept.read ? "passed" : ""}`}>
+      <span className="st">
+        <Icon name={concept.read ? "check" : "book"} />
+      </span>
+      <span className="name">
+        <b>{concept.title}</b>
+        <span>
+          man {concept.name} · {t.tracks.minutes(concept.readingMinutes)}
+        </span>
+      </span>
+      <span className="right">{concept.read ? `✓ ${t.tracks.read}` : first ? t.tracks.readFirst : ""}</span>
+    </Link>
+  );
+}
+
+function LabJob({ lab }: { lab: LabSummary }) {
+  const { locale, t } = useI18n();
+  return (
+    <Link href={`/${locale}/labs`} className={`job lab ${lab.passed ? "passed" : ""}`}>
+      <span className="st">
+        <Icon name={lab.passed ? "check" : "term"} />
+      </span>
+      <span className="name">
+        <b>{lab.title}</b>
+        <span>
+          {lab.name} · ~{lab.minutes} min · +{lab.xp} xp
+        </span>
+      </span>
+      <span className="right">{lab.passed ? `✓ ${t.learn.passed}` : t.tracks.openLab}</span>
+    </Link>
+  );
+}
+
+/**
+ * A track as a CI pipeline: units are stages, and each stage runs its jobs in
+ * order: read the concepts, pass the lessons, then apply them in labs.
+ */
+export function TrackPipeline({ track, activity }: { track: Track; activity: Activity | null }) {
+  const { locale, t } = useI18n();
+  const labs = track.labs ?? [];
   const tag = localeTags[locale];
   const lessons = track.units.flatMap((u) => u.lessons);
   const next = lessons.find((l) => !l.completed)?.name;
@@ -68,6 +108,9 @@ export function TrackPipeline({ track, activity, labs }: { track: Track; activit
             </div>
             {unit.description && <p className="stage-desc">{unit.description}</p>}
             <div className="jobs">
+              {(unit.concepts ?? []).map((c, i) => (
+                <ConceptJob key={c.name} concept={c} first={i === 0 && !c.read && !done} />
+              ))}
               {unit.lessons.map((lesson) => {
                 const href = `/${locale}/lesson/${lesson.name}`;
                 const meta = (
@@ -116,6 +159,9 @@ export function TrackPipeline({ track, activity, labs }: { track: Track; activit
                   </div>
                 );
               })}
+              {(unit.labs ?? []).map((lab) => (
+                <LabJob key={lab.name} lab={lab} />
+              ))}
               <div className={`job release ${done ? "passed" : "queued"}`}>
                 <span className="st">
                   <Icon name={done ? "check" : "tag"} />
@@ -146,18 +192,7 @@ export function TrackPipeline({ track, activity, labs }: { track: Track; activit
           </div>
           <div className="jobs">
             {labs.map((lab) => (
-              <Link key={lab.name} href={`/${locale}/labs`} className={`job lab ${lab.passed ? "passed" : ""}`}>
-                <span className="st">
-                  <Icon name={lab.passed ? "check" : "term"} />
-                </span>
-                <span className="name">
-                  <b>{lab.title}</b>
-                  <span>
-                    {lab.name} · ~{lab.minutes} min · +{lab.xp} xp
-                  </span>
-                </span>
-                <span className="right">{lab.passed ? `✓ ${t.learn.passed}` : t.tracks.openLab}</span>
-              </Link>
+              <LabJob key={lab.name} lab={lab} />
             ))}
           </div>
         </div>

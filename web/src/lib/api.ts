@@ -13,17 +13,38 @@ export type Exercise = {
   lines?: string[];
 };
 
+export type Link = { name: string; title: string };
+
 export type Lesson = {
   name: string;
   title: string;
   track: string;
   unit: string;
+  concepts: Link[];
   exercises: Exercise[];
 };
 
 export type LessonSummary = { name: string; title: string; exerciseCount: number; completed: boolean };
-export type Unit = { id: string; title: string; description?: string; lessons: LessonSummary[] };
-export type Track = { name: string; title: string; description?: string; level: string; units: Unit[] };
+export type ConceptSummary = { name: string; title: string; summary: string; readingMinutes: number; read: boolean };
+export type Concept = ConceptSummary & {
+  body: string;
+  track: Link;
+  unit: Link;
+  related: ConceptSummary[];
+  lessons: LessonSummary[];
+  labs: LabSummary[];
+};
+/** A unit holds, in order, the concepts to read, the lessons to practice and the labs to apply them. */
+export type Unit = {
+  id: string;
+  title: string;
+  description?: string;
+  concepts: ConceptSummary[];
+  lessons: LessonSummary[];
+  labs: LabSummary[];
+};
+/** labs holds the labs of the track that are not placed in a unit. */
+export type Track = { name: string; title: string; description?: string; level: string; units: Unit[]; labs: LabSummary[] };
 
 export type Today = { xp: number; goalXp: number; lessons: number; labs: number };
 export type Me = {
@@ -79,6 +100,7 @@ export type LabSession = {
   checking: boolean;
   xp: number;
   xpAwarded?: number;
+  concepts: Link[];
 };
 
 export class ApiError extends Error {
@@ -121,6 +143,8 @@ export function apiFor(locale: string) {
         body: JSON.stringify({ exerciseId, ...submission }),
       }),
     complete: (attemptId: string) => call<Completion>(`/attempts/${attemptId}/complete`, locale, { method: "POST" }),
+    concept: (name: string) => call<Concept>(`/concepts/${encodeURIComponent(name)}`, locale),
+    readConcept: (name: string) => call<void>(`/concepts/${encodeURIComponent(name)}/read`, locale, { method: "POST" }),
     labs: () => call<{ labs: LabSummary[]; active: LabSession | null }>("/labs", locale),
     startLab: (lab: string) => call<LabSession>(`/labs/${encodeURIComponent(lab)}/sessions`, locale, { method: "POST" }),
     labSession: (id: string) => call<LabSession>(`/lab-sessions/${encodeURIComponent(id)}`, locale),

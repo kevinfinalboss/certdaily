@@ -11,11 +11,12 @@ import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 import { formatNumber } from "@/lib/format";
 import { AppDataProvider, useAppData } from "./AppData";
 
-type TabKey = "learn" | "tracks" | "review" | "labs" | "leaderboard" | "profile";
+type TabKey = "learn" | "tracks" | "man" | "review" | "labs" | "leaderboard" | "profile";
 
 const TABS: { key: TabKey; icon: IconName }[] = [
   { key: "learn", icon: "map" },
   { key: "tracks", icon: "layers" },
+  { key: "man", icon: "book" },
   { key: "review", icon: "review" },
   { key: "labs", icon: "term" },
   { key: "leaderboard", icon: "rank" },

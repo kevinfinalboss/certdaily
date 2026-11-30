@@ -50,3 +50,9 @@
   .lab-main { order: -1; }
   .lab-term, .lab-boot { min-height: 420px; }
 }
+
+.lab-refs { display: grid; gap: 4px; padding: 10px 12px; }
+.lab-refs a { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-radius: 8px; color: var(--ink); text-decoration: none; font-family: var(--font-mono); font-size: 14px; }
+.lab-refs a:hover { background: var(--sunken); color: var(--accent); }
+.lab-refs a span:last-child { margin-left: auto; color: var(--muted); }
+.lab-refs svg { width: 16px; height: 16px; fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }

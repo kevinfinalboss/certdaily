@@ -364,6 +364,17 @@ export function LessonPlayer({ lessonName }: { lessonName: string }) {
                   )}
                   <RichText text={feedback.solution.explanation} />
                 </p>
+                {lesson && lesson.concepts.length > 0 && (
+                  <p className="sheet-more">
+                    <span>{t.man.learnMore}</span>
+                    {lesson.concepts.map((c) => (
+                      // A new tab keeps the attempt running while the learner reads.
+                      <a key={c.name} href={`/${locale}/man/${c.name}`} target="_blank" rel="noreferrer">
+                        {c.title} ↗
+                      </a>
+                    ))}
+                  </p>
+                )}
               </div>
               <button className={`btn ${verdict}`} onClick={next} autoFocus>
                 <span>{t.lesson.continue}</span>

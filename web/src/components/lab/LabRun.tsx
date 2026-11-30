@@ -202,6 +202,24 @@ export function LabRun({ sessionId }: { sessionId: string }) {
             </div>
           </section>
 
+          {session && session.concepts.length > 0 && (
+            <section className="panel">
+              <div className="panel-head">
+                <h2>{t.man.references}</h2>
+              </div>
+              <div className="panel-body lab-refs">
+                {session.concepts.map((c) => (
+                  // A new tab keeps the terminal session open.
+                  <a key={c.name} href={`/${locale}/man/${c.name}`} target="_blank" rel="noreferrer">
+                    <Icon name="book" />
+                    <span>man {c.title}</span>
+                    <span aria-hidden="true">↗</span>
+                  </a>
+                ))}
+              </div>
+            </section>
+          )}
+
           <div className="lab-actions">
             <button className="btn" onClick={check} disabled={!usable || !!checking || busy !== null}>
               <span>{checking ? t.lab.checking : t.lab.check}</span>

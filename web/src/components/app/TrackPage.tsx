@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/I18nProvider";
 import { useApi, useLoad } from "@/lib/useApi";
-import { chooseTrack, currentTrack, labsOf, progressOf, useChosenTrack } from "@/lib/tracks";
+import { chooseTrack, currentTrack, progressOf, useChosenTrack } from "@/lib/tracks";
 import { ApiDown } from "./panels";
 import { TrackHeader, TrackPipeline } from "./TrackPipeline";
 
@@ -14,7 +14,6 @@ export function TrackPage({ name }: { name: string }) {
   const router = useRouter();
   const tracks = useLoad(() => api.tracks(), api);
   const activity = useLoad(() => api.activity(), api);
-  const labs = useLoad(() => api.labs(), api);
   const chosen = useChosenTrack();
 
   const track = tracks.data?.find((x) => x.name === name);
@@ -64,7 +63,7 @@ export function TrackPage({ name }: { name: string }) {
           </button>
         </div>
       </TrackHeader>
-      <TrackPipeline track={track} activity={activity.data} labs={labsOf(track, labs.data?.labs)} />
+      <TrackPipeline track={track} activity={activity.data} />
     </div>
   );
 }

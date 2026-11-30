@@ -19,7 +19,6 @@ export function TracksPage() {
   const router = useRouter();
   const tracks = useLoad(() => api.tracks(), api);
   const activity = useLoad(() => api.activity(), api);
-  const labs = useLoad(() => api.labs(), api);
   const chosen = useChosenTrack();
   const [level, setLevel] = useState<Level>("all");
 
@@ -67,7 +66,7 @@ export function TracksPage() {
             <div className="track-grid">
               {g.items.map((track) => {
                 const p = progressOf(track);
-                const trackLabs = labsOf(track, labs.data?.labs);
+                const trackLabs = labsOf(track);
                 const isCurrent = current?.name === track.name;
                 return (
                   <article key={track.name} className={`track-card ${isCurrent ? "current" : ""}`}>

@@ -16,8 +16,9 @@ export function progressOf(track: Track): TrackProgress {
   return { passed, total, pct: total ? Math.round((passed / total) * 100) : 0, status };
 }
 
-export function labsOf(track: Track, labs: LabSummary[] | undefined) {
-  return (labs ?? []).filter((l) => l.track === track.name);
+/** Every lab of the track, from its units and the ones not placed in a unit. */
+export function labsOf(track: Track): LabSummary[] {
+  return [...track.units.flatMap((u) => u.labs ?? []), ...(track.labs ?? [])];
 }
 
 let memory: string | null = null;

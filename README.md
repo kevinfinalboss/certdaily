@@ -1,58 +1,82 @@
 # CertDaily
 
-Plataforma de aprendizado diário para profissionais de tecnologia: lições curtas, gamificação e labs práticos, rodando nativamente em Kubernetes.
+Daily learning for tech professionals: short lessons, gamification and hands-on labs, built natively on Kubernetes. Available in English and Brazilian Portuguese.
 
-## Arquitetura
+## Architecture
 
-| Componente | Onde | O que faz |
+| Component | Where | What it does |
 |---|---|---|
-| **Operator** | `cmd/main.go`, `internal/controller/` | Reconcilia os CRDs de conteúdo. O `Track` monta o sumário ordenado das lições e o `Lesson` valida se trilha e unidade existem. |
-| **CRDs** | `api/content/v1alpha1/` | `Track` (trilha com unidades) e `Lesson` (exercícios). As regras de cada tipo de exercício são validadas com CEL no próprio API server. |
-| **API** | `cmd/api/`, `internal/httpapi/` | HTTP em `/api/v1`. Lê o conteúdo do cache do Kubernetes, corrige as respostas no servidor e grava XP, streak e progresso no Postgres. |
-| **Web** | `web/` | Next.js. Mapa da trilha e player de lições com animações. |
-| **Conteúdo** | `content/` | Trilhas e lições em YAML, aplicadas como CRDs no namespace `certdaily-content`. |
-| **Gateway** | `deploy/gateway/`, `deploy/dev/routes.yaml` | Envoy Gateway (Gateway API). `certdaily.localhost/api` vai para a API e o resto para o web. |
+| **Operator** | `cmd/main.go`, `internal/controller/` | Reconciles the content CRDs. `Track` builds the ordered syllabus of its lessons; `Lesson` checks that its track and unit exist. Both report missing translations in a `Translated` condition. |
+| **CRDs** | `api/content/v1alpha1/` | `Track` (units) and `Lesson` (exercises). Exercise rules and supported locales are validated with CEL by the API server. |
+| **API** | `cmd/api/`, `internal/httpapi/` | HTTP under `/api/v1`. Reads content from the Kubernetes cache, grades answers server side and stores XP, streaks and progress in Postgres. |
+| **Web** | `web/` | Next.js. Track map and animated lesson player under `/en/...` and `/pt-BR/...`. |
+| **Content** | `content/` | Tracks and lessons as YAML, applied as CRDs in the `certdaily-content` namespace. |
+| **Gateway** | `deploy/gateway/`, `deploy/dev/routes.yaml` | Envoy Gateway (Gateway API). `certdaily.localhost/api` goes to the API, everything else to the web app. |
 
-As respostas certas nunca saem da API: o front recebe só o enunciado e a correção acontece em `POST /api/v1/attempts/{id}/answers`.
+Correct answers never leave the API: the web app only gets the questions, and grading happens in `POST /api/v1/attempts/{id}/answers`.
 
-## Rodando localmente
+## Routes and languages
 
-Pré-requisitos: Docker, kind, kubectl, helm, Go 1.26+, Tilt, Node 24 + pnpm.
+| Route | Page |
+|---|---|
+| `/` | Redirects to the visitor's language (saved choice, then `Accept-Language`, then English) |
+| `/{locale}/learn` | Track map |
+| `/{locale}/lesson/{lesson}` | Lesson player |
+
+Locales are `en` and `pt-BR`. UI strings live in `web/src/i18n/dictionaries/`; the Portuguese dictionary is typed against the English one, so a missing key fails the build. The API takes `?locale=` and falls back to English.
+
+## Running locally
+
+Requirements: Docker, kind, kubectl, helm, Go 1.26+, Tilt, Node 24 and pnpm.
 
 ```sh
-make dev-cluster   # cria o cluster kind "certdaily" com Envoy Gateway (porta 80 do host)
-make dev           # sobe operator, API, Postgres, web e conteúdo com hot reload
+make dev-cluster   # creates the "certdaily" kind cluster with Envoy Gateway (host port 80)
+make dev           # runs operator, API, Postgres, web and content with hot reload
 ```
 
-Abra http://certdaily.localhost. A interface do Tilt fica em http://localhost:10350.
+Open http://certdaily.localhost. The Tilt UI is at http://localhost:10350.
 
-O `make dev-cluster` muda o contexto do kubectl para `kind-certdaily`, e o Tiltfile se recusa a rodar em qualquer outro contexto.
+`make dev-cluster` switches kubectl to the `kind-certdaily` context, and the Tiltfile refuses to run against any other context.
 
 ```sh
-make dev-down      # remove o que o Tilt subiu
-make dev-delete    # apaga o cluster
+make dev-down      # removes what Tilt deployed
+make dev-delete    # deletes the cluster
 ```
 
-## Escrevendo conteúdo
+## Writing content
 
-Cada lição é um arquivo em `content/<trilha>/`. Tipos de exercício:
+Each lesson is a file in `content/<track>/`. Learner-facing text is a map of locale to text. English is required:
 
-| `type` | Campos | Exemplo |
+```yaml
+prompt:
+  en: Which command lists the running containers?
+  pt-BR: Qual comando lista os containers em execução?
+options:
+  - en: docker ps          # commands only need English
+  - en: Neither, it is a range
+    pt-BR: Nenhuma, é um intervalo
+```
+
+Commands and code (`code`, `before`, `after`, `tokens`, `answerTokens`, `file`, `lines`) are plain strings and are the same in every language.
+
+| `type` | Fields | Use it for |
 |---|---|---|
-| `choice` | `options`, `answer`, `code` opcional | Múltipla escolha ou "qual o output?" |
-| `fill` | `before`, `after`, `options`, `answer` | Completar o comando |
-| `build` | `tokens`, `answerTokens` | Montar o comando com blocos |
-| `bug` | `file`, `lines`, `answer` | Tocar na linha com erro |
+| `choice` | `options`, `answer`, optional `code` | Multiple choice or "what is the output?" |
+| `fill` | `before`, `after`, `options`, `answer` | Completing a command |
+| `build` | `tokens`, `answerTokens` | Assembling a command from blocks |
+| `bug` | `file`, `lines`, `answer` | Tapping the broken line |
 
-Use crases em `prompt` e `explanation` para destacar código. Com o Tilt rodando, salvar um YAML em `content/` já aplica no cluster. Um YAML inválido é recusado pelo API server com a mensagem da regra que falhou.
+Use backticks in `prompt` and `explanation` to highlight code. With Tilt running, saving a YAML file in `content/` applies it to the cluster. Invalid YAML is rejected by the API server with the message of the rule that failed. To see what still needs translating:
 
 ```sh
 kubectl get tracks,lessons -n certdaily-content
+kubectl get lesson docker-first-commands -n certdaily-content \
+  -o jsonpath='{.status.conditions[?(@.type=="Translated")].message}'
 ```
 
-## Testes
+## Tests
 
 ```sh
-make test          # controllers (envtest), regras de pontuação/streak e correção
+make test          # controllers (envtest), scoring and streak rules, grading and localization
 cd web && pnpm lint && pnpm build
 ```

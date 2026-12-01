@@ -2,7 +2,7 @@ import { useId } from "react";
 import type { Locale } from "@/i18n/config";
 
 /** Flags drawn as SVG: Windows does not render flag emoji. English uses the US flag. */
-export function Flag({ locale, className = "flag" }: { locale: Locale; className?: string }) {
+export function Flag({ locale, className = "lang-flag" }: { locale: Locale; className?: string }) {
   const id = useId();
   return (
     <svg className={className} viewBox="0 0 30 20" aria-hidden="true" focusable="false">

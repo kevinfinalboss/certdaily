@@ -32,8 +32,10 @@
 .kicker::before { content: "//"; color: var(--muted); }
 
 .brand { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; font-family: var(--font-display); font-weight: 800; font-size: 22px; letter-spacing: -.03em; }
-.brand-mark { width: 28px; height: 28px; border-radius: 7px; background: var(--ink); color: var(--bg); display: grid; place-items: center; font-family: var(--font-mono); font-size: 13px; font-weight: 700; letter-spacing: -.04em; }
-.brand-mark i { font-style: normal; color: var(--t-green); animation: blink 1.2s steps(1) infinite; }
+.brand-mark { width: 28px; height: 28px; display: block; flex: none; }
+.brand-mark .bm-bg { fill: var(--mark-bg); stroke: var(--mark-edge); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.brand-mark .bm-c { fill: var(--mark-fg); }
+.brand-mark .bm-cur { fill: var(--t-green); animation: blink 1.2s steps(1) infinite; }
 
 /* Terminal */
 .term {

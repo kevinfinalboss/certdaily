@@ -56,6 +56,8 @@ spec:
               value: mailpit.certdaily.svc:1025
             - name: MAIL_FROM
               value: CertDaily <oi@certdaily.localhost>
+            - name: MAIL_REPLY_TO
+              value: CertDaily <suporte@certdaily.localhost>
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

@@ -11,6 +11,7 @@ secret_settings(disable_scrub=True)
 #   PUBLIC_HOST=dev.example.com   serve the site there through a Cloudflare Tunnel
 #   MAIL=resend                   send email through Resend instead of Mailpit (needs the resend Secret)
 #   MAIL_FROM=Name <a@b.com>      sender for Resend, from a domain verified there
+#   MAIL_REPLY_TO=Name <a@b.com>  where replies to our emails go
 def dev_settings():
     settings = {}
     for line in str(read_file('.dev.env', '')).splitlines():
@@ -26,11 +27,14 @@ MAIL = SETTINGS.get('MAIL', 'mailpit')
 if MAIL not in ['mailpit', 'resend']:
     fail('MAIL in .dev.env must be mailpit or resend, got %s' % MAIL)
 MAIL_FROM = SETTINGS.get('MAIL_FROM', 'CertDaily <oi@%s>' % (PUBLIC_HOST or 'certdaily.localhost'))
+MAIL_REPLY_TO = SETTINGS.get('MAIL_REPLY_TO', 'CertDaily <suporte@%s>' % (PUBLIC_HOST or 'certdaily.localhost'))
 
 MAILPIT_ENV = '''            - name: SMTP_ADDR
               value: mailpit.certdaily.svc:1025
             - name: MAIL_FROM
               value: CertDaily <oi@certdaily.localhost>
+            - name: MAIL_REPLY_TO
+              value: CertDaily <suporte@certdaily.localhost>
 '''
 RESEND_ENV = '''            - name: SMTP_ADDR
               value: smtp.resend.com:587
@@ -43,7 +47,9 @@ RESEND_ENV = '''            - name: SMTP_ADDR
                   key: api-key
             - name: MAIL_FROM
               value: "%s"
-''' % MAIL_FROM
+            - name: MAIL_REPLY_TO
+              value: "%s"
+''' % (MAIL_FROM, MAIL_REPLY_TO)
 PUBLIC_URL = 'https://' + PUBLIC_HOST if PUBLIC_HOST else 'http://certdaily.localhost'
 
 def dev_yaml(path):

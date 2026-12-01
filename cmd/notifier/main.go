@@ -84,6 +84,7 @@ func run(log *slog.Logger, args []string) error {
 			User:     os.Getenv("SMTP_USER"),
 			Password: os.Getenv("SMTP_PASSWORD"),
 			From:     env("MAIL_FROM", "CertDaily <oi@certdaily.localhost>"),
+			ReplyTo:  os.Getenv("MAIL_REPLY_TO"),
 		}
 		log.Info("Sending queued emails", "smtp", addr)
 		return n.Send(ctx)

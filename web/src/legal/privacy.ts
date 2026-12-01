@@ -1,6 +1,6 @@
 import { legal } from "./meta";
 
-const { controller, email, site } = legal;
+const { controller, privacyEmail: email, site } = legal;
 
 const ptBR = `
 Esta Política explica quais dados pessoais o CertDaily trata, por que, por quanto tempo, com quem eles são compartilhados e como você exerce seus direitos. Ela segue a Lei Geral de Proteção de Dados (Lei nº 13.709/2018, "LGPD") e o Marco Civil da Internet (Lei nº 12.965/2014).
@@ -15,7 +15,7 @@ Em resumo:
 
 O CertDaily (${site}) é mantido por **${controller}**, pessoa física, que é o **controlador** dos seus dados pessoais. Ou seja, é quem decide como e por que eles são tratados.
 
-O controlador também atua como **encarregado pelo tratamento de dados pessoais** (DPO). Para qualquer assunto sobre privacidade, fale com **${email}**.
+Como agente de tratamento de pequeno porte, o CertDaily não indica um encarregado pelo tratamento de dados pessoais (DPO), como permite a Resolução CD/ANPD nº 2/2022. Em vez disso, mantém um **canal de privacidade**: para qualquer assunto sobre seus dados e para exercer seus direitos, escreva para **${email}**.
 
 ## 2. Quais dados tratamos
 
@@ -63,7 +63,7 @@ Não coloque dados pessoais, senhas ou segredos reais dentro de um lab. Alguns l
 
 - **Endereço IP**: usamos o seu IP, apenas em memória, para limitar tentativas excessivas e evitar abusos. Ele não é gravado no nosso banco de dados.
 - **Registros técnicos (logs)**: os servidores registram, por pouco tempo, a rota acessada, o resultado e a duração de cada requisição. Eventos de login também registram o seu identificador interno. Usamos esses registros para manter o serviço funcionando e investigar falhas e abusos.
-- **Cloudflare**: a rede que entrega e protege o site trata o seu IP e dados da conexão (como navegador e país) para esse fim.
+- **Rede de entrega**: o fornecedor que entrega e protege o site trata o seu IP e dados da conexão (como navegador e país) para esse fim.
 
 ### 2.6 Pagamentos
 
@@ -110,20 +110,22 @@ Usamos apenas o necessário para o site funcionar:
 | \`__Host-cd_oauth\` (ou \`cd_oauth\`) | Protege o login com GitHub ou Google contra fraudes. Essencial. | 10 minutos |
 | \`NEXT_LOCALE\` | Lembra o idioma que você escolheu. | 1 ano |
 | Armazenamento local (\`localStorage\`) | Lembra a trilha que você está estudando. | Até você limpar os dados do navegador |
-| Cookies da Cloudflare (por exemplo, \`__cf_bm\`) | Segurança e proteção contra bots, definidos pela Cloudflare. | Curta duração |
+| Cookies de segurança da rede de entrega | Proteção contra bots e abusos, definidos pelo fornecedor da rede. | Curta duração |
 
 Não usamos cookies de publicidade nem de análise de terceiros. Se você bloquear os cookies essenciais, não conseguirá ficar conectado.
 
 ## 7. Com quem compartilhamos
 
-Não vendemos nem alugamos dados pessoais. Compartilhamos apenas com fornecedores que nos ajudam a operar o serviço (os **operadores**), na medida do necessário e sob obrigação de proteção:
+Não vendemos nem alugamos dados pessoais. Compartilhamos apenas com fornecedores que nos ajudam a operar o serviço (os **operadores**), na medida do necessário e sob obrigação de proteção. São estas as categorias:
 
-| Fornecedor | O que faz | Onde |
+| Categoria | O que faz | Onde |
 |---|---|---|
-| Cloudflare, Inc. | Rede de entrega, DNS e proteção do site | Estados Unidos e rede global |
-| Resend | Envio de e-mails | Estados Unidos |
-| Provedor de hospedagem | Servidores onde o CertDaily e o banco de dados rodam | Informado aqui quando definido |
-| Provedor de pagamentos | Cobranças, quando os planos pagos existirem | Informado aqui quando definido |
+| Rede de entrega e DNS | Entrega o site, resolve o domínio e o protege contra ataques | Estados Unidos e rede global |
+| Envio de e-mail | Envia os e-mails da plataforma | Estados Unidos |
+| Hospedagem | Servidores onde o CertDaily e o banco de dados rodam | Brasil ou exterior |
+| Pagamentos | Processa as cobranças, quando os planos pagos existirem | Conforme o provedor |
+
+Se você quiser saber quais empresas estão em uso em cada categoria, peça pelo canal de privacidade e informaremos, como garante o art. 18, VII, da LGPD.
 
 **GitHub e Google** só participam se você escolher entrar com eles. Nesse caso, a troca de dados com eles também segue as políticas de privacidade de cada um.
 
@@ -226,7 +228,7 @@ In short:
 
 CertDaily (${site}) is run by **${controller}**, an individual, who is the **controller** of your personal data: the person who decides how and why it is processed.
 
-The controller also acts as the **data protection officer** (encarregado). For anything about privacy, write to **${email}**.
+As a small processing agent, CertDaily does not appoint a data protection officer (DPO), as ANPD Resolution 2/2022 allows. Instead it keeps a **privacy channel**: for anything about your data and to exercise your rights, write to **${email}**.
 
 ## 2. What data we process
 
@@ -274,7 +276,7 @@ Do not put personal data, passwords or real secrets in a lab. Some labs have a p
 
 - **IP address**: we use your IP, in memory only, to limit excessive attempts and prevent abuse. It is not written to our database.
 - **Logs**: our servers briefly record the route, result and duration of each request. Sign-in events also record your internal identifier. We use these records to keep the service running and to investigate failures and abuse.
-- **Cloudflare**: the network that delivers and protects the site processes your IP and connection data (such as browser and country) for that purpose.
+- **Delivery network**: the provider that delivers and protects the site processes your IP and connection data (such as browser and country) for that purpose.
 
 ### 2.6 Payments
 
@@ -321,20 +323,22 @@ We only use what the site needs to work:
 | \`__Host-cd_oauth\` (or \`cd_oauth\`) | Protects signing in with GitHub or Google from fraud. Essential. | 10 minutes |
 | \`NEXT_LOCALE\` | Remembers the language you chose. | 1 year |
 | Local storage (\`localStorage\`) | Remembers the track you are studying. | Until you clear your browser data |
-| Cloudflare cookies (such as \`__cf_bm\`) | Security and bot protection, set by Cloudflare. | Short-lived |
+| Delivery network security cookies | Protection against bots and abuse, set by the network provider. | Short-lived |
 
 We use no third-party advertising or analytics cookies. If you block the essential cookies, you cannot stay signed in.
 
 ## 7. Who we share data with
 
-We do not sell or rent personal data. We share it only with providers that help us run the service (**processors**), as far as needed and under a duty to protect it:
+We do not sell or rent personal data. We share it only with providers that help us run the service (**processors**), as far as needed and under a duty to protect it. These are the categories:
 
-| Provider | What it does | Where |
+| Category | What it does | Where |
 |---|---|---|
-| Cloudflare, Inc. | Delivery network, DNS and site protection | United States and global network |
-| Resend | Sending email | United States |
-| Hosting provider | Servers that run CertDaily and its database | Listed here once chosen |
-| Payment provider | Charges, once paid plans exist | Listed here once chosen |
+| Delivery network and DNS | Delivers the site, resolves the domain and protects it from attacks | United States and global network |
+| Email delivery | Sends the platform's emails | United States |
+| Hosting | Servers that run CertDaily and its database | Brazil or abroad |
+| Payments | Processes charges, once paid plans exist | Depends on the provider |
+
+If you want to know which companies are in use in each category, ask through the privacy channel and we will tell you, as art. 18, VII, of the LGPD guarantees.
 
 **GitHub and Google** take part only if you choose to sign in with them. The exchange of data with them is then also governed by their own privacy policies.
 

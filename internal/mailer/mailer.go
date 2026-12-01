@@ -43,6 +43,8 @@ type SMTP struct {
 	User     string
 	Password string
 	From     string // "CertDaily <oi@example.com>"
+	// ReplyTo, when set, is where replies go, such as a support address.
+	ReplyTo string
 }
 
 func (s SMTP) Send(ctx context.Context, m Message) error {
@@ -62,6 +64,13 @@ func (s SMTP) Send(ctx context.Context, m Message) error {
 			return fmt.Errorf("invalid header %q", k)
 		}
 	}
+	if s.ReplyTo != "" {
+		reply, err := mail.ParseAddress(s.ReplyTo)
+		if err != nil {
+			return fmt.Errorf("mail reply-to: %w", err)
+		}
+		m.Headers = withHeader(m.Headers, "Reply-To", reply.String())
+	}
 	body, err := build(from, to, m)
 	if err != nil {
 		return err
@@ -79,6 +88,16 @@ func (s SMTP) Send(ctx context.Context, m Message) error {
 	case <-ctx.Done():
 		return ctx.Err()
 	}
+}
+
+// withHeader returns a copy of headers with one more header.
+func withHeader(headers map[string]string, key, value string) map[string]string {
+	out := make(map[string]string, len(headers)+1)
+	for k, v := range headers {
+		out[k] = v
+	}
+	out[key] = value
+	return out
 }
 
 func build(from, to *mail.Address, m Message) ([]byte, error) {

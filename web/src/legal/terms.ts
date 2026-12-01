@@ -1,6 +1,6 @@
 import { legal } from "./meta";
 
-const { controller, email, site } = legal;
+const { controller, supportEmail: email, site } = legal;
 
 const ptBR = `
 Estes Termos de Uso regem o uso do CertDaily (${site}). Ao criar uma conta, entrar como visitante ou usar o serviço de qualquer forma, você concorda com eles e com a [Política de Privacidade](/pt-br/privacy). Se não concordar, não use o CertDaily.

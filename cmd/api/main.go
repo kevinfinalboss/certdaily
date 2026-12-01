@@ -171,6 +171,7 @@ func authConfig(log *slog.Logger) (httpapi.Auth, error) {
 			User:     os.Getenv("SMTP_USER"),
 			Password: os.Getenv("SMTP_PASSWORD"),
 			From:     env("MAIL_FROM", "CertDaily <oi@certdaily.localhost>"),
+			ReplyTo:  os.Getenv("MAIL_REPLY_TO"),
 		}
 	} else {
 		if a.Cookies.Secure {

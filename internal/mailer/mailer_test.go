@@ -29,3 +29,14 @@ func TestBuildAddsHeadersAndRejectsInjection(t *testing.T) {
 		t.Fatalf("header injection: %v", err)
 	}
 }
+
+func TestReplyToIsValidated(t *testing.T) {
+	err := SMTP{Addr: "127.0.0.1:1", From: "x@y.z", ReplyTo: "not an address"}.Send(t.Context(), Message{To: "a@b.c", Subject: "s"})
+	if err == nil || !strings.Contains(err.Error(), "reply-to") {
+		t.Fatalf("bad reply-to: %v", err)
+	}
+	h := withHeader(map[string]string{"A": "1"}, "Reply-To", "CertDaily <suporte@certdaily.test>")
+	if h["A"] != "1" || h["Reply-To"] == "" {
+		t.Fatalf("headers %v", h)
+	}
+}

@@ -85,6 +85,8 @@ spec:
               value: mailpit.certdaily.svc:1025
             - name: MAIL_FROM
               value: CertDaily <oi@certdaily.localhost>
+            - name: MAIL_REPLY_TO
+              value: CertDaily <suporte@certdaily.localhost>
           # GITHUB_CLIENT_ID/SECRET and GOOGLE_CLIENT_ID/SECRET, when the oauth Secret exists (see README).
           envFrom:
             - secretRef:

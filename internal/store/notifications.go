@@ -310,3 +310,14 @@ type LessonCount struct {
 	Lesson string
 	Count  int
 }
+
+// EmailRetention is how long sent and failed emails are kept, as the privacy policy says.
+const EmailRetention = 90 * 24 * time.Hour
+
+// PurgeEmails deletes sent and failed emails older than EmailRetention.
+func (s *Store) PurgeEmails(ctx context.Context) (int64, error) {
+	tag, err := s.pool.Exec(ctx, `
+		DELETE FROM email_outbox WHERE status IN ('sent', 'failed') AND updated_at < now() - make_interval(secs => $1)`,
+		EmailRetention.Seconds())
+	return tag.RowsAffected(), err
+}

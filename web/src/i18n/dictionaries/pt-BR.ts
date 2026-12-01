@@ -424,7 +424,7 @@ const ptBR: Dictionary = {
     sent: (email: string) => `Enviamos um link de acesso para ${email}. Ele funciona uma vez e expira em 15 minutos.`,
     useAnother: "Usar outro e-mail",
     guestNote: "Seu progresso como visitante vai para a sua conta.",
-    terms: "Ao entrar, você concorda com os Termos e a Política de privacidade.",
+    terms: ["Ao entrar, você concorda com os ", "Termos de Uso", " e a ", "Política de Privacidade", "."],
     verifying: "Entrando…",
     verifyFailed: "Este link de acesso é inválido ou expirou.",
     tryAgain: "Pedir um novo link",
@@ -472,6 +472,13 @@ const ptBR: Dictionary = {
     unsubDone: "Pronto. Você não vai mais receber esses e-mails.",
     unsubFailed: "Este link de descadastro é inválido. Gerencie seus e-mails no perfil.",
     manage: "Gerenciar e-mails",
+  },
+  legal: {
+    termsTitle: "Termos de Uso",
+    privacyTitle: "Política de Privacidade",
+    contents: "Conteúdo",
+    effective: (date) => `Em vigor desde ${date}.`,
+    translationNote: "",
   },
   notFound: { title: "404: página não encontrada", text: "Essa rota não existe.", home: "Voltar ao início" },
 };

@@ -264,9 +264,19 @@ func (n *Notifier) week(ctx context.Context, userID string, l emails.Locale, bef
 	return w, nil
 }
 
-// Send sends queued emails until ctx is done.
+// Send sends queued emails until ctx is done. Once an hour it also deletes
+// old sent emails, which are kept for store.EmailRetention.
 func (n *Notifier) Send(ctx context.Context) error {
+	var purged time.Time
 	for {
+		if time.Since(purged) > time.Hour {
+			if gone, err := n.Store.PurgeEmails(ctx); err != nil {
+				n.Log.Error("Could not delete old emails", "err", err)
+			} else if gone > 0 {
+				n.Log.Info("Deleted old emails", "count", gone)
+			}
+			purged = time.Now()
+		}
 		sent, err := n.SendOnce(ctx, 10)
 		if err != nil {
 			n.Log.Error("Could not read the email queue", "err", err)

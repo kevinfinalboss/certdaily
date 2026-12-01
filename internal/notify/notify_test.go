@@ -264,3 +264,27 @@ func TestFailedSendsAreRetried(t *testing.T) {
 		t.Fatalf("retry: %d sent=%d", n, len(e.mail.sent))
 	}
 }
+
+func TestOldEmailsArePurged(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	e.user(t, "ana", true, 4, "2026-11-02")
+	e.user(t, "bia", true, 4, "2026-11-02")
+	for _, u := range []string{"ana", "bia"} {
+		if err := e.n.Welcome(ctx, u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := e.n.SendOnce(ctx, 10); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.db.Exec(ctx, `UPDATE email_outbox SET updated_at = now() - interval '91 days' WHERE user_id = 'ana'`); err != nil {
+		t.Fatal(err)
+	}
+	if gone, err := e.n.Store.PurgeEmails(ctx); err != nil || gone != 1 {
+		t.Fatalf("purged %d %v", gone, err)
+	}
+	if got := e.queued(t); len(got) != 1 || got["bia"] == "" {
+		t.Fatalf("left %v", got)
+	}
+}

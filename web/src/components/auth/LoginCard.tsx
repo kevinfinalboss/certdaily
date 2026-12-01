@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useI18n } from "@/i18n/I18nProvider";
 import { localeTags } from "@/i18n/config";
@@ -114,7 +115,13 @@ export function LoginCard() {
         </button>
       </form>
       <p className="auth-fine">{a.guestNote}</p>
-      <p className="auth-fine">{a.terms}</p>
+      <p className="auth-fine">
+        {a.terms[0]}
+        <Link href={`/${locale}/terms`}>{a.terms[1]}</Link>
+        {a.terms[2]}
+        <Link href={`/${locale}/privacy`}>{a.terms[3]}</Link>
+        {a.terms[4]}
+      </p>
     </div>
   );
 }

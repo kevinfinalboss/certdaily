@@ -12,8 +12,8 @@ export function SiteFooter({ locale, t }: { locale: Locale; t: Dictionary }) {
         <nav aria-label="Footer">
           <Link href={`${home}#how`}>{t.nav.how}</Link>
           <Link href={`${home}/pricing`}>{t.nav.pricing}</Link>
-          <span>{t.nav.terms}</span>
-          <span>{t.nav.privacy}</span>
+          <Link href={`${home}/terms`}>{t.nav.terms}</Link>
+          <Link href={`${home}/privacy`}>{t.nav.privacy}</Link>
           <LocaleSwitcher />
         </nav>
       </div>

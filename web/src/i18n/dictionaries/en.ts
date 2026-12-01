@@ -435,7 +435,7 @@ const en = {
     sent: (email: string) => `We sent a sign-in link to ${email}. It works once and expires in 15 minutes.`,
     useAnother: "Use another email",
     guestNote: "Your guest progress moves to your account.",
-    terms: "By signing in you agree to the Terms and the Privacy policy.",
+    terms: ["By signing in you agree to the ", "Terms of Use", " and the ", "Privacy Policy", "."] as [string, string, string, string, string],
     verifying: "Signing you in…",
     verifyFailed: "This sign-in link is invalid or has expired.",
     tryAgain: "Get a new link",
@@ -483,6 +483,13 @@ const en = {
     unsubDone: "Done. You will not get these emails anymore.",
     unsubFailed: "This unsubscribe link is invalid. Manage your emails in your profile.",
     manage: "Manage emails",
+  },
+  legal: {
+    termsTitle: "Terms of Use",
+    privacyTitle: "Privacy Policy",
+    contents: "Contents",
+    effective: (date: string) => `In force since ${date}.`,
+    translationNote: "This English version is provided for convenience. If it differs from the Portuguese version, the Portuguese version prevails.",
   },
   notFound: { title: "404: page not found", text: "This route does not exist.", home: "Back to the start" },
 };

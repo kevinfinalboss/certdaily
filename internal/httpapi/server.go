@@ -16,6 +16,7 @@ import (
 
 	"github.com/doublekt-corporate/certdaily/internal/catalog"
 	"github.com/doublekt-corporate/certdaily/internal/learning"
+	"github.com/doublekt-corporate/certdaily/internal/notify"
 	"github.com/doublekt-corporate/certdaily/internal/store"
 )
 
@@ -27,6 +28,8 @@ type Server struct {
 	LabsNamespace string
 	Location      *time.Location
 	Auth          Auth
+	// Notifier queues emails such as the welcome email. Optional.
+	Notifier *notify.Notifier
 	// Media holds the files concepts show, served under /api/v1/media.
 	Media fs.FS
 	Now   func() time.Time
@@ -51,6 +54,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/auth/logout", s.logout)
 	mux.HandleFunc("GET /api/v1/me", s.withUser(s.me))
 	mux.HandleFunc("PATCH /api/v1/me", s.withAccount(s.updateMe))
+	mux.HandleFunc("GET /api/v1/me/emails", s.withAccount(s.emailPrefs))
+	mux.HandleFunc("PUT /api/v1/me/emails", s.withAccount(s.setEmailPrefs))
+	mux.HandleFunc("POST /api/v1/emails/unsubscribe", s.unsubscribe)
 	mux.HandleFunc("GET /api/v1/me/activity", s.withUser(s.activity))
 	mux.HandleFunc("GET /api/v1/leaderboard", s.withUser(s.leaderboard))
 	mux.HandleFunc("GET /api/v1/labs", s.withUser(s.labs))
@@ -123,6 +129,13 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.fail(w, r, err)
 		return
+	}
+	// Emails go out in the language of the site the learner last opened.
+	if loc := urlLocale(locale(r)); loc != u.Locale {
+		if err := s.Store.SetLocale(ctx, u.ID, loc); err != nil {
+			s.fail(w, r, err)
+			return
+		}
 	}
 	start := s.startOfToday()
 	days, err := s.Store.XPByDay(ctx, u.ID, start, s.Location)

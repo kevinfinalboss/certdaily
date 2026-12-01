@@ -79,10 +79,12 @@ spec:
             # Envoy Gateway appends the client address to X-Forwarded-For.
             - name: TRUST_PROXY
               value: "true"
+            - name: CLIENT_IP_HEADER
+              value: CF-Connecting-IP
             - name: SMTP_ADDR
               value: mailpit.certdaily.svc:1025
             - name: MAIL_FROM
-              value: CertDaily <no-reply@certdaily.localhost>
+              value: CertDaily <oi@certdaily.localhost>
           # GITHUB_CLIENT_ID/SECRET and GOOGLE_CLIENT_ID/SECRET, when the oauth Secret exists (see README).
           envFrom:
             - secretRef:

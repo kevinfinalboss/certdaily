@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useI18n } from "@/i18n/I18nProvider";
+import { localeTags } from "@/i18n/config";
 import { auth, safeNext } from "@/lib/api";
 
 /**
@@ -22,7 +23,7 @@ export function VerifyLink() {
     if (started.current || !token) return;
     started.current = true;
     const next = safeNext(params.get("next"), `/${locale}/learn`);
-    auth.verifyLink(token).then(
+    auth.verifyLink(token, localeTags[locale]).then(
       () => window.location.replace(next),
       () => setRejected(true),
     );

@@ -30,6 +30,8 @@ spec:
           env:
             - name: WATCHPACK_POLLING
               value: "true"
+            - name: ALLOWED_DEV_ORIGINS
+              value: "certdaily.localhost"
           ports:
             - containerPort: 3000
           readinessProbe:

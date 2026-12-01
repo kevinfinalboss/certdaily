@@ -7,6 +7,58 @@ if k8s_context() != CONTEXT:
 # Dev-only credentials; scrubbing would hide every occurrence of "certdaily" in the logs.
 secret_settings(disable_scrub=True)
 
+# Optional local settings in .dev.env (not committed), one KEY=value per line:
+#   PUBLIC_HOST=dev.example.com   serve the site there through a Cloudflare Tunnel
+#   MAIL=resend                   send email through Resend instead of Mailpit (needs the resend Secret)
+#   MAIL_FROM=Name <a@b.com>      sender for Resend, from a domain verified there
+def dev_settings():
+    settings = {}
+    for line in str(read_file('.dev.env', '')).splitlines():
+        line = line.strip()
+        if line and not line.startswith('#') and '=' in line:
+            key, value = line.split('=', 1)
+            settings[key.strip()] = value.strip()
+    return settings
+
+SETTINGS = dev_settings()
+PUBLIC_HOST = SETTINGS.get('PUBLIC_HOST', '')
+MAIL = SETTINGS.get('MAIL', 'mailpit')
+if MAIL not in ['mailpit', 'resend']:
+    fail('MAIL in .dev.env must be mailpit or resend, got %s' % MAIL)
+MAIL_FROM = SETTINGS.get('MAIL_FROM', 'CertDaily <oi@%s>' % (PUBLIC_HOST or 'certdaily.localhost'))
+
+MAILPIT_ENV = '''            - name: SMTP_ADDR
+              value: mailpit.certdaily.svc:1025
+            - name: MAIL_FROM
+              value: CertDaily <oi@certdaily.localhost>
+'''
+RESEND_ENV = '''            - name: SMTP_ADDR
+              value: smtp.resend.com:587
+            - name: SMTP_USER
+              value: resend
+            - name: SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: resend
+                  key: api-key
+            - name: MAIL_FROM
+              value: "%s"
+''' % MAIL_FROM
+PUBLIC_URL = 'https://' + PUBLIC_HOST if PUBLIC_HOST else 'http://certdaily.localhost'
+
+def dev_yaml(path):
+    """Applies a dev manifest, pointed at PUBLIC_HOST when the tunnel is on."""
+    text = str(read_file(path))
+    if PUBLIC_HOST:
+        text = text.replace('value: http://certdaily.localhost', 'value: ' + PUBLIC_URL)
+        text = text.replace('hostnames: ["certdaily.localhost"]', 'hostnames: ["certdaily.localhost", "%s"]' % PUBLIC_HOST)
+        text = text.replace('value: "certdaily.localhost"', 'value: "certdaily.localhost,%s"' % PUBLIC_HOST)
+    if MAIL == 'resend' and (path.endswith('/api.yaml') or path.endswith('/notifier.yaml')):
+        if MAILPIT_ENV not in text:
+            fail('MAIL=resend: the Mailpit settings in %s changed; update MAILPIT_ENV in the Tiltfile' % path)
+        text = text.replace(MAILPIT_ENV, RESEND_ENV)
+    k8s_yaml(blob(text))
+
 GO_DEPS = ['go.mod', 'go.sum', 'api', 'cmd', 'internal', 'content/embed.go', 'content/media']
 
 # --- CRDs, generated from api/ ---
@@ -76,8 +128,27 @@ docker_build(
     build_args={'BINARY': 'api'},
     only=['api'],
 )
-k8s_yaml('deploy/dev/api.yaml')
+dev_yaml('deploy/dev/api.yaml')
 k8s_resource('api', resource_deps=['postgres', 'mailpit', 'api-build', 'content'], labels=['backend'])
+
+# --- Notifier: sends the email queue; CronJobs queue reminders and reports ---
+local_resource(
+    'notifier-build',
+    cmd='CGO_ENABLED=0 GOOS=linux go build -o bin/dev/notifier ./cmd/notifier',
+    deps=GO_DEPS,
+    labels=['notifications'],
+)
+docker_build(
+    'certdaily-notifier',
+    'bin/dev',
+    dockerfile='deploy/docker/go-binary.Dockerfile',
+    build_args={'BINARY': 'notifier'},
+    only=['notifier'],
+)
+dev_yaml('deploy/dev/notifier.yaml')
+k8s_resource('notifier', resource_deps=['postgres', 'mailpit', 'notifier-build'], labels=['notifications'])
+for job in ['streak-risk', 'streak-lost', 'review-due', 'weekly']:
+    k8s_resource('notify-' + job, resource_deps=['notifier-build'], labels=['notifications'])
 
 # --- Terminal gateway ---
 local_resource(
@@ -93,7 +164,7 @@ docker_build(
     build_args={'BINARY': 'terminal-gateway'},
     only=['terminal-gateway'],
 )
-k8s_yaml('deploy/dev/terminal-gateway.yaml')
+dev_yaml('deploy/dev/terminal-gateway.yaml')
 k8s_resource('terminal-gateway', resource_deps=['postgres', 'terminal-build'], labels=['labs'])
 
 # --- Web ---
@@ -107,8 +178,13 @@ docker_build(
         sync('web', '/app'),
     ],
 )
-k8s_yaml('deploy/dev/web.yaml')
-k8s_resource('web', labels=['frontend'], links=[link('http://certdaily.localhost', 'CertDaily')])
+dev_yaml('deploy/dev/web.yaml')
+k8s_resource('web', labels=['frontend'], links=[link(PUBLIC_URL, 'CertDaily')])
 
 # --- Gateway routes ---
-k8s_yaml('deploy/dev/routes.yaml')
+dev_yaml('deploy/dev/routes.yaml')
+
+# --- Cloudflare Tunnel, when PUBLIC_HOST is set ---
+if PUBLIC_HOST:
+    k8s_yaml('deploy/dev/tunnel.yaml')
+    k8s_resource('cloudflared', labels=['platform'], links=[link(PUBLIC_URL, PUBLIC_HOST)])

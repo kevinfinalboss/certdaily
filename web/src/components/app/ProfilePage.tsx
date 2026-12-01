@@ -12,6 +12,7 @@ import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 import { useAppData } from "./AppData";
 import { ApiDown } from "./panels";
 import { AccountPanel } from "./AccountPanel";
+import { EmailPrefsPanel } from "./EmailPrefsPanel";
 
 export function ProfilePage() {
   const { locale, t } = useI18n();
@@ -36,6 +37,7 @@ export function ProfilePage() {
         <p>{p.lede}</p>
       </div>
       <AccountPanel />
+      <EmailPrefsPanel />
       <div className="profile-lang">
         <span className="mono">{t.language.label}</span>
         <Suspense fallback={null}>

@@ -166,10 +166,21 @@ export const auth = {
   providers: () => request<{ providers: string[] }>("/api/v1/auth/providers").then((r) => r.providers),
   requestLink: (email: string, next: string, locale: string) =>
     request<void>("/api/v1/auth/email", { method: "POST", body: JSON.stringify({ email, next, locale }) }),
-  verifyLink: (token: string) => request<void>("/api/v1/auth/email/verify", { method: "POST", body: JSON.stringify({ token }) }),
+  verifyLink: (token: string, locale: string) =>
+    request<void>("/api/v1/auth/email/verify", { method: "POST", body: JSON.stringify({ token, locale }) }),
   logout: () => request<void>("/api/v1/auth/logout", { method: "POST" }),
   /** Where the provider button sends the browser. */
   startUrl: (provider: string, next: string) => `/api/v1/auth/${encodeURIComponent(provider)}/start?next=${encodeURIComponent(next)}`,
+};
+
+/** Optional emails a learner can turn off. All are on by default. */
+export type EmailPrefs = { streakRisk: boolean; streakLost: boolean; weekly: boolean; reviewDue: boolean };
+export type EmailKind = "streak_risk" | "streak_lost" | "weekly" | "review_due";
+
+export const emailLinks = {
+  /** Turns off one optional email, or all of them without a kind, with the token from an email. */
+  unsubscribe: (token: string, kind?: string) =>
+    request<void>(`/api/v1/emails/unsubscribe?${new URLSearchParams({ token, ...(kind ? { kind } : {}) })}`, { method: "POST" }),
 };
 
 /** Keeps a redirect after sign-in on this site, like the API does. */
@@ -183,6 +194,8 @@ export function apiFor(locale: string) {
   return {
     me: () => call<Me>("/me", locale),
     rename: (name: string) => call<Me>("/me", locale, { method: "PATCH", body: JSON.stringify({ name }) }),
+    emailPrefs: () => call<EmailPrefs>("/me/emails", locale),
+    setEmailPrefs: (p: EmailPrefs) => call<EmailPrefs>("/me/emails", locale, { method: "PUT", body: JSON.stringify(p) }),
     activity: () => call<Activity>("/me/activity", locale),
     leaderboard: () => call<Leaderboard>("/leaderboard", locale),
     tracks: () => call<{ tracks: Track[] }>("/tracks", locale).then((r) => r.tracks),

@@ -55,6 +55,27 @@ make dev-down      # removes what Tilt deployed
 make dev-delete    # deletes the cluster
 ```
 
+### Public URL through a Cloudflare Tunnel
+
+To reach the dev environment from the internet over HTTPS (for OAuth callbacks, phones and testers):
+
+1. In the Cloudflare dashboard (Zero Trust, Networks, Tunnels) create a `cloudflared` tunnel and add a public hostname, such as `dev.certdaily.com`, with service `http://certdaily-gateway.envoy-gateway-system.svc:80`.
+2. Store the tunnel token in the cluster:
+   ```sh
+   kubectl -n certdaily create secret generic cloudflared --from-literal=token=<tunnel token>
+   ```
+3. Create `.dev.env` (not committed) with `PUBLIC_HOST=dev.certdaily.com`. Tilt reloads, deploys `cloudflared` and points sign-in links, OAuth callbacks and secure cookies at `https://dev.certdaily.com`.
+
+To send real email through [Resend](https://resend.com) instead of Mailpit, verify the sending domain in Resend, store the API key and add `MAIL=resend` (and optionally `MAIL_FROM="CertDaily <oi@your.domain>"`) to `.dev.env`:
+
+```sh
+kubectl -n certdaily create secret generic resend --from-literal=api-key=<re_... key>
+```
+
+The API then uses Resend's SMTP endpoint, `smtp.resend.com:587` with STARTTLS.
+
+Lab previews stay on `*.labs.certdaily.localhost`: a second-level wildcard such as `*.labs.dev.certdaily.com` is not covered by Cloudflare's free certificate. Anything reachable through the tunnel is public while it runs, including the Next.js dev server.
+
 ### Troubleshooting on WSL
 
 If Tilt logs show `too many open files` or the web pod restarts with `No file descriptors available`, the kernel ran out of inotify instances (WSL defaults to 128). Raise the limit:
@@ -114,6 +135,21 @@ kubectl -n certdaily create secret generic oauth \
   --from-literal=GITHUB_CLIENT_ID=... --from-literal=GITHUB_CLIENT_SECRET=...
 kubectl -n certdaily rollout restart deployment/api
 ```
+
+## Emails and reminders
+
+Emails are built in `internal/emails` from blocks rendered by one layout, in English and Brazilian Portuguese, with a plain text version. `go run ./cmd/email-preview -out /tmp/emails -smtp localhost:1025` renders them all with sample data (and sends them to Mailpit through a port-forward).
+
+| Email | When | Can be turned off |
+|---|---|---|
+| Sign-in link | on request, sent by the API right away | no |
+| Welcome | the first sign-in of an account | no |
+| Uptime at risk | 19:00, a streak of 2+ days and no practice today | yes |
+| Uptime ended | 10:00, the day after a streak of 3+ days ends | yes |
+| On call | 12:00, 5+ review questions due, no practice today, at most every 3 days | yes |
+| Weekly report | Mondays 09:00, to learners who earned XP in the last 4 weeks | yes |
+
+Everything except the sign-in link goes through the `email_outbox` table. CronJobs (`notifier run <job>`) pick recipients and queue rendered emails under a dedupe key, so a job that runs twice sends nothing twice, and a learner gets at most one reminder or report a day. The `notifier` Deployment (`notifier send`) claims queued emails with `FOR UPDATE SKIP LOCKED`, sends them and retries failures with a growing delay. Optional emails carry `List-Unsubscribe` one-click headers (RFC 8058) and a footer link to `/{locale}/emails/unsubscribe`, which asks before turning anything off; learners choose in their profile. Times use `TIMEZONE`, America/Sao_Paulo by default.
 
 ## XP for repeats
 

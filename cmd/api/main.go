@@ -27,6 +27,7 @@ import (
 	"github.com/doublekt-corporate/certdaily/internal/catalog"
 	"github.com/doublekt-corporate/certdaily/internal/httpapi"
 	"github.com/doublekt-corporate/certdaily/internal/mailer"
+	"github.com/doublekt-corporate/certdaily/internal/notify"
 	"github.com/doublekt-corporate/certdaily/internal/session"
 	"github.com/doublekt-corporate/certdaily/internal/store"
 )
@@ -108,16 +109,21 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
+	cat := catalog.New(contentCache, namespace)
 	api := &httpapi.Server{
-		Catalog:       catalog.New(contentCache, namespace),
+		Catalog:       cat,
 		Store:         db,
 		Labs:          labsClient,
 		LabsNamespace: env("LABS_NAMESPACE", "certdaily-labs"),
 		Location:      loc,
 		Auth:          auth,
-		Media:         content.Media(),
-		Now:           time.Now,
-		Log:           log,
+		// The API only queues emails, such as the welcome email; the notifier sends them.
+		Notifier: &notify.Notifier{
+			Store: db, Catalog: cat, SiteURL: auth.PublicURL.String(), Location: loc, Now: time.Now, Log: log,
+		},
+		Media: content.Media(),
+		Now:   time.Now,
+		Log:   log,
 	}
 	srv := &http.Server{
 		Addr:              env("ADDR", ":8080"),
@@ -147,10 +153,11 @@ func authConfig(log *slog.Logger) (httpapi.Auth, error) {
 	public.Path, public.RawQuery, public.Fragment = "", "", ""
 
 	a := httpapi.Auth{
-		PublicURL:  public,
-		Cookies:    session.Cookies{Secure: public.Scheme == "https"},
-		Providers:  map[string]*httpapi.OAuthProvider{},
-		TrustProxy: os.Getenv("TRUST_PROXY") == "true",
+		PublicURL:      public,
+		Cookies:        session.Cookies{Secure: public.Scheme == "https"},
+		Providers:      map[string]*httpapi.OAuthProvider{},
+		TrustProxy:     os.Getenv("TRUST_PROXY") == "true",
+		ClientIPHeader: os.Getenv("CLIENT_IP_HEADER"),
 	}
 	if id, secret := os.Getenv("GITHUB_CLIENT_ID"), os.Getenv("GITHUB_CLIENT_SECRET"); id != "" && secret != "" {
 		a.Providers["github"] = httpapi.GitHub(id, secret)
@@ -163,7 +170,7 @@ func authConfig(log *slog.Logger) (httpapi.Auth, error) {
 			Addr:     addr,
 			User:     os.Getenv("SMTP_USER"),
 			Password: os.Getenv("SMTP_PASSWORD"),
-			From:     env("MAIL_FROM", "CertDaily <no-reply@certdaily.localhost>"),
+			From:     env("MAIL_FROM", "CertDaily <oi@certdaily.localhost>"),
 		}
 	} else {
 		if a.Cookies.Secure {

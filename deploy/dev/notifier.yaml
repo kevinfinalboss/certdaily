@@ -1,0 +1,231 @@
+# Notifier: a Deployment sends the email queue; CronJobs queue scheduled emails.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: notifier
+  namespace: certdaily
+---
+# Jobs name lessons in emails, so they read the content like the API does.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: certdaily-notifier-content-reader
+  namespace: certdaily-content
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: certdaily-api-content-reader
+subjects:
+  - kind: ServiceAccount
+    name: notifier
+    namespace: certdaily
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notifier
+  namespace: certdaily
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: notifier
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: notifier
+    spec:
+      serviceAccountName: notifier
+      containers:
+        - name: notifier
+          image: certdaily-notifier
+          command: ["/notifier", "send"]
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: postgres
+                  key: DATABASE_URL
+            - name: PUBLIC_URL
+              value: http://certdaily.localhost
+            - name: TIMEZONE
+              value: America/Sao_Paulo
+            - name: CONTENT_NAMESPACE
+              value: certdaily-content
+            - name: SMTP_ADDR
+              value: mailpit.certdaily.svc:1025
+            - name: MAIL_FROM
+              value: CertDaily <oi@certdaily.localhost>
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+---
+# the day after a streak of 3+ days ends
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: notify-streak-lost
+  namespace: certdaily
+spec:
+  schedule: "0 10 * * *"
+  timeZone: America/Sao_Paulo
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          serviceAccountName: notifier
+          restartPolicy: Never
+          containers:
+            - name: notify
+              image: certdaily-notifier
+              command: ["/notifier", "run", "streak-lost"]
+              env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: postgres
+                      key: DATABASE_URL
+                - name: PUBLIC_URL
+                  value: http://certdaily.localhost
+                - name: TIMEZONE
+                  value: America/Sao_Paulo
+                - name: CONTENT_NAMESPACE
+                  value: certdaily-content
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+---
+# 5+ questions due and no practice today
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: notify-review-due
+  namespace: certdaily
+spec:
+  schedule: "0 12 * * *"
+  timeZone: America/Sao_Paulo
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          serviceAccountName: notifier
+          restartPolicy: Never
+          containers:
+            - name: notify
+              image: certdaily-notifier
+              command: ["/notifier", "run", "review-due"]
+              env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: postgres
+                      key: DATABASE_URL
+                - name: PUBLIC_URL
+                  value: http://certdaily.localhost
+                - name: TIMEZONE
+                  value: America/Sao_Paulo
+                - name: CONTENT_NAMESPACE
+                  value: certdaily-content
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+---
+# a streak of 2+ days and no practice today
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: notify-streak-risk
+  namespace: certdaily
+spec:
+  schedule: "0 19 * * *"
+  timeZone: America/Sao_Paulo
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          serviceAccountName: notifier
+          restartPolicy: Never
+          containers:
+            - name: notify
+              image: certdaily-notifier
+              command: ["/notifier", "run", "streak-risk"]
+              env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: postgres
+                      key: DATABASE_URL
+                - name: PUBLIC_URL
+                  value: http://certdaily.localhost
+                - name: TIMEZONE
+                  value: America/Sao_Paulo
+                - name: CONTENT_NAMESPACE
+                  value: certdaily-content
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+---
+# Mondays: last week's report
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: notify-weekly
+  namespace: certdaily
+spec:
+  schedule: "0 9 * * 1"
+  timeZone: America/Sao_Paulo
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          serviceAccountName: notifier
+          restartPolicy: Never
+          containers:
+            - name: notify
+              image: certdaily-notifier
+              command: ["/notifier", "run", "weekly"]
+              env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: postgres
+                      key: DATABASE_URL
+                - name: PUBLIC_URL
+                  value: http://certdaily.localhost
+                - name: TIMEZONE
+                  value: America/Sao_Paulo
+                - name: CONTENT_NAMESPACE
+                  value: certdaily-content
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]

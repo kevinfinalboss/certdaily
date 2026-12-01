@@ -28,3 +28,8 @@ go.work
 
 # Kubeconfig might contain secrets
 *.kubeconfig
+
+# Local dev settings (see Tiltfile)
+.dev.env
+# Local credentials file, never commit
+crds

@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"html/template"
 	"net"
 	"net/http"
 	"net/mail"
@@ -20,6 +19,7 @@ import (
 	"golang.org/x/oauth2"
 	"golang.org/x/time/rate"
 
+	"github.com/doublekt-corporate/certdaily/internal/emails"
 	"github.com/doublekt-corporate/certdaily/internal/mailer"
 	"github.com/doublekt-corporate/certdaily/internal/session"
 	"github.com/doublekt-corporate/certdaily/internal/store"
@@ -45,6 +45,9 @@ type Auth struct {
 	// TrustProxy takes the client address from the last X-Forwarded-For
 	// entry, the one added by the gateway in front of the API.
 	TrustProxy bool
+	// ClientIPHeader, when set, names a header with the client address that
+	// a trusted proxy in front of the gateway sets, such as CF-Connecting-IP.
+	ClientIPHeader string
 }
 
 // limiters cap, per client address, the requests that create rows or send email.
@@ -104,6 +107,11 @@ func (s *Server) withAccount(h http.HandlerFunc) http.HandlerFunc {
 
 // clientIP is the address used to rate limit a request.
 func (s *Server) clientIP(r *http.Request) string {
+	if s.Auth.ClientIPHeader != "" {
+		if ip := strings.TrimSpace(r.Header.Get(s.Auth.ClientIPHeader)); ip != "" {
+			return ip
+		}
+	}
 	if s.Auth.TrustProxy {
 		if xff := r.Header.Values("X-Forwarded-For"); len(xff) > 0 {
 			parts := strings.Split(xff[len(xff)-1], ",")
@@ -294,7 +302,7 @@ func (s *Server) requestEmailLink(w http.ResponseWriter, r *http.Request) {
 	}
 	link.RawQuery = q.Encode()
 
-	msg, err := loginEmail(loc, store.NormalizeEmail(email), link.String())
+	msg, err := s.loginEmail(loc, store.NormalizeEmail(email), link.String())
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -313,7 +321,8 @@ func (s *Server) requestEmailLink(w http.ResponseWriter, r *http.Request) {
 // a page that posts the token, so mail scanners that follow links do not use it up.
 func (s *Server) verifyEmailLink(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Token string `json:"token"`
+		Token  string `json:"token"`
+		Locale string `json:"locale"`
 	}
 	if !decodeBody(w, r, &req) {
 		return
@@ -331,24 +340,50 @@ func (s *Server) verifyEmailLink(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	if err := s.signIn(w, r, store.Profile{Provider: store.EmailProvider, Subject: email, Email: email}); err != nil {
+	loc := urlLocale(req.Locale)
+	if req.Locale == "" {
+		loc = urlLocale(locale(r))
+	}
+	if err := s.signIn(w, r, store.Profile{Provider: store.EmailProvider, Subject: email, Email: email}, loc); err != nil {
 		s.fail(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Server) signIn(w http.ResponseWriter, r *http.Request, p store.Profile) error {
+// signIn signs the browser in as the user behind p. loc is the site language
+// the person is using; a new account gets the welcome email in it.
+func (s *Server) signIn(w http.ResponseWriter, r *http.Request, p store.Profile, loc string) error {
+	ctx := r.Context()
 	guest, err := s.guestID(r)
 	if err != nil {
 		return err
 	}
-	id, err := s.Store.SignIn(r.Context(), p, guest)
+	id, created, err := s.Store.SignIn(ctx, p, guest)
 	if err != nil {
 		return err
 	}
-	s.Log.Info("Signed in user", "user", id, "provider", p.Provider, "fromGuest", guest == id)
+	s.Log.Info("Signed in user", "user", id, "provider", p.Provider, "fromGuest", guest == id, "created", created)
+	if err := s.Store.SetLocale(ctx, id, loc); err != nil {
+		return err
+	}
+	if created && s.Notifier != nil {
+		// The account works without the email, so a failure is only logged.
+		if err := s.Notifier.Welcome(ctx, id); err != nil {
+			s.Log.Error("Could not queue the welcome email", "user", id, "err", err)
+		}
+	}
 	return s.startSession(w, r, id)
+}
+
+// nextLocale is the site language of a post-sign-in path such as /pt-br/learn,
+// or of the request when the path has none.
+func nextLocale(next string, r *http.Request) string {
+	first, _, _ := strings.Cut(strings.TrimPrefix(next, "/"), "/")
+	if first == "en" || first == "pt-br" {
+		return first
+	}
+	return urlLocale(locale(r))
 }
 
 // oauthCookie holds the state, the PKCE verifier and where to go after sign-in.
@@ -431,13 +466,13 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
 		fail("provider")
 		return
 	}
-	if err := s.signIn(w, r, profile); err != nil {
-		s.fail(w, r, err)
-		return
-	}
 	next := "/learn"
 	if b, err := base64.RawURLEncoding.DecodeString(rawNext); err == nil && safeNext(string(b)) != "" {
 		next = string(b)
+	}
+	if err := s.signIn(w, r, profile, nextLocale(next, r)); err != nil {
+		s.fail(w, r, err)
+		return
 	}
 	http.Redirect(w, r, next, http.StatusFound)
 }
@@ -464,48 +499,12 @@ func (s *Server) updateMe(w http.ResponseWriter, r *http.Request) {
 	s.me(w, r)
 }
 
-var loginTemplate = template.Must(template.New("login").Parse(`<!doctype html>
-<html lang="{{.Lang}}"><body style="margin:0;padding:32px 16px;background:#F3F5F9;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#0F1526">
-<div style="max-width:440px;margin:0 auto;background:#FFFFFF;border:1px solid #D8DDE8;border-radius:14px;padding:32px">
-<p style="margin:0 0 24px;font-weight:800;font-size:20px;letter-spacing:-.02em">CertDaily</p>
-<p style="margin:0 0 24px;font-size:16px;line-height:1.55">{{.Intro}}</p>
-<p style="margin:0 0 24px"><a href="{{.Link}}" style="display:inline-block;background:#3554F5;color:#FFFFFF;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:9px">{{.Button}}</a></p>
-<p style="margin:0;font-size:13px;line-height:1.5;color:#5B6480">{{.Ignore}}</p>
-</div></body></html>`))
-
-type loginCopy struct {
-	Lang, Subject, Intro, Button, Ignore string
-	Link                                 string
-}
-
-var loginCopies = map[string]loginCopy{
-	"en": {
-		Lang:    "en",
-		Subject: "Your CertDaily sign-in link",
-		Intro:   "Use the button below to sign in to CertDaily. The link works once and expires in 15 minutes.",
-		Button:  "Sign in to CertDaily",
-		Ignore:  "If you did not ask to sign in, you can ignore this email.",
-	},
-	"pt-br": {
-		Lang:    "pt-BR",
-		Subject: "Seu link de acesso ao CertDaily",
-		Intro:   "Use o botão abaixo para entrar no CertDaily. O link funciona uma vez e expira em 15 minutos.",
-		Button:  "Entrar no CertDaily",
-		Ignore:  "Se você não pediu para entrar, pode ignorar este e-mail.",
-	},
-}
-
-func loginEmail(loc, to, link string) (mailer.Message, error) {
-	c := loginCopies[loc]
-	c.Link = link
-	var html strings.Builder
-	if err := loginTemplate.Execute(&html, c); err != nil {
+func (s *Server) loginEmail(loc, to, link string) (mailer.Message, error) {
+	site := strings.TrimSuffix(s.Auth.PublicURL.String(), "/")
+	e := emails.LoginLink(emails.Locale(loc), emails.Site{URL: site}, link)
+	body, err := e.HTML()
+	if err != nil {
 		return mailer.Message{}, err
 	}
-	return mailer.Message{
-		To:      to,
-		Subject: c.Subject,
-		Text:    c.Intro + "\n\n" + link + "\n\n" + c.Ignore + "\n",
-		HTML:    html.String(),
-	}, nil
+	return mailer.Message{To: to, Subject: e.Subject, Text: e.Text(), HTML: body}, nil
 }

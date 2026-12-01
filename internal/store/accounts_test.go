@@ -82,9 +82,9 @@ func TestSignIn(t *testing.T) {
 	ctx := context.Background()
 	gh := Profile{Provider: "github", Subject: "42", Email: "Ana@Example.com", Name: "Ana", AvatarURL: "https://example.com/a.png"}
 
-	ana, err := s.SignIn(ctx, gh, "")
-	if err != nil {
-		t.Fatal(err)
+	ana, created, err := s.SignIn(ctx, gh, "")
+	if err != nil || !created {
+		t.Fatalf("new user: created=%v %v", created, err)
 	}
 	u, err := s.User(ctx, ana)
 	if err != nil || u.Email != "ana@example.com" || u.Name != "Ana" || u.AvatarURL != gh.AvatarURL || u.Guest() {
@@ -92,14 +92,14 @@ func TestSignIn(t *testing.T) {
 	}
 
 	// The same identity signs in to the same user.
-	if again, err := s.SignIn(ctx, gh, ""); err != nil || again != ana {
+	if again, created, err := s.SignIn(ctx, gh, ""); err != nil || again != ana || created {
 		t.Fatalf("same identity: %q %v, want %q", again, err, ana)
 	}
 
 	// Another provider with the same verified email is linked to the same user,
 	// and does not replace the name the user already has.
 	google := Profile{Provider: "google", Subject: "g-1", Email: "ana@example.com", Name: "Ana Google"}
-	if linked, err := s.SignIn(ctx, google, ""); err != nil || linked != ana {
+	if linked, created, err := s.SignIn(ctx, google, ""); err != nil || linked != ana || created {
 		t.Fatalf("same email: %q %v, want %q", linked, err, ana)
 	}
 	if u, _ := s.User(ctx, ana); u.Name != "Ana" {
@@ -112,8 +112,8 @@ func TestSignIn(t *testing.T) {
 		t.Fatal(err)
 	}
 	finish(t, s, guest, "l1", 30, day("2026-11-02"))
-	bia, err := s.SignIn(ctx, Profile{Provider: EmailProvider, Subject: "bia@example.com", Email: "bia@example.com"}, guest)
-	if err != nil || bia != guest {
+	bia, created, err := s.SignIn(ctx, Profile{Provider: EmailProvider, Subject: "bia@example.com", Email: "bia@example.com"}, guest)
+	if err != nil || bia != guest || !created {
 		t.Fatalf("guest sign-up: %q %v, want %q", bia, err, guest)
 	}
 	if u, _ := s.User(ctx, bia); u.XP != 30 || u.Guest() {
@@ -125,7 +125,7 @@ func TestSignIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := s.SignIn(ctx, Profile{Provider: EmailProvider, Subject: "ana@example.com", Email: "ana@example.com"}, other); err != nil || got != ana {
+	if got, _, err := s.SignIn(ctx, Profile{Provider: EmailProvider, Subject: "ana@example.com", Email: "ana@example.com"}, other); err != nil || got != ana {
 		t.Fatalf("existing account from guest: %q %v, want %q", got, err, ana)
 	}
 	if u, _ := s.User(ctx, other); !u.Guest() {
@@ -133,7 +133,7 @@ func TestSignIn(t *testing.T) {
 	}
 
 	// An account passed as the guest is never overwritten.
-	cara, err := s.SignIn(ctx, Profile{Provider: EmailProvider, Subject: "cara@example.com", Email: "cara@example.com"}, ana)
+	cara, _, err := s.SignIn(ctx, Profile{Provider: EmailProvider, Subject: "cara@example.com", Email: "cara@example.com"}, ana)
 	if err != nil || cara == ana {
 		t.Fatalf("claimed an account: %q %v", cara, err)
 	}
@@ -141,7 +141,7 @@ func TestSignIn(t *testing.T) {
 		t.Fatalf("account overwritten: %+v", u)
 	}
 
-	if _, err := s.SignIn(ctx, Profile{Provider: "github", Subject: "7"}, ""); err == nil {
+	if _, _, err := s.SignIn(ctx, Profile{Provider: "github", Subject: "7"}, ""); err == nil {
 		t.Fatal("sign-in without an email succeeded")
 	}
 }

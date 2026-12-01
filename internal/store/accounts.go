@@ -117,18 +117,19 @@ func (s *Store) ConsumeLoginToken(ctx context.Context, token string) (string, er
 	return email, err
 }
 
-// SignIn finds or creates the user behind a verified profile and returns its id:
+// SignIn finds or creates the user behind a verified profile and returns its
+// id, and whether this sign-in created the account:
 //   - a known identity signs in to its user;
 //   - otherwise a user with the same email gets the identity linked;
 //   - otherwise the guest, when there is one, becomes this account and keeps its progress;
 //   - otherwise a new user is created.
-func (s *Store) SignIn(ctx context.Context, p Profile, guestID string) (string, error) {
+func (s *Store) SignIn(ctx context.Context, p Profile, guestID string) (id string, created bool, err error) {
 	p.Email = NormalizeEmail(p.Email)
 	if p.Email == "" || p.Provider == "" || p.Subject == "" {
-		return "", errors.New("profile needs a provider, a subject and a verified email")
+		return "", false, errors.New("profile needs a provider, a subject and a verified email")
 	}
-	var id string
-	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		created = false
 		err := tx.QueryRow(ctx, `SELECT user_id FROM identities WHERE provider = $1 AND subject = $2`,
 			p.Provider, p.Subject).Scan(&id)
 		if err == nil {
@@ -147,7 +148,7 @@ func (s *Store) SignIn(ctx context.Context, p Profile, guestID string) (string, 
 		case !errors.Is(err, pgx.ErrNoRows):
 			return err
 		default:
-			id = ""
+			id, created = "", true
 			if guestID != "" {
 				// Only a guest can be claimed: a row that already has an email belongs to someone.
 				err := tx.QueryRow(ctx,
@@ -171,7 +172,7 @@ func (s *Store) SignIn(ctx context.Context, p Profile, guestID string) (string, 
 			p.Provider, p.Subject, id)
 		return err
 	})
-	return id, err
+	return id, created, err
 }
 
 // fillProfile sets the name and avatar from the provider when the user has none yet.

@@ -104,16 +104,18 @@ type User struct {
 	Name      string
 	Email     string
 	AvatarURL string
+	// Locale is the site language the user last opened: en or pt-br.
+	Locale string
 }
 
 // Guest reports whether the user has not signed in with an account yet.
 func (u User) Guest() bool { return u.Email == "" }
 
 const userColumns = `xp, streak, longest_streak, last_active_date,
-	coalesce(name, ''), coalesce(email, ''), coalesce(avatar_url, '')`
+	coalesce(name, ''), coalesce(email, ''), coalesce(avatar_url, ''), locale`
 
 func (u *User) scanArgs() []any {
-	return []any{&u.XP, &u.Streak, &u.LongestStreak, &u.LastActiveDate, &u.Name, &u.Email, &u.AvatarURL}
+	return []any{&u.XP, &u.Streak, &u.LongestStreak, &u.LastActiveDate, &u.Name, &u.Email, &u.AvatarURL, &u.Locale}
 }
 
 func (s *Store) User(ctx context.Context, id string) (User, error) {

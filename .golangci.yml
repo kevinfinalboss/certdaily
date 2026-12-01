@@ -43,6 +43,7 @@ linters:
       ignore-rules:
         - comando
         - comandos
+        - prestes
     modernize:
       disable:
         - omitzero

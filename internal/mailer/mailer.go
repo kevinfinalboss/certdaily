@@ -15,6 +15,7 @@ import (
 	"net/mail"
 	"net/smtp"
 	"net/textproto"
+	"slices"
 	"strings"
 	"time"
 )
@@ -25,6 +26,8 @@ type Message struct {
 	Subject string
 	Text    string
 	HTML    string
+	// Headers are extra headers, such as List-Unsubscribe.
+	Headers map[string]string
 }
 
 // Sender delivers messages.
@@ -39,7 +42,7 @@ type SMTP struct {
 	Addr     string // host:port
 	User     string
 	Password string
-	From     string // "CertDaily <no-reply@example.com>"
+	From     string // "CertDaily <oi@example.com>"
 }
 
 func (s SMTP) Send(ctx context.Context, m Message) error {
@@ -53,6 +56,11 @@ func (s SMTP) Send(ctx context.Context, m Message) error {
 	}
 	if strings.ContainsAny(m.Subject, "\r\n") {
 		return errors.New("subject must be a single line")
+	}
+	for k, v := range m.Headers {
+		if strings.ContainsAny(k, "\r\n: ") || strings.ContainsAny(v, "\r\n") {
+			return fmt.Errorf("invalid header %q", k)
+		}
 	}
 	body, err := build(from, to, m)
 	if err != nil {
@@ -79,15 +87,26 @@ func build(from, to *mail.Address, m Message) ([]byte, error) {
 	id := make([]byte, 12)
 	_, _ = rand.Read(id)
 	_, domain, _ := strings.Cut(from.Address, "@")
-	headers := []string{
-		"From: " + from.String(),
-		"To: " + to.String(),
-		"Subject: " + mime.QEncoding.Encode("utf-8", m.Subject),
-		"Date: " + time.Now().Format(time.RFC1123Z),
-		"Message-ID: <" + hex.EncodeToString(id) + "@" + domain + ">",
-		"MIME-Version: 1.0",
-		"Content-Type: multipart/alternative; boundary=" + mw.Boundary(),
+	headers := make([]string, 0, 7+len(m.Headers))
+	headers = append(headers,
+		"From: "+from.String(),
+		"To: "+to.String(),
+		"Subject: "+mime.QEncoding.Encode("utf-8", m.Subject),
+		"Date: "+time.Now().Format(time.RFC1123Z),
+		"Message-ID: <"+hex.EncodeToString(id)+"@"+domain+">",
+	)
+	keys := make([]string, 0, len(m.Headers))
+	for k := range m.Headers {
+		keys = append(keys, k)
 	}
+	slices.Sort(keys)
+	for _, k := range keys {
+		headers = append(headers, k+": "+m.Headers[k])
+	}
+	headers = append(headers,
+		"MIME-Version: 1.0",
+		"Content-Type: multipart/alternative; boundary="+mw.Boundary(),
+	)
 	head := strings.Join(headers, "\r\n") + "\r\n\r\n"
 	for _, part := range []struct{ kind, body string }{{"text/plain", m.Text}, {"text/html", m.HTML}} {
 		w, err := mw.CreatePart(textproto.MIMEHeader{

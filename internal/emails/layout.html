@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="{{.Lang}}" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>{{.Subject}}</title>
+<style>
+  body { margin: 0; padding: 0; -webkit-text-size-adjust: 100%; }
+  a { color: #3554F5; }
+  @media (max-width: 600px) {
+    .card { padding: 28px 22px !important; }
+    .stat { display: inline-block !important; width: 50% !important; box-sizing: border-box; padding: 0 8px 8px 0 !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    .bg { background: #0A0E17 !important; }
+    .card { background: #111725 !important; border-color: #222A3D !important; }
+    .ink { color: #E5E9F3 !important; }
+    .muted { color: #8A93AD !important; }
+    .line { border-color: #222A3D !important; }
+    .sunken { background: #0C111C !important; border-color: #222A3D !important; }
+    .bar { background: #344059 !important; }
+    .bar-today { background: #6B83FF !important; }
+    .btn { background: #6B83FF !important; border-color: #4258E0 !important; }
+    .logo { box-shadow: 0 0 0 1px #344059; }
+  }
+</style>
+</head>
+<body class="bg" style="margin:0;padding:0;background:#F3F5F9;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">{{.Preheader}}&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>
+<table role="presentation" class="bg" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F3F5F9;">
+<tr><td align="center" style="padding:32px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td style="vertical-align:middle;"><img class="logo" src="{{.AssetsURL}}/email/mark.png" width="32" height="32" alt="" style="display:block;border:0;border-radius:8px;"></td>
+        <td class="ink" style="vertical-align:middle;padding-left:10px;font-family:'Bricolage Grotesque',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:20px;font-weight:800;letter-spacing:-0.03em;color:#0F1526;">CertDaily</td>
+      </tr></table>
+    </td></tr>
+
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #D8DDE8;border-radius:16px;padding:36px 36px 32px;">
+      {{if .Kicker}}<p style="margin:0 0 14px;font-family:'JetBrains Mono',SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;color:#3554F5;"><span class="muted" style="color:#5B6480;">//</span> {{.Kicker}}</p>{{end}}
+      {{range .Blocks}}
+        {{if eq .Kind "heading"}}
+        <h1 class="ink" style="margin:0 0 16px;font-family:'Bricolage Grotesque',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:26px;line-height:1.15;font-weight:800;letter-spacing:-0.02em;color:#0F1526;">{{.Text}}</h1>
+        {{else if eq .Kind "paragraph"}}
+        <p class="ink" style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;color:#0F1526;">{{.Text}}</p>
+        {{else if eq .Kind "status"}}
+        <table role="presentation" class="sunken" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 20px;background:#F3F5F9;border:1px solid #D8DDE8;border-radius:10px;">
+          <tr><td style="padding:12px 14px;font-family:'JetBrains Mono',SFMono-Regular,Menlo,Consolas,monospace;font-size:14px;" class="ink">
+            <span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:{{toneColor .Tone}};margin-right:8px;"></span><span class="ink" style="color:#0F1526;">{{.Text}}</span>
+          </td></tr>
+        </table>
+        {{else if eq .Kind "stats"}}
+        {{$w := statWidth .Items}}
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 20px;table-layout:fixed;"><tr>
+          {{range .Items}}
+          <td class="stat" valign="top" width="{{$w}}%" style="width:{{$w}}%;padding:0 8px 0 0;">
+            <table role="presentation" class="sunken" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F3F5F9;border:1px solid #D8DDE8;border-radius:10px;"><tr><td style="padding:12px 14px;">
+              <div class="ink" style="font-family:'Bricolage Grotesque',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:24px;font-weight:800;letter-spacing:-0.02em;color:#0F1526;">{{.Detail}}</div>
+              <div class="muted" style="font-family:'JetBrains Mono',SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#5B6480;padding-top:2px;">{{.Label}}</div>
+            </td></tr></table>
+          </td>
+          {{end}}
+        </tr></table>
+        {{else if eq .Kind "list"}}
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 20px;">
+          {{range .Items}}
+          <tr>
+            <td class="ink line" style="padding:10px 0;border-bottom:1px solid #D8DDE8;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;color:#0F1526;">{{.Label}}</td>
+            <td class="muted line" align="right" style="padding:10px 0;border-bottom:1px solid #D8DDE8;font-family:'JetBrains Mono',SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;color:#5B6480;white-space:nowrap;">{{.Detail}}</td>
+          </tr>
+          {{end}}
+        </table>
+        {{else if eq .Kind "bars"}}
+        {{$max := maxBar .Bars}}
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 20px;"><tr>
+          {{range .Bars}}
+          <td align="center" valign="bottom" style="padding:0 3px;">
+            <div class="muted" style="font-family:'JetBrains Mono',SFMono-Regular,Menlo,Consolas,monospace;font-size:10.5px;color:#5B6480;padding-bottom:4px;">{{if .Value}}{{.Value}}{{end}}</div>
+            <div class="{{if .Highlight}}bar-today{{else}}bar{{end}}" style="height:{{barHeight .Value $max}}px;border-radius:5px 5px 2px 2px;background:{{if .Highlight}}#3554F5{{else if .Value}}#B9C2D3{{else}}#E9EDF4{{end}};"></div>
+            <div class="muted" style="font-family:'JetBrains Mono',SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;color:#5B6480;padding-top:6px;">{{.Label}}</div>
+          </td>
+          {{end}}
+        </tr></table>
+        {{else if eq .Kind "button"}}
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px;"><tr>
+          <td class="btn" style="background:#3554F5;border:1px solid #2236BD;border-radius:10px;">
+            <a href="{{.URL}}" style="display:inline-block;padding:13px 22px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;font-weight:600;color:#FFFFFF;text-decoration:none;">{{.Text}}</a>
+          </td>
+        </tr></table>
+        {{else if eq .Kind "note"}}
+        <p class="muted" style="margin:0 0 8px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#5B6480;">{{.Text}}</p>
+        {{end}}
+      {{end}}
+    </td></tr>
+
+    <tr><td class="muted" style="padding:20px 8px 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12.5px;line-height:1.6;color:#5B6480;text-align:center;">
+      {{.Footer}}
+      {{if .ManageURL}}<br><a href="{{.ManageURL}}" style="color:#5B6480;">{{.ManageLabel}}</a>{{if .UnsubscribeURL}} &nbsp;·&nbsp; <a href="{{.UnsubscribeURL}}" style="color:#5B6480;">{{.UnsubLabel}}</a>{{end}}{{end}}
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>

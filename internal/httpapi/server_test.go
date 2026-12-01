@@ -133,6 +133,8 @@ type env struct {
 	k8s    client.Client
 	loc    *time.Location
 	mailer *fakeMailer
+	// maxLabs is the MaxActiveLabs of servers built by as and server.
+	maxLabs int
 }
 
 func newEnv(t *testing.T, objs ...client.Object) *env {
@@ -203,6 +205,7 @@ func (e *env) serverAt(now func() time.Time) *Server {
 		Store:         e.store,
 		Labs:          e.k8s,
 		LabsNamespace: labsNS,
+		MaxActiveLabs: e.maxLabs,
 		Location:      e.loc,
 		Auth: Auth{
 			PublicURL: &url.URL{Scheme: "http", Host: "certdaily.test"},

@@ -26,6 +26,9 @@ type Server struct {
 	// Labs reads and writes LabSessions without a cache, so status is always fresh.
 	Labs          client.Client
 	LabsNamespace string
+	// MaxActiveLabs caps the lab sessions running at once across all learners,
+	// so the cluster is not overloaded. Zero means no cap.
+	MaxActiveLabs int
 	Location      *time.Location
 	Auth          Auth
 	// Notifier queues emails such as the welcome email. Optional.

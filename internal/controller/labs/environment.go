@@ -78,12 +78,14 @@ func (r *LabSessionReconciler) environment(session *labsv1alpha1.LabSession, tmp
 		&corev1.ResourceQuota{
 			ObjectMeta: metav1.ObjectMeta{Name: quotaName, Namespace: ns, Labels: labels},
 			Spec: corev1.ResourceQuotaSpec{Hard: corev1.ResourceList{
-				corev1.ResourcePods:                   resource.MustParse("12"),
-				corev1.ResourceServices:               resource.MustParse("5"),
-				corev1.ResourceRequestsCPU:            resource.MustParse("1"),
-				corev1.ResourceRequestsMemory:         resource.MustParse("1Gi"),
-				corev1.ResourceLimitsCPU:              resource.MustParse("3"),
-				corev1.ResourceLimitsMemory:           resource.MustParse("2Gi"),
+				corev1.ResourcePods:     resource.MustParse("12"),
+				corev1.ResourceServices: resource.MustParse("5"),
+				// Sized for one node shared by many labs: the workspace plus about six
+				// small pods. A lab measured about 50 MiB in use with four pods.
+				corev1.ResourceRequestsCPU:            resource.MustParse("500m"),
+				corev1.ResourceRequestsMemory:         resource.MustParse("512Mi"),
+				corev1.ResourceLimitsCPU:              resource.MustParse("2"),
+				corev1.ResourceLimitsMemory:           resource.MustParse("1Gi"),
 				corev1.ResourcePersistentVolumeClaims: resource.MustParse("0"),
 				corev1.ResourceServicesLoadBalancers:  resource.MustParse("0"),
 				corev1.ResourceServicesNodePorts:      resource.MustParse("0"),
@@ -94,7 +96,7 @@ func (r *LabSessionReconciler) environment(session *labsv1alpha1.LabSession, tmp
 			Spec: corev1.LimitRangeSpec{Limits: []corev1.LimitRangeItem{{
 				Type:           corev1.LimitTypeContainer,
 				DefaultRequest: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("50m"), corev1.ResourceMemory: resource.MustParse("64Mi")},
-				Default:        corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("250m"), corev1.ResourceMemory: resource.MustParse("256Mi")},
+				Default:        corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("200m"), corev1.ResourceMemory: resource.MustParse("128Mi")},
 			}}},
 		},
 		roleBinding(ns, "learner-edit", "edit", rbacv1.Subject{Kind: rbacv1.ServiceAccountKind, Name: LearnerSA, Namespace: ns}, labels),

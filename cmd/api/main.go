@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -104,6 +105,10 @@ func run(log *slog.Logger) error {
 		return errors.New("content cache did not sync")
 	}
 
+	maxActiveLabs, err := strconv.Atoi(env("LABS_MAX_ACTIVE", "10"))
+	if err != nil {
+		return fmt.Errorf("LABS_MAX_ACTIVE: %w", err)
+	}
 	auth, err := authConfig(log)
 	if err != nil {
 		return err
@@ -115,6 +120,7 @@ func run(log *slog.Logger) error {
 		Store:         db,
 		Labs:          labsClient,
 		LabsNamespace: env("LABS_NAMESPACE", "certdaily-labs"),
+		MaxActiveLabs: maxActiveLabs,
 		Location:      loc,
 		Auth:          auth,
 		// The API only queues emails, such as the welcome email; the notifier sends them.

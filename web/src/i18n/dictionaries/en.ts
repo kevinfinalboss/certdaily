@@ -298,6 +298,7 @@ const en = {
     lessons: "Run a whole lesson again",
   },
   labsPage: {
+    labsFull: "All labs are busy right now. Try again in a few minutes.",
     title: "Labs",
     lede: "Hands-on labs boot a real, isolated environment for each run. Checks verify the live state of the cluster.",
     notice: "More labs are on the way. These are planned next.",

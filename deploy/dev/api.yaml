@@ -74,6 +74,8 @@ spec:
               value: America/Sao_Paulo
             - name: LABS_NAMESPACE
               value: certdaily-labs
+            - name: LABS_MAX_ACTIVE
+              value: "10"
             - name: PUBLIC_URL
               value: http://certdaily.localhost
             # Envoy Gateway appends the client address to X-Forwarded-For.

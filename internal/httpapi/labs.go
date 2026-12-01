@@ -75,6 +75,26 @@ func (s *Server) labs(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
+// labsFull reports whether MaxActiveLabs sessions are already running.
+// Two learners starting at the same instant may go one over the cap; the
+// per-lab quota keeps that harmless.
+func (s *Server) labsFull(ctx context.Context) (bool, error) {
+	if s.MaxActiveLabs <= 0 {
+		return false, nil
+	}
+	var list labsv1alpha1.LabSessionList
+	if err := s.Labs.List(ctx, &list, client.InNamespace(s.LabsNamespace)); err != nil {
+		return false, err
+	}
+	live := 0
+	for _, l := range list.Items {
+		if !l.Status.Phase.Terminal() && l.DeletionTimestamp.IsZero() {
+			live++
+		}
+	}
+	return live >= s.MaxActiveLabs, nil
+}
+
 // activeSession returns the user's newest session that has not ended, if any.
 func (s *Server) activeSession(ctx context.Context, user string) (*labsv1alpha1.LabSession, error) {
 	var list labsv1alpha1.LabSessionList
@@ -130,6 +150,14 @@ func (s *Server) startLab(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, http.StatusConflict, map[string]any{errorKey: "another lab is still running", "active": view})
+		return
+	}
+	if full, err := s.labsFull(ctx); err != nil || full {
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusServiceUnavailable, apiError("all labs are busy, try again in a few minutes", "labs_full"))
 		return
 	}
 	session := &labsv1alpha1.LabSession{

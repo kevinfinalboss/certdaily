@@ -287,6 +287,7 @@ const ptBR: Dictionary = {
     lessons: "Refazer uma lição inteira",
   },
   labsPage: {
+    labsFull: "Todos os labs estão ocupados agora. Tente de novo em alguns minutos.",
     title: "Labs",
     lede: "Os labs sobem um ambiente real e isolado a cada execução. Os checks verificam o estado vivo do cluster.",
     notice: "Mais labs estão a caminho. Estes são os próximos planejados.",

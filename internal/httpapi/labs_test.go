@@ -264,3 +264,24 @@ func TestPassingALabAgainTheSameDayEarnsNoXP(t *testing.T) {
 		t.Fatalf("second pass: %+v", v)
 	}
 }
+
+func TestLabsAreCappedAcrossLearners(t *testing.T) {
+	e := newEnv(t, labTemplate("scale", 50))
+	e.maxLabs = 2
+	ana := startLab(t, e.as("ana"), "scale", http.StatusCreated)
+	startLab(t, e.as("bia"), "scale", http.StatusCreated)
+
+	r := call(t, e.as("cara"), http.MethodPost, "/api/v1/labs/scale/sessions", nil)
+	expect(t, r, http.StatusServiceUnavailable)
+	if !bytes.Contains(r.body, []byte(`"code":"labs_full"`)) {
+		t.Fatalf("body %s", r.body)
+	}
+	// A learner who already has a lab keeps getting it back.
+	if again := startLab(t, e.as("ana"), "scale", http.StatusOK); again.ID != ana.ID {
+		t.Fatalf("ana got %s, want %s", again.ID, ana.ID)
+	}
+
+	// When a lab ends, its place frees up.
+	e.setStatus(t, ana.ID, func(st *labsv1alpha1.LabSessionStatus) { st.Phase = labsv1alpha1.LabExpired })
+	startLab(t, e.as("cara"), "scale", http.StatusCreated)
+}

@@ -19,6 +19,7 @@ export function LabsPage() {
   const labs = useLoad(() => api.labs(), api);
   const [starting, setStarting] = useState<string | null>(null);
   const [busy, setBusy] = useState<LabSession | null>(null);
+  const [full, setFull] = useState(false);
 
   const active = labs.data?.active ?? null;
   const published = new Set(labs.data?.labs.map((l) => l.name));
@@ -27,11 +28,13 @@ export function LabsPage() {
   const start = async (name: string) => {
     setStarting(name);
     setBusy(null);
+    setFull(false);
     try {
       const session = await api.startLab(name);
       router.push(`/${locale}/lab/${session.id}`);
     } catch (e) {
       if (e instanceof ApiError && e.status === 409 && e.body.active) setBusy(e.body.active as LabSession);
+      if (e instanceof ApiError && e.body.code === "labs_full") setFull(true);
       if (e instanceof ApiError && e.body.code === "account_required") {
         router.push(login);
         return;
@@ -50,6 +53,12 @@ export function LabsPage() {
         <p>{p.lede}</p>
       </div>
       {labs.error && <ApiDown onRetry={labs.reload} />}
+      {full && (
+        <div className="notice" role="status">
+          <span className="dot" style={{ "--c": "var(--pend)" } as React.CSSProperties} />
+          <span>{p.labsFull}</span>
+        </div>
+      )}
       {me?.guest && (
         <div className="notice">
           <span className="dot" style={{ "--c": "var(--accent)" } as React.CSSProperties} />

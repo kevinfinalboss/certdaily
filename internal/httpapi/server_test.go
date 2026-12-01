@@ -8,9 +8,13 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -24,6 +28,8 @@ import (
 	labsv1alpha1 "github.com/doublekt-corporate/certdaily/api/labs/v1alpha1"
 	"github.com/doublekt-corporate/certdaily/internal/catalog"
 	"github.com/doublekt-corporate/certdaily/internal/learning"
+	"github.com/doublekt-corporate/certdaily/internal/mailer"
+	"github.com/doublekt-corporate/certdaily/internal/session"
 	"github.com/doublekt-corporate/certdaily/internal/store"
 	"github.com/doublekt-corporate/certdaily/internal/store/storetest"
 )
@@ -122,15 +128,18 @@ func labTemplate(name string, xp int32) *labsv1alpha1.LabTemplate {
 }
 
 type env struct {
-	store *store.Store
-	k8s   client.Client
-	loc   *time.Location
+	store  *store.Store
+	dbURL  string
+	k8s    client.Client
+	loc    *time.Location
+	mailer *fakeMailer
 }
 
 func newEnv(t *testing.T, objs ...client.Object) *env {
 	t.Helper()
 	ctx := context.Background()
-	st, err := store.Open(ctx, storetest.URL(t))
+	dbURL := storetest.URL(t)
+	st, err := store.Open(ctx, dbURL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,25 +168,79 @@ func newEnv(t *testing.T, objs ...client.Object) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &env{store: st, k8s: k8s, loc: loc}
+	return &env{store: st, dbURL: dbURL, k8s: k8s, loc: loc, mailer: &fakeMailer{}}
 }
 
-// as returns the API handler acting as user.
+// as returns the API handler acting as user, an account named user.
 func (e *env) as(user string) http.Handler { return e.asAt(user, time.Now) }
 
 // asAt returns the API handler acting as user with a different clock.
+// The user is created with an account on first use and signed in with a real session.
 func (e *env) asAt(user string, now func() time.Time) http.Handler {
-	s := &Server{
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, e.dbURL)
+	if err != nil {
+		panic(err)
+	}
+	defer conn.Close(ctx) //nolint:errcheck
+	if _, err := conn.Exec(ctx,
+		`INSERT INTO users (id, name, email) VALUES ($1, $1, $1 || '@example.com') ON CONFLICT (id) DO NOTHING`, user); err != nil {
+		panic(err)
+	}
+	token, err := e.store.CreateSession(ctx, user, time.Hour)
+	if err != nil {
+		panic(err)
+	}
+	return withCookie(e.serverAt(now).Handler(), (session.Cookies{}).Name(), token)
+}
+
+// server returns the API server with no one signed in.
+func (e *env) server() *Server { return e.serverAt(time.Now) }
+
+func (e *env) serverAt(now func() time.Time) *Server {
+	return &Server{
 		Catalog:       catalog.New(e.k8s, contentNS),
 		Store:         e.store,
 		Labs:          e.k8s,
 		LabsNamespace: labsNS,
 		Location:      e.loc,
-		DevUser:       user,
-		Now:           now,
-		Log:           slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Auth: Auth{
+			PublicURL: &url.URL{Scheme: "http", Host: "certdaily.test"},
+			Providers: map[string]*OAuthProvider{},
+			Mailer:    e.mailer,
+		},
+		Now: now,
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
-	return s.Handler()
+}
+
+// withCookie sends a cookie with every request to h.
+func withCookie(h http.Handler, name, value string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.AddCookie(&http.Cookie{Name: name, Value: value})
+		h.ServeHTTP(w, r)
+	})
+}
+
+type fakeMailer struct {
+	mu   sync.Mutex
+	sent []mailer.Message
+}
+
+func (m *fakeMailer) Send(_ context.Context, msg mailer.Message) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.sent = append(m.sent, msg)
+	return nil
+}
+
+func (m *fakeMailer) last() (mailer.Message, int) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if len(m.sent) == 0 {
+		return mailer.Message{}, 0
+	}
+	return m.sent[len(m.sent)-1], len(m.sent)
 }
 
 type response struct {

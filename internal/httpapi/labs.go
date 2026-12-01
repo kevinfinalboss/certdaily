@@ -129,7 +129,7 @@ func (s *Server) startLab(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusOK, view)
 			return
 		}
-		writeJSON(w, http.StatusConflict, map[string]any{"error": "another lab is still running", "active": view})
+		writeJSON(w, http.StatusConflict, map[string]any{errorKey: "another lab is still running", "active": view})
 		return
 	}
 	session := &labsv1alpha1.LabSession{

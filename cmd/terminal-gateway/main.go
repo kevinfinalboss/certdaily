@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"syscall"
@@ -18,6 +19,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	labsv1alpha1 "github.com/doublekt-corporate/certdaily/api/labs/v1alpha1"
+	"github.com/doublekt-corporate/certdaily/internal/session"
+	"github.com/doublekt-corporate/certdaily/internal/store"
 	"github.com/doublekt-corporate/certdaily/internal/terminal"
 )
 
@@ -52,12 +55,27 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
+	dbURL := os.Getenv("DATABASE_URL")
+	if dbURL == "" {
+		return errors.New("DATABASE_URL is required")
+	}
+	db, err := store.Open(ctx, dbURL)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	public, err := url.Parse(env("PUBLIC_URL", "http://certdaily.localhost"))
+	if err != nil {
+		return err
+	}
+
 	gw := &terminal.Gateway{
 		Config:        cfg,
 		Kube:          kube,
 		Sessions:      sessions,
 		LabsNamespace: env("LABS_NAMESPACE", "certdaily-labs"),
-		DevUser:       env("DEV_USER", "dev"),
+		Users:         db,
+		Cookies:       session.Cookies{Secure: public.Scheme == "https"},
 		Log:           log,
 	}
 	srv := &http.Server{Addr: env("ADDR", ":8080"), Handler: gw.Handler(), ReadHeaderTimeout: 5 * time.Second}

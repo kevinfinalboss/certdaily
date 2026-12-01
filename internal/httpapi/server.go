@@ -26,25 +26,35 @@ type Server struct {
 	Labs          client.Client
 	LabsNamespace string
 	Location      *time.Location
-	// DevUser is used while there is no authentication yet.
-	DevUser string
+	Auth          Auth
 	// Media holds the files concepts show, served under /api/v1/media.
 	Media fs.FS
 	Now   func() time.Time
 	Log   *slog.Logger
+
+	limits *limiters
 }
 
 func (s *Server) Handler() http.Handler {
+	s.limits = newLimiters()
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	mux.HandleFunc("GET /readyz", s.ready)
 
 	mux.HandleFunc("GET /api/v1/media/{path...}", s.media)
+	mux.HandleFunc("GET /api/v1/auth/providers", s.providers)
+	mux.HandleFunc("POST /api/v1/auth/guest", s.startGuest)
+	mux.HandleFunc("POST /api/v1/auth/email", s.requestEmailLink)
+	mux.HandleFunc("POST /api/v1/auth/email/verify", s.verifyEmailLink)
+	mux.HandleFunc("GET /api/v1/auth/{provider}/start", s.oauthStart)
+	mux.HandleFunc("GET /api/v1/auth/{provider}/callback", s.oauthCallback)
+	mux.HandleFunc("POST /api/v1/auth/logout", s.logout)
 	mux.HandleFunc("GET /api/v1/me", s.withUser(s.me))
+	mux.HandleFunc("PATCH /api/v1/me", s.withAccount(s.updateMe))
 	mux.HandleFunc("GET /api/v1/me/activity", s.withUser(s.activity))
 	mux.HandleFunc("GET /api/v1/leaderboard", s.withUser(s.leaderboard))
 	mux.HandleFunc("GET /api/v1/labs", s.withUser(s.labs))
-	mux.HandleFunc("POST /api/v1/labs/{lab}/sessions", s.withUser(s.startLab))
+	mux.HandleFunc("POST /api/v1/labs/{lab}/sessions", s.withAccount(s.startLab))
 	mux.HandleFunc("GET /api/v1/lab-sessions/{session}", s.withUser(s.getLabSession))
 	mux.HandleFunc("POST /api/v1/lab-sessions/{session}/check", s.withUser(s.checkLabSession))
 	mux.HandleFunc("DELETE /api/v1/lab-sessions/{session}", s.withUser(s.stopLabSession))
@@ -58,12 +68,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/shifts", s.withUser(s.startShift))
 	mux.HandleFunc("POST /api/v1/shifts/{shift}/answers", s.withUser(s.answerShift))
 	mux.HandleFunc("POST /api/v1/shifts/{shift}/complete", s.withUser(s.completeShift))
-	return s.logRequests(mux)
+	// Browsers must send state-changing requests from this origin: this stops
+	// CSRF from other sites and from lab previews on sibling subdomains.
+	return s.logRequests(http.NewCrossOriginProtection().Handler(mux))
 }
-
-type userKey struct{}
-
-func userID(ctx context.Context) string { return ctx.Value(userKey{}).(string) }
 
 // locale picks the language for learner-facing text: the locale query
 // parameter first, then the first Accept-Language entry, then English.
@@ -81,17 +89,6 @@ func locale(r *http.Request) string {
 	return contentv1alpha1.DefaultLocale
 }
 
-func (s *Server) withUser(h http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		id := s.DevUser
-		if err := s.Store.EnsureUser(r.Context(), id); err != nil {
-			s.fail(w, r, err)
-			return
-		}
-		h(w, r.WithContext(context.WithValue(r.Context(), userKey{}, id)))
-	}
-}
-
 func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
 	if err := s.Store.Ping(r.Context()); err != nil {
 		http.Error(w, "database unavailable", http.StatusServiceUnavailable)
@@ -102,6 +99,10 @@ func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
 
 type meResponse struct {
 	ID             string      `json:"id"`
+	Guest          bool        `json:"guest"`
+	Name           string      `json:"name,omitempty"`
+	Email          string      `json:"email,omitempty"`
+	AvatarURL      string      `json:"avatarUrl,omitempty"`
 	XP             int64       `json:"xp"`
 	Streak         int         `json:"streak"`
 	LongestStreak  int         `json:"longestStreak"`
@@ -220,7 +221,7 @@ func (s *Server) leaderboard(w http.ResponseWriter, r *http.Request) {
 		ResetsInSeconds int                `json:"resetsInSeconds"`
 	}{Entries: []leaderboardEntry{}, ResetsAt: resets, ResetsInSeconds: int(resets.Sub(s.Now()).Seconds())}
 	for i, e := range entries {
-		out.Entries = append(out.Entries, leaderboardEntry{Rank: i + 1, User: e.UserID, XP: e.XP, Me: e.UserID == userID(ctx)})
+		out.Entries = append(out.Entries, leaderboardEntry{Rank: i + 1, User: e.Name, XP: e.XP, Me: e.UserID == userID(ctx)})
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -234,6 +235,10 @@ func (s *Server) meFrom(u store.User) meResponse {
 	today := s.today()
 	return meResponse{
 		ID:             u.ID,
+		Guest:          u.Guest(),
+		Name:           u.Name,
+		Email:          u.Email,
+		AvatarURL:      u.AvatarURL,
 		XP:             u.XP,
 		Streak:         learning.CurrentStreak(u.Streak, u.LastActiveDate, today),
 		LongestStreak:  u.LongestStreak,
@@ -436,7 +441,7 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 }
 
 func writeError(w http.ResponseWriter, status int, msg string) {
-	writeJSON(w, status, map[string]string{"error": msg})
+	writeJSON(w, status, map[string]string{errorKey: msg})
 }
 
 type statusRecorder struct {

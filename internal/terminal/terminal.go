@@ -24,15 +24,23 @@ import (
 
 	labsv1alpha1 "github.com/doublekt-corporate/certdaily/api/labs/v1alpha1"
 	labscontroller "github.com/doublekt-corporate/certdaily/internal/controller/labs"
+	"github.com/doublekt-corporate/certdaily/internal/session"
+	"github.com/doublekt-corporate/certdaily/internal/store"
 )
+
+// Users finds the user of a session token.
+type Users interface {
+	SessionUser(ctx context.Context, token string) (store.User, error)
+}
 
 type Gateway struct {
 	Config        *rest.Config
 	Kube          kubernetes.Interface
 	Sessions      client.Reader
 	LabsNamespace string
-	// DevUser is used while there is no authentication yet.
-	DevUser string
+	// Users resolves the session cookie to the learner who owns the lab.
+	Users   Users
+	Cookies session.Cookies
 	Log     *slog.Logger
 }
 
@@ -45,9 +53,14 @@ func (g *Gateway) Handler() http.Handler {
 
 func (g *Gateway) serve(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	user, err := g.Users.SessionUser(ctx, g.Cookies.Token(r))
+	if err != nil {
+		http.Error(w, "lab session not found", http.StatusNotFound)
+		return
+	}
 	var ls labsv1alpha1.LabSession
-	err := g.Sessions.Get(ctx, client.ObjectKey{Namespace: g.LabsNamespace, Name: r.PathValue("session")}, &ls)
-	if err != nil || ls.Spec.User != g.DevUser {
+	err = g.Sessions.Get(ctx, client.ObjectKey{Namespace: g.LabsNamespace, Name: r.PathValue("session")}, &ls)
+	if err != nil || user.Guest() || ls.Spec.User != user.ID {
 		http.Error(w, "lab session not found", http.StatusNotFound)
 		return
 	}

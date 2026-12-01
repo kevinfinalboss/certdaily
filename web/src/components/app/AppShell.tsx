@@ -72,8 +72,40 @@ function ActiveTabLinks({ variant }: { variant: "top" | "bottom" }) {
   return <TabLinks variant={variant} active={active} />;
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+/** Asks guests to create an account, then brings them back to the page they were on. */
+function GuestBar() {
   const { locale, t } = useI18n();
+  const { me } = useAppData();
+  const pathname = usePathname();
+  if (!me?.guest) return null;
+  return (
+    <div className="guest-bar">
+      <div className="wrap">
+        <span>{t.auth.guestBanner}</span>
+        <Link href={`/${locale}/login?next=${encodeURIComponent(pathname)}`}>{t.auth.guestBannerCta}</Link>
+      </div>
+    </div>
+  );
+}
+
+function Avatar() {
+  const { locale, t } = useI18n();
+  const { me } = useAppData();
+  const label = me?.name || me?.email || "";
+  return (
+    <Link className="avatar" href={`/${locale}/profile`} aria-label={t.app.tabs.profile} title={label || undefined}>
+      {me?.avatarUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element -- provider avatars come from many hosts
+        <img src={me.avatarUrl} alt="" referrerPolicy="no-referrer" />
+      ) : (
+        (label[0] ?? "?").toUpperCase()
+      )}
+    </Link>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  const { locale } = useI18n();
   const base = `/${locale}`;
 
   return (
@@ -90,11 +122,12 @@ function Shell({ children }: { children: React.ReactNode }) {
           <Suspense fallback={null}>
             <LocaleSwitcher />
           </Suspense>
-          <Link className="avatar" href={`${base}/profile`} aria-label={t.app.tabs.profile}>
-            D
-          </Link>
+          <Avatar />
         </div>
       </header>
+      <Suspense fallback={null}>
+        <GuestBar />
+      </Suspense>
       <div className="app-main">{children}</div>
       <nav className="tabbar" aria-label="App">
         <Suspense fallback={<TabLinks variant="bottom" active={null} />}>

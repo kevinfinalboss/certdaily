@@ -4,8 +4,10 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"syscall"
@@ -24,6 +26,8 @@ import (
 	"github.com/doublekt-corporate/certdaily/content"
 	"github.com/doublekt-corporate/certdaily/internal/catalog"
 	"github.com/doublekt-corporate/certdaily/internal/httpapi"
+	"github.com/doublekt-corporate/certdaily/internal/mailer"
+	"github.com/doublekt-corporate/certdaily/internal/session"
 	"github.com/doublekt-corporate/certdaily/internal/store"
 )
 
@@ -99,13 +103,18 @@ func run(log *slog.Logger) error {
 		return errors.New("content cache did not sync")
 	}
 
+	auth, err := authConfig(log)
+	if err != nil {
+		return err
+	}
+
 	api := &httpapi.Server{
 		Catalog:       catalog.New(contentCache, namespace),
 		Store:         db,
 		Labs:          labsClient,
 		LabsNamespace: env("LABS_NAMESPACE", "certdaily-labs"),
 		Location:      loc,
-		DevUser:       env("DEV_USER", "dev"),
+		Auth:          auth,
 		Media:         content.Media(),
 		Now:           time.Now,
 		Log:           log,
@@ -128,4 +137,45 @@ func run(log *slog.Logger) error {
 	shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	return srv.Shutdown(shutdown)
+}
+
+func authConfig(log *slog.Logger) (httpapi.Auth, error) {
+	public, err := url.Parse(env("PUBLIC_URL", "http://certdaily.localhost"))
+	if err != nil || (public.Scheme != "http" && public.Scheme != "https") || public.Host == "" {
+		return httpapi.Auth{}, fmt.Errorf("PUBLIC_URL must be an http(s) URL, got %q", os.Getenv("PUBLIC_URL"))
+	}
+	public.Path, public.RawQuery, public.Fragment = "", "", ""
+
+	a := httpapi.Auth{
+		PublicURL:  public,
+		Cookies:    session.Cookies{Secure: public.Scheme == "https"},
+		Providers:  map[string]*httpapi.OAuthProvider{},
+		TrustProxy: os.Getenv("TRUST_PROXY") == "true",
+	}
+	if id, secret := os.Getenv("GITHUB_CLIENT_ID"), os.Getenv("GITHUB_CLIENT_SECRET"); id != "" && secret != "" {
+		a.Providers["github"] = httpapi.GitHub(id, secret)
+	}
+	if id, secret := os.Getenv("GOOGLE_CLIENT_ID"), os.Getenv("GOOGLE_CLIENT_SECRET"); id != "" && secret != "" {
+		a.Providers["google"] = httpapi.Google(id, secret)
+	}
+	if addr := os.Getenv("SMTP_ADDR"); addr != "" {
+		a.Mailer = mailer.SMTP{
+			Addr:     addr,
+			User:     os.Getenv("SMTP_USER"),
+			Password: os.Getenv("SMTP_PASSWORD"),
+			From:     env("MAIL_FROM", "CertDaily <no-reply@certdaily.localhost>"),
+		}
+	} else {
+		if a.Cookies.Secure {
+			return a, errors.New("SMTP_ADDR is required when PUBLIC_URL is https")
+		}
+		log.Warn("SMTP_ADDR is not set: sign-in links are written to the log")
+		a.Mailer = mailer.Log{Log: log}
+	}
+	providers := make([]string, 0, len(a.Providers))
+	for name := range a.Providers {
+		providers = append(providers, name)
+	}
+	log.Info("Configured sign-in", "publicURL", public.String(), "oauthProviders", providers)
+	return a, nil
 }

@@ -74,6 +74,20 @@ spec:
               value: America/Sao_Paulo
             - name: LABS_NAMESPACE
               value: certdaily-labs
+            - name: PUBLIC_URL
+              value: http://certdaily.localhost
+            # Envoy Gateway appends the client address to X-Forwarded-For.
+            - name: TRUST_PROXY
+              value: "true"
+            - name: SMTP_ADDR
+              value: mailpit.certdaily.svc:1025
+            - name: MAIL_FROM
+              value: CertDaily <no-reply@certdaily.localhost>
+          # GITHUB_CLIENT_ID/SECRET and GOOGLE_CLIENT_ID/SECRET, when the oauth Secret exists (see README).
+          envFrom:
+            - secretRef:
+                name: oauth
+                optional: true
           ports:
             - containerPort: 8080
           readinessProbe:

@@ -51,6 +51,11 @@ export type Track = { name: string; title: string; description?: string; level: 
 export type Today = { xp: number; goalXp: number; lessons: number; labs: number };
 export type Me = {
   id: string;
+  /** A guest practices lessons without an account; labs and the leaderboard need one. */
+  guest: boolean;
+  name?: string;
+  email?: string;
+  avatarUrl?: string;
   xp: number;
   streak: number;
   longestStreak: number;
@@ -121,9 +126,8 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(path: string, locale: string, init?: RequestInit): Promise<T> {
-  const sep = path.includes("?") ? "&" : "?";
-  const res = await fetch(`/api/v1${path}${sep}locale=${encodeURIComponent(locale)}`, {
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, {
     ...init,
     headers: { "Content-Type": "application/json", ...init?.headers },
     cache: "no-store",
@@ -134,10 +138,51 @@ async function call<T>(path: string, locale: string, init?: RequestInit): Promis
   return body as T;
 }
 
+let guestStart: Promise<void> | null = null;
+
+/** Starts a guest session once, however many calls find themselves signed out at the same time. */
+function startGuest(): Promise<void> {
+  guestStart ??= request<void>("/api/v1/auth/guest", { method: "POST" }).finally(() => {
+    guestStart = null;
+  });
+  return guestStart;
+}
+
+async function call<T>(path: string, locale: string, init?: RequestInit): Promise<T> {
+  const sep = path.includes("?") ? "&" : "?";
+  const url = `/api/v1${path}${sep}locale=${encodeURIComponent(locale)}`;
+  try {
+    return await request<T>(url, init);
+  } catch (e) {
+    // A visitor without a session becomes a guest, so the first lesson needs no sign-up.
+    if (!(e instanceof ApiError) || e.status !== 401 || e.body.code !== "unauthenticated") throw e;
+    await startGuest();
+    return request<T>(url, init);
+  }
+}
+
+/** Sign-in calls. They never start a guest session on their own. */
+export const auth = {
+  providers: () => request<{ providers: string[] }>("/api/v1/auth/providers").then((r) => r.providers),
+  requestLink: (email: string, next: string, locale: string) =>
+    request<void>("/api/v1/auth/email", { method: "POST", body: JSON.stringify({ email, next, locale }) }),
+  verifyLink: (token: string) => request<void>("/api/v1/auth/email/verify", { method: "POST", body: JSON.stringify({ token }) }),
+  logout: () => request<void>("/api/v1/auth/logout", { method: "POST" }),
+  /** Where the provider button sends the browser. */
+  startUrl: (provider: string, next: string) => `/api/v1/auth/${encodeURIComponent(provider)}/start?next=${encodeURIComponent(next)}`,
+};
+
+/** Keeps a redirect after sign-in on this site, like the API does. */
+export function safeNext(next: string | null | undefined, fallback: string): string {
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\") || /[\u0000-\u001f]/.test(next)) return fallback;
+  return next;
+}
+
 /** API client bound to the learner's locale, so content comes back translated. */
 export function apiFor(locale: string) {
   return {
     me: () => call<Me>("/me", locale),
+    rename: (name: string) => call<Me>("/me", locale, { method: "PATCH", body: JSON.stringify({ name }) }),
     activity: () => call<Activity>("/me/activity", locale),
     leaderboard: () => call<Leaderboard>("/leaderboard", locale),
     tracks: () => call<{ tracks: Track[] }>("/tracks", locale).then((r) => r.tracks),

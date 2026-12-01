@@ -80,20 +80,22 @@ func (s *Store) LabsCompletedSince(ctx context.Context, userID string, since tim
 
 type LeaderboardEntry struct {
 	UserID string
+	Name   string
 	XP     int
 }
 
-// Leaderboard ranks users by XP earned from since onwards.
+// Leaderboard ranks users with an account by XP earned from since onwards. Guests are left out.
 func (s *Store) Leaderboard(ctx context.Context, since time.Time, limit int) ([]LeaderboardEntry, error) {
 	rows, err := s.pool.Query(ctx, events+`
-		SELECT user_id, SUM(xp)::int AS total FROM events
-		WHERE completed_at >= $1
-		GROUP BY user_id ORDER BY total DESC, user_id LIMIT $2`, since, limit)
+		SELECT e.user_id, coalesce(u.name, ''), SUM(e.xp)::int AS total
+		FROM events e JOIN users u ON u.id = e.user_id
+		WHERE e.completed_at >= $1 AND u.email IS NOT NULL
+		GROUP BY e.user_id, u.name ORDER BY total DESC, e.user_id LIMIT $2`, since, limit)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (LeaderboardEntry, error) {
 		var e LeaderboardEntry
-		return e, r.Scan(&e.UserID, &e.XP)
+		return e, r.Scan(&e.UserID, &e.Name, &e.XP)
 	})
 }

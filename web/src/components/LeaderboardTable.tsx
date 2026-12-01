@@ -16,10 +16,11 @@ export function LeaderboardTable({ rows, t, promotionAfter }: { rows: BoardRow[]
         </thead>
         <tbody>
           {rows.flatMap((r, i) => {
+            const name = r.user || t.auth.anonymous;
             const cells = [
-              <tr key={r.user} className={r.me ? "me" : ""}>
+              <tr key={r.rank} className={r.me ? "me" : ""}>
                 <td>{r.rank}</td>
-                <td>{r.me ? `${r.user} (${t.board.you})` : r.user}</td>
+                <td>{r.me ? `${name} (${t.board.you})` : name}</td>
                 <td className="num">{r.xp}</td>
                 {r.delta !== undefined && (
                   <td className="num">

@@ -57,6 +57,11 @@ local_resource(
 k8s_yaml('deploy/dev/postgres.yaml')
 k8s_resource('postgres', port_forwards=['5432:5432'], labels=['backend'])
 
+# --- Mail: sign-in links land in Mailpit, at http://localhost:8025 ---
+k8s_yaml('deploy/dev/mailpit.yaml')
+k8s_resource('mailpit', port_forwards=['8025:8025'], labels=['backend'],
+             links=[link('http://localhost:8025', 'Mailpit')])
+
 # --- API ---
 local_resource(
     'api-build',
@@ -72,7 +77,7 @@ docker_build(
     only=['api'],
 )
 k8s_yaml('deploy/dev/api.yaml')
-k8s_resource('api', resource_deps=['postgres', 'api-build', 'content'], labels=['backend'])
+k8s_resource('api', resource_deps=['postgres', 'mailpit', 'api-build', 'content'], labels=['backend'])
 
 # --- Terminal gateway ---
 local_resource(
@@ -89,7 +94,7 @@ docker_build(
     only=['terminal-gateway'],
 )
 k8s_yaml('deploy/dev/terminal-gateway.yaml')
-k8s_resource('terminal-gateway', resource_deps=['terminal-build'], labels=['labs'])
+k8s_resource('terminal-gateway', resource_deps=['postgres', 'terminal-build'], labels=['labs'])
 
 # --- Web ---
 docker_build(

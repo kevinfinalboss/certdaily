@@ -7,12 +7,15 @@ import { ApiError, type LabSession } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nProvider";
 import { useApi, useLoad } from "@/lib/useApi";
 import { ApiDown } from "./panels";
+import { useAppData } from "./AppData";
 
 export function LabsPage() {
   const { locale, t } = useI18n();
   const p = t.labsPage;
   const api = useApi();
   const router = useRouter();
+  const { me } = useAppData();
+  const login = `/${locale}/login?next=${encodeURIComponent(`/${locale}/labs`)}`;
   const labs = useLoad(() => api.labs(), api);
   const [starting, setStarting] = useState<string | null>(null);
   const [busy, setBusy] = useState<LabSession | null>(null);
@@ -29,6 +32,10 @@ export function LabsPage() {
       router.push(`/${locale}/lab/${session.id}`);
     } catch (e) {
       if (e instanceof ApiError && e.status === 409 && e.body.active) setBusy(e.body.active as LabSession);
+      if (e instanceof ApiError && e.body.code === "account_required") {
+        router.push(login);
+        return;
+      }
       setStarting(null);
     }
   };
@@ -43,6 +50,14 @@ export function LabsPage() {
         <p>{p.lede}</p>
       </div>
       {labs.error && <ApiDown onRetry={labs.reload} />}
+      {me?.guest && (
+        <div className="notice">
+          <span className="dot" style={{ "--c": "var(--accent)" } as React.CSSProperties} />
+          <span>
+            {t.auth.labsNeedAccount} <Link href={login}>{t.auth.createAccount}</Link>
+          </span>
+        </div>
+      )}
       {running && (
         <div className="notice running" role="status">
           <span className="dot live" style={{ "--c": "var(--run)" } as React.CSSProperties} />

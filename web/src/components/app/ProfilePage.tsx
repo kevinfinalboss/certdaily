@@ -11,6 +11,7 @@ import { Heatmap } from "@/components/Heatmap";
 import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 import { useAppData } from "./AppData";
 import { ApiDown } from "./panels";
+import { AccountPanel } from "./AccountPanel";
 
 export function ProfilePage() {
   const { locale, t } = useI18n();
@@ -30,12 +31,11 @@ export function ProfilePage() {
   return (
     <>
       <div className="page-title">
-        <span className="kicker">profile · {me?.id ?? "dev"}</span>
+        <span className="kicker">profile · {me ? (me.guest ? t.auth.guestTitle.toLowerCase() : me.name || me.email) : "…"}</span>
         <h1>{p.title}</h1>
-        <p>
-          {p.lede} {p.guest}.
-        </p>
+        <p>{p.lede}</p>
       </div>
+      <AccountPanel />
       <div className="profile-lang">
         <span className="mono">{t.language.label}</span>
         <Suspense fallback={null}>

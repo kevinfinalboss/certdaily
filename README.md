@@ -24,6 +24,7 @@ Correct answers never leave the API: the web app only gets the questions, and gr
 | `/` | Redirects to the visitor's language (saved choice, then `Accept-Language`, then English) |
 | `/{locale}` | Landing page |
 | `/{locale}/pricing` | Plans |
+| `/{locale}/login` | Sign in with GitHub, Google or a link by email |
 | `/{locale}/learn` | Track as a pipeline, with daily SLO, jobs, leaderboard and activity |
 | `/{locale}/review` | Lessons already passed, to practice again |
 | `/{locale}/man` | Manual: every concept, grouped by track and unit, with search |
@@ -45,7 +46,7 @@ make dev-cluster   # creates the "certdaily" kind cluster with Cilium and Envoy 
 make dev           # runs operator, API, Postgres, web and content with hot reload
 ```
 
-Open http://certdaily.localhost. The Tilt UI is at http://localhost:10350.
+Open http://certdaily.localhost. The Tilt UI is at http://localhost:10350, and sign-in emails land in Mailpit at http://localhost:8025.
 
 `make dev-cluster` switches kubectl to the `kind-certdaily` context, and the Tiltfile refuses to run against any other context.
 
@@ -85,6 +86,33 @@ To add a lab, write a `LabTemplate` in `content/labs/` with `setup`, `checks` an
 ```sh
 make lab-test            # every lab must fail untouched and pass with its solution
 make lab-test LAB=scale-web-tier
+```
+
+## Accounts and sign-in
+
+A visitor who opens a lesson becomes a **guest**: a user without an email, with a session cookie, who can practice lessons and review shifts. Labs, renaming and the leaderboard need an **account**. When a guest signs in for the first time, the guest becomes that account and keeps its progress; signing in to an account that already exists switches to it.
+
+| Way in | How |
+|---|---|
+| Link by email | `POST /api/v1/auth/email` sends a single-use link that expires in 15 minutes. The link opens `/{locale}/login/verify`, which posts the token to `/api/v1/auth/email/verify`, so mail scanners that follow links do not use it up. |
+| GitHub, Google | OAuth 2.0 code flow with PKCE under `/api/v1/auth/{provider}/start` and `/callback`. Only a verified email is accepted, and accounts with the same verified email are linked. |
+
+Sessions last 30 days. The cookie is `HttpOnly` and `SameSite=Lax`; over HTTPS it is `__Host-cd_session`, which a lab preview on a sibling subdomain cannot set. Only SHA-256 hashes of session and link tokens are stored. Browsers must send state-changing requests from the site's own origin (`http.CrossOriginProtection`), and the terminal gateway checks the same session cookie before it opens a shell.
+
+| Variable (API) | Meaning |
+|---|---|
+| `PUBLIC_URL` | Where the site is served. Links and OAuth redirects point here; `https` turns on secure cookies. |
+| `SMTP_ADDR`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | Outgoing email. Without `SMTP_ADDR` the links are written to the log, which is refused when `PUBLIC_URL` is `https`. |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Enables GitHub sign-in. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Enables Google sign-in. |
+| `TRUST_PROXY` | `true` to rate limit by the last `X-Forwarded-For` entry, the one the gateway adds. |
+
+To try GitHub or Google locally, create an OAuth app whose callback is `http://certdaily.localhost/api/v1/auth/github/callback` (or `/google/callback`) and store its credentials in the cluster; the API picks them up on restart:
+
+```sh
+kubectl -n certdaily create secret generic oauth \
+  --from-literal=GITHUB_CLIENT_ID=... --from-literal=GITHUB_CLIENT_SECRET=...
+kubectl -n certdaily rollout restart deployment/api
 ```
 
 ## XP for repeats

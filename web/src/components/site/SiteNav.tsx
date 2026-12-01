@@ -18,7 +18,7 @@ export function SiteNav({ locale, t }: { locale: Locale; t: Dictionary }) {
         </nav>
         <div className="nav-actions">
           <LocaleSwitcher />
-          <Link className="btn ghost login" href={`${home}/learn`}>
+          <Link className="btn ghost login" href={`${home}/login`}>
             {t.nav.login}
           </Link>
           <Link className="btn" href={`${home}/learn`}>

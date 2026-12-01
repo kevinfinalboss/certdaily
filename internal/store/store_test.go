@@ -25,9 +25,11 @@ func open(t *testing.T) *Store {
 	return s
 }
 
+// newUser creates a user with an account named id.
 func newUser(t *testing.T, s *Store, id string) {
 	t.Helper()
-	if err := s.EnsureUser(context.Background(), id); err != nil {
+	if _, err := s.pool.Exec(context.Background(),
+		`INSERT INTO users (id, name, email) VALUES ($1, $1, $1 || '@example.com')`, id); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -69,19 +71,18 @@ func TestMigrateIsIdempotent(t *testing.T) {
 	}
 }
 
-func TestEnsureUserKeepsProgress(t *testing.T) {
+func TestUser(t *testing.T) {
 	s := open(t)
 	ctx := context.Background()
 	newUser(t, s, "ana")
 	finish(t, s, "ana", "l1", 30, day("2026-11-02"))
 
-	newUser(t, s, "ana")
 	u, err := s.User(ctx, "ana")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if u.XP != 30 || u.Streak != 1 {
-		t.Fatalf("EnsureUser reset the user: %+v", u)
+	if u.XP != 30 || u.Streak != 1 || u.Name != "ana" || u.Email != "ana@example.com" || u.Guest() {
+		t.Fatalf("User: %+v", u)
 	}
 	if _, err := s.User(ctx, "nobody"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unknown user: got %v, want ErrNotFound", err)
@@ -361,7 +362,7 @@ func TestStatsUseLocalDays(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []LeaderboardEntry{{"ana", 100}, {"bia", 60}}
+	want := []LeaderboardEntry{{"ana", "ana", 100}, {"bia", "bia", 60}}
 	if len(board) != len(want) || board[0] != want[0] || board[1] != want[1] {
 		t.Fatalf("Leaderboard: %+v, want %+v", board, want)
 	}
@@ -425,7 +426,7 @@ func TestRepeatedLessonsEarnLess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(board) != 2 || board[0] != (LeaderboardEntry{"ana", 36}) {
+	if len(board) != 2 || board[0] != (LeaderboardEntry{"ana", "ana", 36}) {
 		t.Fatalf("leaderboard: %+v", board)
 	}
 }

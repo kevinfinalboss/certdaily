@@ -100,18 +100,27 @@ type User struct {
 	Streak         int
 	LongestStreak  int
 	LastActiveDate *time.Time
+	// Name, Email and AvatarURL are empty for a guest.
+	Name      string
+	Email     string
+	AvatarURL string
 }
 
-func (s *Store) EnsureUser(ctx context.Context, id string) error {
-	_, err := s.pool.Exec(ctx, `INSERT INTO users (id) VALUES ($1) ON CONFLICT (id) DO NOTHING`, id)
-	return err
+// Guest reports whether the user has not signed in with an account yet.
+func (u User) Guest() bool { return u.Email == "" }
+
+const userColumns = `xp, streak, longest_streak, last_active_date,
+	coalesce(name, ''), coalesce(email, ''), coalesce(avatar_url, '')`
+
+func (u *User) scanArgs() []any {
+	return []any{&u.XP, &u.Streak, &u.LongestStreak, &u.LastActiveDate, &u.Name, &u.Email, &u.AvatarURL}
 }
 
 func (s *Store) User(ctx context.Context, id string) (User, error) {
 	u := User{ID: id}
 	err := s.pool.QueryRow(ctx,
-		`SELECT xp, streak, longest_streak, last_active_date FROM users WHERE id = $1`, id).
-		Scan(&u.XP, &u.Streak, &u.LongestStreak, &u.LastActiveDate)
+		`SELECT `+userColumns+` FROM users WHERE id = $1`, id).
+		Scan(u.scanArgs()...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return u, ErrNotFound
 	}
@@ -261,8 +270,8 @@ func (s *Store) CompleteAttempt(ctx context.Context, attemptID, userID string, f
 func awardXP(ctx context.Context, tx pgx.Tx, userID string, xp int, today time.Time) (User, bool, error) {
 	u := User{ID: userID}
 	if err := tx.QueryRow(ctx,
-		`SELECT xp, streak, longest_streak, last_active_date FROM users WHERE id = $1 FOR UPDATE`, userID).
-		Scan(&u.XP, &u.Streak, &u.LongestStreak, &u.LastActiveDate); err != nil {
+		`SELECT `+userColumns+` FROM users WHERE id = $1 FOR UPDATE`, userID).
+		Scan(u.scanArgs()...); err != nil {
 		return u, false, err
 	}
 	var extended bool

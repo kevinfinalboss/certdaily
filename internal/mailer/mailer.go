@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"mime"
 	"mime/multipart"
 	"net"
@@ -93,9 +94,7 @@ func (s SMTP) Send(ctx context.Context, m Message) error {
 // withHeader returns a copy of headers with one more header.
 func withHeader(headers map[string]string, key, value string) map[string]string {
 	out := make(map[string]string, len(headers)+1)
-	for k, v := range headers {
-		out[k] = v
-	}
+	maps.Copy(out, headers)
 	out[key] = value
 	return out
 }

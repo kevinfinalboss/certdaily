@@ -8,5 +8,5 @@ complete -o default -F __start_kubectl k 2>/dev/null
 if [ -z "$CERTDAILY_WELCOME" ]; then
   export CERTDAILY_WELCOME=1
   ns=$(cat /var/run/secrets/kubernetes.io/serviceaccount/namespace 2>/dev/null)
-  printf '\n  \e[1mCertDaily lab\e[0m · namespace \e[36m%s\e[0m\n  kubectl is ready. Type \e[33mk get all\e[0m to look around.\n\n' "$ns"
+  printf '\n  \e[1mCertDaily lab\e[0m · namespace \e[36m%s\e[0m\n  kubectl, git and the usual Linux tools are ready.\n\n' "$ns"
 fi

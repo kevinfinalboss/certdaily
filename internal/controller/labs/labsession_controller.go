@@ -30,9 +30,13 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+	"sigs.k8s.io/controller-runtime/pkg/handler"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/predicate"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	labsv1alpha1 "github.com/doublekt-corporate/certdaily/api/labs/v1alpha1"
 )
@@ -255,11 +259,22 @@ func (r *LabSessionReconciler) teardown(ctx context.Context, session *labsv1alph
 }
 
 // ensureEnvironment creates the sandbox once. Afterwards it only brings back
-// the workspace pod, which the learner is allowed to delete.
+// the workspace pod, which the learner is allowed to delete and which the
+// kubelet evicts when it goes over its disk or memory limit.
 func (r *LabSessionReconciler) ensureEnvironment(ctx context.Context, session *labsv1alpha1.LabSession, tmpl *labsv1alpha1.LabTemplate, status *labsv1alpha1.LabSessionStatus) error {
 	if apimeta.IsStatusConditionTrue(status.Conditions, conditionProvisioned) {
 		var pod corev1.Pod
 		err := r.Get(ctx, client.ObjectKey{Namespace: NamespaceFor(session), Name: WorkspacePod}, &pod)
+		if err == nil {
+			// The workspace only sleeps, so a pod that stopped was evicted or
+			// killed. It stays as a failed pod, and the lab would wait for it
+			// forever: delete it so the next pass creates a new one.
+			if pod.Status.Phase != corev1.PodFailed && pod.Status.Phase != corev1.PodSucceeded {
+				return nil
+			}
+			logf.FromContext(ctx).Info("Replacing stopped workspace Pod", "pod", client.ObjectKeyFromObject(&pod), "reason", pod.Status.Reason)
+			return client.IgnoreNotFound(r.Delete(ctx, &pod))
+		}
 		if !apierrors.IsNotFound(err) {
 			return err
 		}
@@ -360,6 +375,19 @@ func (r *LabSessionReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&labsv1alpha1.LabSession{}).
 		Owns(&batchv1.Job{}).
+		// The workspace lives in the learner namespace, so it cannot be owned by
+		// the session. Watch it to notice when it becomes ready or is evicted.
+		Watches(&corev1.Pod{}, handler.EnqueueRequestsFromMapFunc(r.sessionOfWorkspace),
+			builder.WithPredicates(predicate.NewPredicateFuncs(func(o client.Object) bool { return o.GetName() == WorkspacePod }))).
 		Named("labs-labsession").
 		Complete(r)
+}
+
+// sessionOfWorkspace maps a workspace Pod to the LabSession it belongs to.
+func (r *LabSessionReconciler) sessionOfWorkspace(_ context.Context, o client.Object) []reconcile.Request {
+	name := o.GetLabels()[LabelSession]
+	if name == "" {
+		return nil
+	}
+	return []reconcile.Request{{NamespacedName: client.ObjectKey{Namespace: r.Config.LabsNamespace, Name: name}}}
 }

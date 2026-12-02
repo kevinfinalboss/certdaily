@@ -1,0 +1,10 @@
+# Defaults for every lab, so git works before the learner configures it.
+[init]
+	defaultBranch = main
+[user]
+	name = Learner
+	email = learner@lab.certdaily.local
+[advice]
+	detachedHead = false
+[safe]
+	directory = *

@@ -132,6 +132,7 @@ var _ = Describe("LabSession Controller", func() {
 
 		var quota corev1.ResourceQuota
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: quotaName}, &quota)).To(Succeed())
+		Expect(quota.Spec.Hard).To(HaveKey(corev1.ResourceLimitsEphemeralStorage))
 
 		var learner rbacv1.RoleBinding
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: "learner-edit"}, &learner)).To(Succeed())
@@ -142,6 +143,11 @@ var _ = Describe("LabSession Controller", func() {
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: "checker-view"}, &checker)).To(Succeed())
 		Expect(checker.RoleRef.Name).To(Equal("view"))
 		Expect(checker.Subjects[0].Namespace).To(Equal(labsNS))
+
+		var checkerExec rbacv1.RoleBinding
+		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: "checker-exec"}, &checkerExec)).To(Succeed())
+		Expect(checkerExec.RoleRef.Name).To(Equal(TerminalRole))
+		Expect(checkerExec.Subjects[0].Name).To(Equal(CheckerSA))
 
 		var pod corev1.Pod
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: WorkspacePod}, &pod)).To(Succeed())
@@ -207,6 +213,27 @@ var _ = Describe("LabSession Controller", func() {
 		}).Should(BeTrue())
 		reconcileOnce()
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(pod), pod)).To(Succeed())
+	})
+
+	It("replaces the workspace pod after it is evicted", func() {
+		reconcileOnce()
+		pod := &corev1.Pod{}
+		key := types.NamespacedName{Namespace: NamespaceFor(session), Name: WorkspacePod}
+		Expect(k8sClient.Get(ctx, key, pod)).To(Succeed())
+		oldUID := pod.UID
+		pod.Status.Phase = corev1.PodFailed
+		pod.Status.Reason = "Evicted"
+		Expect(k8sClient.Status().Update(ctx, pod)).To(Succeed())
+
+		reconcileOnce()
+		Eventually(func() bool {
+			err := k8sClient.Get(ctx, key, pod)
+			return apierrors.IsNotFound(err) || (err == nil && pod.UID != oldUID)
+		}).Should(BeTrue())
+		reconcileOnce()
+		Expect(k8sClient.Get(ctx, key, pod)).To(Succeed())
+		Expect(pod.UID).NotTo(Equal(oldUID))
+		Expect(pod.Status.Phase).NotTo(Equal(corev1.PodFailed))
 	})
 
 	It("tears the environment down when it expires", func() {

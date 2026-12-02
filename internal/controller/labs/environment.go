@@ -56,8 +56,16 @@ func restricted() *corev1.SecurityContext {
 
 func smallResources() corev1.ResourceRequirements {
 	return corev1.ResourceRequirements{
-		Requests: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("50m"), corev1.ResourceMemory: resource.MustParse("64Mi")},
-		Limits:   corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("500m"), corev1.ResourceMemory: resource.MustParse("256Mi")},
+		Requests: corev1.ResourceList{
+			corev1.ResourceCPU: resource.MustParse("50m"), corev1.ResourceMemory: resource.MustParse("64Mi"),
+			corev1.ResourceEphemeralStorage: resource.MustParse("16Mi"),
+		},
+		// The disk limit keeps a lab that writes in a loop from filling the node's
+		// disk, which it shares with the database. The kubelet evicts the pod instead.
+		Limits: corev1.ResourceList{
+			corev1.ResourceCPU: resource.MustParse("500m"), corev1.ResourceMemory: resource.MustParse("256Mi"),
+			corev1.ResourceEphemeralStorage: resource.MustParse("512Mi"),
+		},
 	}
 }
 
@@ -82,26 +90,36 @@ func (r *LabSessionReconciler) environment(session *labsv1alpha1.LabSession, tmp
 				corev1.ResourceServices: resource.MustParse("5"),
 				// Sized for one node shared by many labs: the workspace plus about six
 				// small pods. A lab measured about 50 MiB in use with four pods.
-				corev1.ResourceRequestsCPU:            resource.MustParse("500m"),
-				corev1.ResourceRequestsMemory:         resource.MustParse("512Mi"),
-				corev1.ResourceLimitsCPU:              resource.MustParse("2"),
-				corev1.ResourceLimitsMemory:           resource.MustParse("1Gi"),
-				corev1.ResourcePersistentVolumeClaims: resource.MustParse("0"),
-				corev1.ResourceServicesLoadBalancers:  resource.MustParse("0"),
-				corev1.ResourceServicesNodePorts:      resource.MustParse("0"),
+				corev1.ResourceRequestsCPU:              resource.MustParse("500m"),
+				corev1.ResourceRequestsMemory:           resource.MustParse("512Mi"),
+				corev1.ResourceLimitsCPU:                resource.MustParse("2"),
+				corev1.ResourceLimitsMemory:             resource.MustParse("1Gi"),
+				corev1.ResourceRequestsEphemeralStorage: resource.MustParse("512Mi"),
+				corev1.ResourceLimitsEphemeralStorage:   resource.MustParse("2Gi"),
+				corev1.ResourcePersistentVolumeClaims:   resource.MustParse("0"),
+				corev1.ResourceServicesLoadBalancers:    resource.MustParse("0"),
+				corev1.ResourceServicesNodePorts:        resource.MustParse("0"),
 			}},
 		},
 		&corev1.LimitRange{
 			ObjectMeta: metav1.ObjectMeta{Name: limitRangeName, Namespace: ns, Labels: labels},
 			Spec: corev1.LimitRangeSpec{Limits: []corev1.LimitRangeItem{{
-				Type:           corev1.LimitTypeContainer,
-				DefaultRequest: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("50m"), corev1.ResourceMemory: resource.MustParse("64Mi")},
-				Default:        corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("200m"), corev1.ResourceMemory: resource.MustParse("128Mi")},
+				Type: corev1.LimitTypeContainer,
+				DefaultRequest: corev1.ResourceList{
+					corev1.ResourceCPU: resource.MustParse("50m"), corev1.ResourceMemory: resource.MustParse("64Mi"),
+					corev1.ResourceEphemeralStorage: resource.MustParse("16Mi"),
+				},
+				Default: corev1.ResourceList{
+					corev1.ResourceCPU: resource.MustParse("200m"), corev1.ResourceMemory: resource.MustParse("128Mi"),
+					corev1.ResourceEphemeralStorage: resource.MustParse("256Mi"),
+				},
 			}}},
 		},
 		roleBinding(ns, "learner-edit", "edit", rbacv1.Subject{Kind: rbacv1.ServiceAccountKind, Name: LearnerSA, Namespace: ns}, labels),
 		roleBinding(ns, "setup-edit", "edit", rbacv1.Subject{Kind: rbacv1.ServiceAccountKind, Name: SetupSA, Namespace: r.Config.LabsNamespace}, labels),
 		roleBinding(ns, "checker-view", "view", rbacv1.Subject{Kind: rbacv1.ServiceAccountKind, Name: CheckerSA, Namespace: r.Config.LabsNamespace}, labels),
+		// Checks of shell labs (Linux, Git) look inside the workspace, such as `ws 'git log'`.
+		roleBinding(ns, "checker-exec", TerminalRole, rbacv1.Subject{Kind: rbacv1.ServiceAccountKind, Name: CheckerSA, Namespace: r.Config.LabsNamespace}, labels),
 		roleBinding(ns, "terminal-exec", TerminalRole, rbacv1.Subject{Kind: rbacv1.ServiceAccountKind, Name: r.Config.TerminalServiceAccount.Name, Namespace: r.Config.TerminalServiceAccount.Namespace}, labels),
 	}
 	if r.Config.NetworkPolicy == NetworkPolicyCilium {

@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Runs a script in the learner's workspace, from the learner's home, for the
+# setup and checks of shell labs (Linux, Git, CI/CD):
+#
+#   ws 'test -f notes.txt'          # in a check: the exit code decides
+#   ws <<'SH'                       # in a setup: prepare files
+#   mkdir -p app && echo hi > app/a
+#   SH
+#
+# It waits for the workspace to be running, since the setup starts with it.
+# Checks must not keep expected answers in the workspace: the learner owns it
+# and could rewrite them. Compare with fixed values or recompute them instead.
+set -euo pipefail
+if [ $# -gt 0 ]; then script=$1; else script=$(cat); fi
+kubectl wait --for=condition=Ready pod/workspace --timeout=180s >/dev/null
+printf 'cd "$HOME"\n%s\n' "$script" | kubectl exec -i workspace -c workspace -- bash --noprofile --norc -s

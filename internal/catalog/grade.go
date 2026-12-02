@@ -2,21 +2,25 @@ package catalog
 
 import (
 	"slices"
+	"strings"
+	"unicode"
 
 	contentv1alpha1 "github.com/doublekt-corporate/certdaily/api/content/v1alpha1"
 )
 
 // Submission is a learner's answer. Choice is used by choice, fill and bug
-// exercises; Tokens by build exercises.
+// exercises; Tokens by build exercises; Text by command exercises.
 type Submission struct {
 	Choice *int32   `json:"choice,omitempty"`
 	Tokens []string `json:"tokens,omitempty"`
+	Text   string   `json:"text,omitempty"`
 }
 
 // Solution is revealed after grading so the learner can see the right answer.
 type Solution struct {
 	Choice      *int32   `json:"choice,omitempty"`
 	Tokens      []string `json:"tokens,omitempty"`
+	Command     string   `json:"command,omitempty"`
 	Explanation string   `json:"explanation,omitempty"`
 }
 
@@ -37,8 +41,94 @@ func Grade(e *contentv1alpha1.Exercise, s Submission, locale string) (bool, Solu
 	case contentv1alpha1.ExerciseBuild:
 		sol.Tokens = e.AnswerTokens
 		return slices.Equal(s.Tokens, e.AnswerTokens), sol
+	case contentv1alpha1.ExerciseCommand:
+		if len(e.Accept) > 0 {
+			sol.Command = e.Accept[0]
+		}
+		typed := Words(s.Text)
+		if len(typed) == 0 {
+			return false, sol
+		}
+		for _, a := range e.Accept {
+			if slices.Equal(typed, Words(a)) {
+				return true, sol
+			}
+		}
+		return false, sol
 	default:
 		sol.Choice = e.Answer
 		return s.Choice != nil && e.Answer != nil && *s.Choice == *e.Answer, sol
 	}
+}
+
+// maxCommand caps what Words reads from a learner's answer.
+const maxCommand = 1000
+
+// literal marks a $ or ` that the shell would not expand, so that
+// `echo '$HOME'` and `echo "$HOME"` give different words. The input cannot
+// hold it: Words drops NUL bytes first.
+const literal = '\x00'
+
+// writeLiteral writes r, marking it when it would otherwise expand.
+func writeLiteral(b *strings.Builder, r rune) {
+	if r == '$' || r == '`' {
+		b.WriteRune(literal)
+	}
+	b.WriteRune(r)
+}
+
+// Words splits a command into words like a shell does, so that extra spaces
+// and the choice of quotes do not change the result: `grep -r "a b" .` and
+// `grep  -r 'a b' .` both give [grep -r a b .]. A leading "$ " prompt is
+// dropped, since people copy it from docs. Backslash escapes a character
+// outside single quotes. Quoting still matters where the shell cares: a $ in
+// single quotes or after a backslash is kept apart from one that expands.
+func Words(cmd string) []string {
+	if len(cmd) > maxCommand {
+		cmd = cmd[:maxCommand]
+	}
+	cmd = strings.ReplaceAll(cmd, string(literal), "")
+	cmd = strings.TrimSpace(cmd)
+	cmd = strings.TrimPrefix(cmd, "$ ")
+	var words []string
+	var cur strings.Builder
+	inWord := false
+	var quote rune
+	escaped := false
+	for _, r := range cmd {
+		switch {
+		case escaped:
+			writeLiteral(&cur, r)
+			escaped = false
+		case r == '\\' && quote != '\'':
+			escaped, inWord = true, true
+		case quote == '\'':
+			if r == quote {
+				quote = 0
+			} else {
+				writeLiteral(&cur, r)
+			}
+		case quote != 0:
+			if r == quote {
+				quote = 0
+			} else {
+				cur.WriteRune(r)
+			}
+		case r == '\'' || r == '"':
+			quote, inWord = r, true
+		case unicode.IsSpace(r):
+			if inWord {
+				words = append(words, cur.String())
+				cur.Reset()
+				inWord = false
+			}
+		default:
+			cur.WriteRune(r)
+			inWord = true
+		}
+	}
+	if inWord {
+		words = append(words, cur.String())
+	}
+	return words
 }

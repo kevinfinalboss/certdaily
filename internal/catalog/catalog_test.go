@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -91,5 +92,62 @@ func TestPublicLocalizes(t *testing.T) {
 				t.Fatalf("got %v, want %+v", got, want)
 			}
 		})
+	}
+}
+
+func TestWords(t *testing.T) {
+	for in, want := range map[string][]string{
+		`grep -r "a b" .`:        {"grep", "-r", "a b", "."},
+		`  grep   -r 'a b'  . `:  {"grep", "-r", "a b", "."},
+		`$ ls -la`:               {"ls", "-la"},
+		`echo it\'s`:             {"echo", "it's"},
+		`echo ''`:                {"echo", ""},
+		`kubectl get po -o=json`: {"kubectl", "get", "po", "-o=json"},
+		``:                       nil,
+		`   `:                    nil,
+	} {
+		if got := Words(in); !slices.Equal(got, want) {
+			t.Errorf("Words(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// Quotes that change what the shell does must still tell answers apart.
+func TestWordsKeepsExpansion(t *testing.T) {
+	same := func(a, b string) bool { return slices.Equal(Words(a), Words(b)) }
+	for _, c := range []struct {
+		a, b string
+		want bool
+	}{
+		{`echo "$HOME"`, `echo $HOME`, true},
+		{`echo '$HOME'`, `echo \$HOME`, true},
+		{`echo '$HOME'`, `echo "$HOME"`, false},
+		{`echo '$(date)'`, `echo "$(date)"`, false},
+		{`grep 'a b' f`, `grep "a b" f`, true},
+		{"echo \x00$HOME", `echo '$HOME'`, false},
+	} {
+		if got := same(c.a, c.b); got != c.want {
+			t.Errorf("same(%q, %q) = %v, want %v", c.a, c.b, got, c.want)
+		}
+	}
+}
+
+func TestGradeCommand(t *testing.T) {
+	e := &contentv1alpha1.Exercise{
+		Type:   contentv1alpha1.ExerciseCommand,
+		Accept: []string{"git log --oneline -n 5", "git log -n 5 --oneline", "git log --oneline -5"},
+	}
+	for typed, want := range map[string]bool{
+		"git log --oneline -n 5":           true,
+		"git  log -n 5  --oneline ":        true,
+		"$ git log --oneline -5":           true,
+		"git log --oneline":                false,
+		"":                                 false,
+		"git log --oneline -n 5; rm -rf /": false,
+	} {
+		ok, sol := Grade(e, Submission{Text: typed}, "en")
+		if ok != want || sol.Command != "git log --oneline -n 5" {
+			t.Errorf("Grade(%q) = %v %q, want %v", typed, ok, sol.Command, want)
+		}
 	}
 }

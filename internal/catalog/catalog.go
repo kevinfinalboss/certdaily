@@ -19,6 +19,8 @@ var ErrNotFound = errors.New("not found")
 
 const conditionReady = "Ready"
 
+// Catalog reads content through a cache that shares its objects: treat
+// everything it lists or gets as read-only.
 type Catalog struct {
 	reader    client.Reader
 	namespace string
@@ -68,6 +70,8 @@ type Exercise struct {
 	Tokens  []string `json:"tokens,omitempty"`
 	File    string   `json:"file,omitempty"`
 	Lines   []string `json:"lines,omitempty"`
+	// Manual names the Concept learners can open while answering.
+	Manual string `json:"manual,omitempty"`
 	// Source is the title of the lesson the exercise comes from, set in review shifts.
 	Source string `json:"source,omitempty"`
 }
@@ -194,7 +198,7 @@ func PublicExercise(e *contentv1alpha1.Exercise, locale string) Exercise {
 	return Exercise{
 		ID: e.ID, Type: string(e.Type), Prompt: e.Prompt.In(locale), Code: e.Code,
 		Before: e.Before, After: e.After, Options: options,
-		Tokens: e.Tokens, File: e.File, Lines: e.Lines,
+		Tokens: e.Tokens, File: e.File, Lines: e.Lines, Manual: e.Manual,
 	}
 }
 

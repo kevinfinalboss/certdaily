@@ -6,7 +6,7 @@ import { RichText } from "@/components/RichText";
 
 export type Verdict = "ok" | "bad" | null;
 
-export type Selection = { choice: number | null; built: number[] };
+export type Selection = { choice: number | null; built: number[]; text: string };
 
 type Props = {
   exercise: Exercise;
@@ -153,6 +153,39 @@ export function BugExercise({ exercise, selection, verdict, onChoose }: Props) {
             </button>
           );
         })}
+      </div>
+    </Term>
+  );
+}
+
+/** Type the command, as in a real terminal. Enter checks the answer. */
+export function CommandExercise({
+  exercise,
+  selection,
+  verdict,
+  onType,
+}: Omit<Props, "onChoose"> & { onType: (text: string) => void }) {
+  const { t } = useI18n();
+  return (
+    <Term title="bash">
+      <div className="lbody">
+        {exercise.code && <pre className="lcode">{exercise.code}</pre>}
+        <label className={`lcmd ltype ${verdict ?? ""}`}>
+          <span className="g">$</span>
+          <input
+            value={selection.text}
+            onChange={(e) => onType(e.target.value)}
+            readOnly={verdict !== null}
+            aria-label={t.lesson.typeCommand}
+            placeholder={t.lesson.typeCommand}
+            autoFocus
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            autoComplete="off"
+            maxLength={300}
+          />
+        </label>
       </div>
     </Term>
   );

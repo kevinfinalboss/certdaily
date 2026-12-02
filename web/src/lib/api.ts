@@ -1,4 +1,4 @@
-export type ExerciseType = "choice" | "fill" | "build" | "bug";
+export type ExerciseType = "choice" | "fill" | "build" | "bug" | "command";
 
 export type Exercise = {
   id: string;
@@ -11,6 +11,8 @@ export type Exercise = {
   tokens?: string[];
   file?: string;
   lines?: string[];
+  /** The manual page (concept) learners can open while answering. */
+  manual?: string;
   /** In a review shift, the title of the lesson the exercise comes from. */
   source?: string;
 };
@@ -77,8 +79,8 @@ export type Leaderboard = {
   resetsInSeconds: number;
 };
 
-export type Submission = { choice?: number; tokens?: string[] };
-export type Solution = { choice?: number; tokens?: string[]; explanation?: string };
+export type Submission = { choice?: number; tokens?: string[]; text?: string };
+export type Solution = { choice?: number; tokens?: string[]; command?: string; explanation?: string };
 export type AnswerResult = { correct: boolean; solution: Solution };
 
 export type Score = {

@@ -73,6 +73,17 @@ spec:
                 items:
                   description: Exercise is a single step of a lesson.
                   properties:
+                    accept:
+                      description: |-
+                        accept lists the commands that count as right (command). They are compared
+                        word by word, so extra spaces and the choice of quotes do not matter. The
+                        first one is shown as the solution. List each variant a learner may fairly
+                        write, such as flags in another order.
+                      items:
+                        maxLength: 300
+                        type: string
+                      maxItems: 12
+                      type: array
                     after:
                       description: after is the command text after the blank (fill).
                       maxLength: 300
@@ -128,6 +139,12 @@ spec:
                         type: string
                       maxItems: 40
                       type: array
+                    manual:
+                      description: |-
+                        manual is the Concept learners can open while answering, to look things up
+                        as they would in a real terminal. It must be one of the lesson's concepts.
+                      maxLength: 63
+                      type: string
                     options:
                       description: |-
                         options to choose from (choice, fill). Commands only need en, since
@@ -175,6 +192,7 @@ spec:
                       - fill
                       - build
                       - bug
+                      - command
                       type: string
                   required:
                   - id
@@ -195,6 +213,9 @@ spec:
                       within lines
                     rule: self.type != 'bug' || (has(self.lines) && size(self.lines)
                       >= 2 && has(self.answer) && self.answer < size(self.lines))
+                  - message: command exercises need at least one accepted command
+                    rule: self.type != 'command' || (has(self.accept) && size(self.accept)
+                      >= 1)
                 maxItems: 20
                 minItems: 1
                 type: array
@@ -239,6 +260,10 @@ spec:
             - trackRef
             - unit
             type: object
+            x-kubernetes-validations:
+            - message: an exercise manual must be one of the lesson's concepts
+              rule: self.exercises.all(e, !has(e.manual) || (has(self.concepts) &&
+                e.manual in self.concepts))
           status:
             description: status defines the observed state of Lesson
             properties:

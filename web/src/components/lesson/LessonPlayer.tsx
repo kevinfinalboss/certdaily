@@ -10,11 +10,12 @@ import { useI18n } from "@/i18n/I18nProvider";
 import type { Dictionary } from "@/i18n/dictionaries";
 import { RichText } from "@/components/RichText";
 import { Icon } from "@/components/icons";
-import { BugExercise, BuildExercise, ChoiceExercise, FillExercise, type Selection, type Verdict } from "./exercises";
+import { BugExercise, BuildExercise, ChoiceExercise, CommandExercise, FillExercise, type Selection, type Verdict } from "./exercises";
+import { ManualDrawer } from "./ManualDrawer";
 import { LessonResult } from "./LessonResult";
 
 const BUDGET = 5;
-const EMPTY: Selection = { choice: null, built: [] };
+const EMPTY: Selection = { choice: null, built: [], text: "" };
 
 type Phase = "loading" | "playing" | "finishing" | "done" | "exhausted" | "error";
 
@@ -38,7 +39,14 @@ function expected(ex: Exercise, r: AnswerResult, t: Dictionary) {
       return `\`${s.tokens?.join(" ")}\``;
     case "bug":
       return t.lesson.line((s.choice ?? 0) + 1);
+    case "command":
+      return `\`${s.command ?? ""}\``;
   }
+}
+
+/** The manual page for an exercise: its own, or else the lesson's first concept. */
+function manualFor(ex: Exercise, lesson: Lesson | null): string | undefined {
+  return ex.manual ?? lesson?.concepts[0]?.name;
 }
 
 /**
@@ -64,6 +72,7 @@ export function LessonPlayer({ lessonName, shift = false }: { lessonName?: strin
   const [budgetHit, setBudgetHit] = useState(0);
   const [combo, setCombo] = useState(0);
   const [selection, setSelection] = useState<Selection>(EMPTY);
+  const [manualOpen, setManualOpen] = useState(false);
   const [feedback, setFeedback] = useState<AnswerResult | null>(null);
   const [checking, setChecking] = useState(false);
   const [completion, setCompletion] = useState<Completion | null>(null);
@@ -116,7 +125,9 @@ export function LessonPlayer({ lessonName, shift = false }: { lessonName?: strin
 
   const canCheck = useMemo(() => {
     if (!current || feedback || checking) return false;
-    return current.type === "build" ? selection.built.length > 0 : selection.choice !== null;
+    if (current.type === "build") return selection.built.length > 0;
+    if (current.type === "command") return selection.text.trim() !== "";
+    return selection.choice !== null;
   }, [current, feedback, checking, selection]);
 
   const choose = useCallback(
@@ -133,7 +144,11 @@ export function LessonPlayer({ lessonName, shift = false }: { lessonName?: strin
     setChecking(true);
     try {
       const submission =
-        current.type === "build" ? { tokens: selection.built.map((i) => current.tokens![i]) } : { choice: selection.choice! };
+        current.type === "build"
+          ? { tokens: selection.built.map((i) => current.tokens![i]) }
+          : current.type === "command"
+            ? { text: selection.text }
+            : { choice: selection.choice! };
       const result = await source.answer(attemptId, current.id, submission);
       const idx = queue[0];
       setFeedback(result);
@@ -190,6 +205,7 @@ export function LessonPlayer({ lessonName, shift = false }: { lessonName?: strin
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (manualOpen) return;
       const target = e.target as HTMLElement | null;
       if (target?.closest("button, a") && (e.key === "Enter" || e.key === " ")) return;
       if (e.key === "Enter") {
@@ -198,13 +214,14 @@ export function LessonPlayer({ lessonName, shift = false }: { lessonName?: strin
         else check();
         return;
       }
+      if (target?.closest("input, textarea")) return;
       const n = Number.parseInt(e.key, 10);
       const count = current?.type === "choice" || current?.type === "fill" ? (current.options?.length ?? 0) : 0;
       if (!feedback && n >= 1 && n <= count) choose(optionOrder[current!.id]?.[n - 1] ?? n - 1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [check, choose, current, feedback, next, optionOrder]);
+  }, [check, choose, current, feedback, next, optionOrder, manualOpen]);
 
   const toggleSound = () => {
     setSoundEnabled(!sound);
@@ -255,6 +272,12 @@ export function LessonPlayer({ lessonName, shift = false }: { lessonName?: strin
           <div className="lmeta">
             <span className="kicker">{t.lesson.kinds[current.type]}</span>
             {current.source && <span className="lsource mono">{current.source}</span>}
+            {manualFor(current, lesson) && (
+              <button type="button" className="manual-btn" onClick={() => setManualOpen(true)}>
+                <Icon name="book" />
+                {t.lesson.manual}
+              </button>
+            )}
             {combo >= 2 && (
               <span className="combo" key={combo}>
                 {t.lesson.combo(combo)}
@@ -296,6 +319,14 @@ export function LessonPlayer({ lessonName, shift = false }: { lessonName?: strin
             />
           )}
           {current.type === "bug" && <BugExercise exercise={current} selection={selection} verdict={verdict} onChoose={choose} />}
+          {current.type === "command" && (
+            <CommandExercise
+              exercise={current}
+              selection={selection}
+              verdict={verdict}
+              onType={(text) => !feedback && setSelection((s) => ({ ...s, text }))}
+            />
+          )}
         </motion.main>
       </AnimatePresence>
     );
@@ -340,6 +371,10 @@ export function LessonPlayer({ lessonName, shift = false }: { lessonName?: strin
       </header>
 
       {body}
+
+      {manualOpen && current && manualFor(current, lesson) && (
+        <ManualDrawer name={manualFor(current, lesson)!} onClose={() => setManualOpen(false)} />
+      )}
 
       {playing && !feedback && (
         <footer className="lfoot">

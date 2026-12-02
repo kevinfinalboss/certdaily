@@ -191,6 +191,11 @@ func (in *Exercise) DeepCopyInto(out *Exercise) {
 		*out = make([]string, len(*in))
 		copy(*out, *in)
 	}
+	if in.Accept != nil {
+		in, out := &in.Accept, &out.Accept
+		*out = make([]string, len(*in))
+		copy(*out, *in)
+	}
 	if in.Explanation != nil {
 		in, out := &in.Explanation, &out.Explanation
 		*out = make(LocalizedText, len(*in))

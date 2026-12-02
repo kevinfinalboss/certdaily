@@ -22,7 +22,7 @@ import (
 )
 
 // ExerciseType selects how an exercise is rendered and graded.
-// +kubebuilder:validation:Enum=choice;fill;build;bug
+// +kubebuilder:validation:Enum=choice;fill;build;bug;command
 type ExerciseType string
 
 const (
@@ -34,12 +34,15 @@ const (
 	ExerciseBuild ExerciseType = "build"
 	// ExerciseBug: tap the broken line. Uses lines + answer, optional file.
 	ExerciseBug ExerciseType = "bug"
+	// ExerciseCommand: type the command. Uses accept, optional code.
+	ExerciseCommand ExerciseType = "command"
 )
 
 // Exercise is a single step of a lesson.
 // +kubebuilder:validation:XValidation:rule="!(self.type in ['choice', 'fill']) || (has(self.options) && size(self.options) >= 2 && has(self.answer) && self.answer < size(self.options))",message="choice and fill exercises need at least 2 options and an answer index within options"
 // +kubebuilder:validation:XValidation:rule="self.type != 'build' || (has(self.tokens) && has(self.answerTokens) && self.answerTokens.all(t, t in self.tokens))",message="build exercises need tokens and answerTokens, and every answer token must be in tokens"
 // +kubebuilder:validation:XValidation:rule="self.type != 'bug' || (has(self.lines) && size(self.lines) >= 2 && has(self.answer) && self.answer < size(self.lines))",message="bug exercises need at least 2 lines and an answer index within lines"
+// +kubebuilder:validation:XValidation:rule="self.type != 'command' || (has(self.accept) && size(self.accept) >= 1)",message="command exercises need at least one accepted command"
 type Exercise struct {
 	// id is stable across edits so learner progress survives content changes.
 	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
@@ -104,6 +107,21 @@ type Exercise struct {
 	// +optional
 	Lines []string `json:"lines,omitempty"`
 
+	// accept lists the commands that count as right (command). They are compared
+	// word by word, so extra spaces and the choice of quotes do not matter. The
+	// first one is shown as the solution. List each variant a learner may fairly
+	// write, such as flags in another order.
+	// +kubebuilder:validation:MaxItems=12
+	// +kubebuilder:validation:items:MaxLength=300
+	// +optional
+	Accept []string `json:"accept,omitempty"`
+
+	// manual is the Concept learners can open while answering, to look things up
+	// as they would in a real terminal. It must be one of the lesson's concepts.
+	// +kubebuilder:validation:MaxLength=63
+	// +optional
+	Manual string `json:"manual,omitempty"`
+
 	// explanation is shown after the learner answers. Inline `code` in backticks is allowed.
 	// +optional
 	Explanation LocalizedText `json:"explanation,omitempty"`
@@ -118,6 +136,7 @@ type TrackReference struct {
 }
 
 // LessonSpec defines the desired state of Lesson.
+// +kubebuilder:validation:XValidation:rule="self.exercises.all(e, !has(e.manual) || (has(self.concepts) && e.manual in self.concepts))",message="an exercise manual must be one of the lesson's concepts"
 type LessonSpec struct {
 	// trackRef is the Track this lesson belongs to.
 	// +required

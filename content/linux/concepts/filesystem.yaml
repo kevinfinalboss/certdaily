@@ -1,0 +1,144 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: linux-filesystem
+spec:
+  trackRef:
+    name: linux
+  unit: shell
+  order: 2
+  readingMinutes: 5
+  title:
+    en: Files, folders and paths
+    pt-BR: Arquivos, pastas e caminhos
+  summary:
+    en: One tree that starts at /, and the commands to move around it and change it.
+    pt-BR: Uma árvore só que começa em /, e os comandos para andar por ela e mudá-la.
+  related: [linux-shell, linux-find, linux-permissions]
+  body:
+    en: |
+      ## One tree
+
+      Linux has a single tree of folders (directories) that starts at the **root**, `/`. Disks, USB sticks and network shares are attached somewhere inside it; there is no `C:`.
+
+      | Path | Holds |
+      |---|---|
+      | `/etc` | configuration files |
+      | `/var/log` | logs |
+      | `/home/<user>` | each user's files (`~` for short) |
+      | `/tmp` | temporary files, often wiped on reboot |
+      | `/usr/bin`, `/bin` | programs |
+      | `/opt` | software installed by hand |
+
+      ## Absolute and relative paths
+
+      - An **absolute** path starts at the root: `/var/log/syslog`. It works from anywhere.
+      - A **relative** path starts where you are: `logs/app.log` means `./logs/app.log`.
+      - `.` is the current folder, `..` the parent, `~` your home, `-` (with `cd`) the previous folder.
+
+      ## Moving around
+
+      ```bash
+      pwd                 # where am I?
+      ls                  # what is here?
+      ls -la              # long listing, including hidden files (names that start with .)
+      ls -lh /var/log     # human readable sizes
+      cd /etc             # go to an absolute path
+      cd ..               # one level up
+      cd                  # back home
+      cd -                # back to the previous folder
+      ```
+
+      ## Changing things
+
+      ```bash
+      mkdir reports              # create a folder
+      mkdir -p a/b/c             # create the whole path, no error if it exists
+      touch notes.txt            # create an empty file (or update its time)
+      cp notes.txt backup.txt    # copy a file
+      cp -r src/ src-old/        # copy a folder: -r is recursive
+      mv backup.txt old/         # move into a folder
+      mv old.txt new.txt         # rename
+      rm notes.txt               # delete a file
+      rm -r old/                 # delete a folder and everything in it
+      rmdir empty/               # delete a folder only if it is empty
+      ```
+
+      ## Globs
+
+      The shell expands patterns before the command runs:
+
+      ```bash
+      ls *.log          # every name ending in .log
+      ls report-?.csv   # ? is exactly one character
+      cp *.{jpg,png} images/
+      ```
+
+      ## Common mistakes
+
+      - **There is no trash can.** `rm` is final. Run `ls` with the same pattern first to see what will go.
+      - Forgetting `-r` to copy or delete a folder, or `-p` to create nested folders.
+      - `mv a.txt b.txt` replaces `b.txt` without asking. Use `mv -i` or `cp -i` to be asked.
+    pt-BR: |
+      ## Uma árvore só
+
+      O Linux tem uma única árvore de pastas (diretórios) que começa na **raiz**, `/`. Discos, pendrives e compartilhamentos de rede são pendurados em algum ponto dela; não existe `C:`.
+
+      | Caminho | Guarda |
+      |---|---|
+      | `/etc` | arquivos de configuração |
+      | `/var/log` | logs |
+      | `/home/<usuário>` | os arquivos de cada usuário (`~` como atalho) |
+      | `/tmp` | arquivos temporários, muitas vezes apagados no reboot |
+      | `/usr/bin`, `/bin` | programas |
+      | `/opt` | software instalado à mão |
+
+      ## Caminhos absolutos e relativos
+
+      - Um caminho **absoluto** começa na raiz: `/var/log/syslog`. Funciona de qualquer lugar.
+      - Um caminho **relativo** começa onde você está: `logs/app.log` quer dizer `./logs/app.log`.
+      - `.` é a pasta atual, `..` a pasta de cima, `~` a sua home e `-` (no `cd`) a pasta anterior.
+
+      ## Andando
+
+      ```bash
+      pwd                 # onde estou?
+      ls                  # o que tem aqui?
+      ls -la              # listagem longa, com arquivos ocultos (nomes que começam com .)
+      ls -lh /var/log     # tamanhos legíveis
+      cd /etc             # ir para um caminho absoluto
+      cd ..               # subir um nível
+      cd                  # voltar para a home
+      cd -                # voltar para a pasta anterior
+      ```
+
+      ## Mudando as coisas
+
+      ```bash
+      mkdir relatorios           # criar uma pasta
+      mkdir -p a/b/c             # criar o caminho inteiro, sem erro se já existir
+      touch notas.txt            # criar um arquivo vazio (ou atualizar a data dele)
+      cp notas.txt backup.txt    # copiar um arquivo
+      cp -r src/ src-antigo/     # copiar uma pasta: -r é recursivo
+      mv backup.txt antigos/     # mover para uma pasta
+      mv velho.txt novo.txt      # renomear
+      rm notas.txt               # apagar um arquivo
+      rm -r antigos/             # apagar uma pasta com tudo dentro
+      rmdir vazia/               # apagar uma pasta só se estiver vazia
+      ```
+
+      ## Globs
+
+      O shell expande padrões antes de o comando rodar:
+
+      ```bash
+      ls *.log          # todo nome terminado em .log
+      ls relatorio-?.csv   # ? é exatamente um caractere
+      cp *.{jpg,png} imagens/
+      ```
+
+      ## Erros comuns
+
+      - **Não existe lixeira.** O `rm` é definitivo. Rode `ls` com o mesmo padrão antes para ver o que vai sumir.
+      - Esquecer o `-r` para copiar ou apagar uma pasta, ou o `-p` para criar pastas aninhadas.
+      - `mv a.txt b.txt` substitui o `b.txt` sem perguntar. Use `mv -i` ou `cp -i` para ele perguntar.

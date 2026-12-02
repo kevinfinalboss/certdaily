@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - shell.yaml
+  - filesystem.yaml
+  - find.yaml
+  - pipes.yaml
+  - text-tools.yaml
+  - permissions.yaml
+  - users.yaml
+  - processes.yaml
+  - systemd.yaml
+  - networking.yaml
+  - disks.yaml
+  - scripting.yaml
+  - packages.yaml
+  - ssh.yaml

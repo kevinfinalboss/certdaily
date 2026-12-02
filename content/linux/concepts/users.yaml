@@ -1,0 +1,102 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: linux-users
+spec:
+  trackRef:
+    name: linux
+  unit: permissions
+  order: 2
+  readingMinutes: 4
+  title:
+    en: Users, groups and sudo
+    pt-BR: Usuários, grupos e sudo
+  summary:
+    en: Who you are on the system, which groups you belong to and how to act as root safely.
+    pt-BR: Quem você é no sistema, de quais grupos faz parte e como agir como root com segurança.
+  related: [linux-permissions, linux-processes]
+  body:
+    en: |
+      ## Users and groups
+
+      Every process runs as a **user**, and every user belongs to one or more **groups**. Permissions are checked against them. Services usually run as their own user (`www-data`, `postgres`) so a bug in one cannot touch the files of another.
+
+      ```bash
+      whoami              # your user name
+      id                  # your user id (uid), group id (gid) and groups
+      groups deploy       # the groups of another user
+      ```
+
+      Users live in `/etc/passwd`, groups in `/etc/group` and password hashes in `/etc/shadow`, which only root can read.
+
+      ## root and sudo
+
+      **root** (uid 0) can do anything. Logging in as root is risky: one typo can break the system. Instead, regular users run single commands with **sudo**:
+
+      ```bash
+      sudo systemctl restart nginx    # one command as root
+      sudo -u postgres psql           # one command as another user
+      sudo -i                         # a root shell, when you really need one
+      ```
+
+      Who may use sudo is set in `/etc/sudoers`, edited only with `visudo`, usually by adding users to the `sudo` (Debian, Ubuntu) or `wheel` (RHEL, Fedora) group.
+
+      ## Managing users (as root)
+
+      ```bash
+      sudo useradd -m -s /bin/bash ana    # create a user with a home folder
+      sudo passwd ana                     # set the password
+      sudo usermod -aG docker ana         # add to a group (-a appends!)
+      sudo userdel -r ana                 # delete the user and the home folder
+      sudo groupadd devs
+      ```
+
+      A new group membership only applies to new logins: log out and in again, or run `newgrp docker`.
+
+      ## Common mistakes
+
+      - `usermod -G docker ana` without `-a`: it **replaces** all of ana's groups.
+      - Running everything with `sudo`. Files created as root then belong to root, and your user can no longer change them.
+      - Editing `/etc/sudoers` directly. A syntax error can lock everyone out of sudo; `visudo` checks it first.
+    pt-BR: |
+      ## Usuários e grupos
+
+      Todo processo roda como um **usuário**, e todo usuário faz parte de um ou mais **grupos**. As permissões são conferidas contra eles. Serviços costumam rodar com um usuário próprio (`www-data`, `postgres`), para que um bug num não mexa nos arquivos do outro.
+
+      ```bash
+      whoami              # o seu nome de usuário
+      id                  # seu id de usuário (uid), id de grupo (gid) e grupos
+      groups deploy       # os grupos de outro usuário
+      ```
+
+      Usuários ficam em `/etc/passwd`, grupos em `/etc/group` e os hashes das senhas em `/etc/shadow`, que só o root lê.
+
+      ## root e sudo
+
+      O **root** (uid 0) pode tudo. Entrar como root é arriscado: um erro de digitação quebra o sistema. Em vez disso, usuários comuns rodam comandos isolados com **sudo**:
+
+      ```bash
+      sudo systemctl restart nginx    # um comando como root
+      sudo -u postgres psql           # um comando como outro usuário
+      sudo -i                         # um shell de root, quando realmente precisar
+      ```
+
+      Quem pode usar sudo fica no `/etc/sudoers`, editado só com `visudo`, normalmente colocando o usuário no grupo `sudo` (Debian, Ubuntu) ou `wheel` (RHEL, Fedora).
+
+      ## Gerenciando usuários (como root)
+
+      ```bash
+      sudo useradd -m -s /bin/bash ana    # criar um usuário com pasta home
+      sudo passwd ana                     # definir a senha
+      sudo usermod -aG docker ana         # colocar num grupo (-a acrescenta!)
+      sudo userdel -r ana                 # apagar o usuário e a pasta home
+      sudo groupadd devs
+      ```
+
+      Um grupo novo só vale em logins novos: saia e entre de novo, ou rode `newgrp docker`.
+
+      ## Erros comuns
+
+      - `usermod -G docker ana` sem o `-a`: ele **substitui** todos os grupos da ana.
+      - Rodar tudo com `sudo`. Arquivos criados como root passam a ser do root, e seu usuário não consegue mais mudá-los.
+      - Editar o `/etc/sudoers` direto. Um erro de sintaxe pode tirar o sudo de todo mundo; o `visudo` confere antes de salvar.

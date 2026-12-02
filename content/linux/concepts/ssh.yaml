@@ -1,0 +1,140 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: linux-ssh
+spec:
+  trackRef:
+    name: linux
+  unit: remote
+  order: 2
+  readingMinutes: 5
+  title:
+    en: SSH and keys
+    pt-BR: SSH e chaves
+  summary:
+    en: Log in to remote machines and copy files with key pairs instead of passwords.
+    pt-BR: Entrar em máquinas remotas e copiar arquivos com pares de chaves em vez de senhas.
+  related: [linux-permissions, linux-networking]
+  body:
+    en: |
+      ## What it is
+
+      **SSH** opens an encrypted shell on another machine, usually on port 22. Instead of a password, you prove who you are with a **key pair**:
+
+      - the **private key** stays on your computer and never leaves it;
+      - the **public key** goes into `~/.ssh/authorized_keys` on every server you want to reach.
+
+      The server sends a challenge only the private key can answer. Nobody who sees the public key can log in.
+
+      ## Creating and installing a key
+
+      ```bash
+      ssh-keygen -t ed25519 -C "ana@laptop"   # creates ~/.ssh/id_ed25519 and id_ed25519.pub
+      ssh-copy-id ana@server.example.com      # appends the public key on the server
+      ssh ana@server.example.com              # log in, no password
+      ```
+
+      Protect the private key with a passphrase; `ssh-agent` remembers it for the session.
+
+      ## Permissions matter
+
+      SSH refuses keys that others can read:
+
+      ```bash
+      chmod 700 ~/.ssh
+      chmod 600 ~/.ssh/id_ed25519 ~/.ssh/authorized_keys
+      chmod 644 ~/.ssh/id_ed25519.pub
+      ```
+
+      ## ~/.ssh/config
+
+      ```text
+      Host prod
+          HostName 203.0.113.10
+          User deploy
+          Port 2222
+          IdentityFile ~/.ssh/id_ed25519
+      ```
+
+      Now `ssh prod` is enough.
+
+      ## Copying files and running commands
+
+      ```bash
+      scp app.tar.gz prod:/tmp/            # copy a file
+      scp -r prod:/var/log/app ./logs      # copy a folder back
+      rsync -avz build/ prod:/opt/app/     # sync, sending only what changed
+      ssh prod 'df -h /'                   # run one command remotely
+      ssh -L 5432:localhost:5432 prod      # tunnel: local 5432 reaches the server's Postgres
+      ```
+
+      ## Hardening a server
+
+      In `/etc/ssh/sshd_config`: `PasswordAuthentication no` and `PermitRootLogin no`, then `sudo systemctl reload ssh`. Keep a second session open while you test, so a mistake does not lock you out.
+
+      ## Common mistakes
+
+      - Sharing or committing the **private** key. Only `.pub` files are ever shared.
+      - Loose permissions on `~/.ssh`: SSH silently ignores the key and asks for a password.
+      - "Host key verification failed" after a server is rebuilt: the server's identity changed. Check why before removing the old line from `~/.ssh/known_hosts`.
+    pt-BR: |
+      ## O que é
+
+      O **SSH** abre um shell criptografado em outra máquina, normalmente na porta 22. Em vez de senha, você prova quem é com um **par de chaves**:
+
+      - a **chave privada** fica no seu computador e nunca sai dele;
+      - a **chave pública** vai para o `~/.ssh/authorized_keys` de cada servidor que você quer acessar.
+
+      O servidor manda um desafio que só a chave privada consegue responder. Quem vê a chave pública não consegue entrar.
+
+      ## Criando e instalando uma chave
+
+      ```bash
+      ssh-keygen -t ed25519 -C "ana@notebook"   # cria ~/.ssh/id_ed25519 e id_ed25519.pub
+      ssh-copy-id ana@servidor.exemplo.com      # acrescenta a chave pública no servidor
+      ssh ana@servidor.exemplo.com              # entra, sem senha
+      ```
+
+      Proteja a chave privada com uma passphrase; o `ssh-agent` lembra dela durante a sessão.
+
+      ## As permissões importam
+
+      O SSH recusa chaves que outros conseguem ler:
+
+      ```bash
+      chmod 700 ~/.ssh
+      chmod 600 ~/.ssh/id_ed25519 ~/.ssh/authorized_keys
+      chmod 644 ~/.ssh/id_ed25519.pub
+      ```
+
+      ## ~/.ssh/config
+
+      ```text
+      Host prod
+          HostName 203.0.113.10
+          User deploy
+          Port 2222
+          IdentityFile ~/.ssh/id_ed25519
+      ```
+
+      Agora basta `ssh prod`.
+
+      ## Copiando arquivos e rodando comandos
+
+      ```bash
+      scp app.tar.gz prod:/tmp/            # copiar um arquivo
+      scp -r prod:/var/log/app ./logs      # trazer uma pasta
+      rsync -avz build/ prod:/opt/app/     # sincronizar, mandando só o que mudou
+      ssh prod 'df -h /'                   # rodar um comando remoto
+      ssh -L 5432:localhost:5432 prod      # túnel: a 5432 local chega no Postgres do servidor
+      ```
+
+      ## Protegendo um servidor
+
+      No `/etc/ssh/sshd_config`: `PasswordAuthentication no` e `PermitRootLogin no`, depois `sudo systemctl reload ssh`. Mantenha uma segunda sessão aberta enquanto testa, para um erro não trancar você para fora.
+
+      ## Erros comuns
+
+      - Compartilhar ou commitar a chave **privada**. Só os arquivos `.pub` são compartilhados.
+      - Permissões abertas no `~/.ssh`: o SSH ignora a chave em silêncio e pede senha.
+      - "Host key verification failed" depois que o servidor foi recriado: a identidade dele mudou. Entenda o porquê antes de apagar a linha antiga do `~/.ssh/known_hosts`.

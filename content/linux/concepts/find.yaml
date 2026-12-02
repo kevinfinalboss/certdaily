@@ -1,0 +1,116 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: linux-find
+spec:
+  trackRef:
+    name: linux
+  unit: shell
+  order: 3
+  readingMinutes: 4
+  title:
+    en: find and xargs
+    pt-BR: find e xargs
+  summary:
+    en: Search files by name, type, size or age, and run a command on each one.
+    pt-BR: Buscar arquivos por nome, tipo, tamanho ou idade, e rodar um comando em cada um.
+  related: [linux-filesystem, linux-pipes, linux-disks]
+  body:
+    en: |
+      ## What it is
+
+      `find` walks a folder tree and prints every path that matches your tests. It is how you answer questions like "which logs are bigger than 100 MB?" or "what changed in the last hour?".
+
+      ```bash
+      find <where> <tests> <action>
+      find /var/log -name "*.log" -size +100M
+      ```
+
+      ## Useful tests
+
+      | Test | Matches |
+      |---|---|
+      | `-name "*.conf"` | file name (quote the pattern) |
+      | `-iname "readme*"` | name, ignoring case |
+      | `-type f` / `-type d` | regular files / directories |
+      | `-size +50M` | bigger than 50 MiB (`-` is smaller, `k`, `M`, `G`) |
+      | `-mtime -1` | modified in the last 24 hours (`+7` is older than 7 days) |
+      | `-mmin -30` | modified in the last 30 minutes |
+      | `-user alice` | owned by alice |
+      | `-perm -o+w` | writable by anyone |
+      | `-maxdepth 2` | do not go deeper than 2 levels |
+
+      Tests are combined with AND by default; `-o` is OR and `!` negates.
+
+      ## Doing something with each result
+
+      ```bash
+      find . -name "*.tmp" -delete                 # delete what matches
+      find . -type f -name "*.sh" -exec chmod +x {} +   # run a command on the results
+      find /etc -name "*.conf" | xargs grep -l "port"   # pass results as arguments
+      ```
+
+      - `-exec cmd {} +` runs `cmd` with many paths at once; `{} \;` runs it once per path.
+      - `xargs` turns lines on its input into arguments. With names that contain spaces, use `find -print0 | xargs -0`.
+
+      ## Other ways to find things
+
+      ```bash
+      which nginx          # where a command is
+      grep -r "timeout" /etc/myapp   # files that contain a word
+      ```
+
+      ## Common mistakes
+
+      - Not quoting the pattern: `find . -name *.log` lets the shell expand `*.log` first.
+      - Putting `-delete` before the tests. `find . -delete -name x` deletes everything. Run without `-delete` first and read the list.
+      - Searching from `/` without `-maxdepth` or `2>/dev/null`: slow and full of "Permission denied".
+    pt-BR: |
+      ## O que é
+
+      O `find` percorre uma árvore de pastas e imprime cada caminho que passa nos seus testes. É assim que se responde perguntas como "quais logs passam de 100 MB?" ou "o que mudou na última hora?".
+
+      ```bash
+      find <onde> <testes> <ação>
+      find /var/log -name "*.log" -size +100M
+      ```
+
+      ## Testes úteis
+
+      | Teste | Encontra |
+      |---|---|
+      | `-name "*.conf"` | nome do arquivo (coloque o padrão entre aspas) |
+      | `-iname "readme*"` | nome, sem diferenciar maiúsculas |
+      | `-type f` / `-type d` | arquivos comuns / diretórios |
+      | `-size +50M` | maior que 50 MiB (`-` é menor; `k`, `M`, `G`) |
+      | `-mtime -1` | modificado nas últimas 24 horas (`+7` é mais antigo que 7 dias) |
+      | `-mmin -30` | modificado nos últimos 30 minutos |
+      | `-user alice` | do usuário alice |
+      | `-perm -o+w` | com escrita liberada para qualquer um |
+      | `-maxdepth 2` | não descer mais que 2 níveis |
+
+      Os testes são combinados com E por padrão; `-o` é OU e `!` nega.
+
+      ## Fazendo algo com cada resultado
+
+      ```bash
+      find . -name "*.tmp" -delete                 # apagar o que encontrar
+      find . -type f -name "*.sh" -exec chmod +x {} +   # rodar um comando nos resultados
+      find /etc -name "*.conf" | xargs grep -l "port"   # passar os resultados como argumentos
+      ```
+
+      - `-exec cmd {} +` roda o `cmd` com vários caminhos de uma vez; `{} \;` roda uma vez por caminho.
+      - O `xargs` transforma as linhas que recebe em argumentos. Com nomes que têm espaços, use `find -print0 | xargs -0`.
+
+      ## Outras formas de achar coisas
+
+      ```bash
+      which nginx          # onde um comando está
+      grep -r "timeout" /etc/meuapp   # arquivos que contêm uma palavra
+      ```
+
+      ## Erros comuns
+
+      - Não colocar o padrão entre aspas: `find . -name *.log` deixa o shell expandir o `*.log` antes.
+      - Colocar o `-delete` antes dos testes. `find . -delete -name x` apaga tudo. Rode sem `-delete` primeiro e leia a lista.
+      - Buscar a partir de `/` sem `-maxdepth` ou `2>/dev/null`: lento e cheio de "Permission denied".

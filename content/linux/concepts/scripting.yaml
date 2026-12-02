@@ -1,0 +1,186 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: linux-scripting
+spec:
+  trackRef:
+    name: linux
+  unit: scripting
+  order: 1
+  readingMinutes: 5
+  title:
+    en: Bash scripts
+    pt-BR: Scripts em bash
+  summary:
+    en: Put commands in a file with variables, conditions, loops and exit codes, and make it safe.
+    pt-BR: Colocar comandos num arquivo com variáveis, condições, laços e códigos de saída, de forma segura.
+  related: [linux-pipes, linux-permissions, linux-shell]
+  body:
+    en: |
+      ## A minimal script
+
+      ```bash
+      #!/usr/bin/env bash
+      set -euo pipefail
+
+      name=${1:-world}
+      echo "Hello, $name"
+      ```
+
+      - The first line, the **shebang**, says which interpreter runs the file.
+      - `set -euo pipefail` makes the script stop on the first failing command (`-e`), on unset variables (`-u`) and on failures inside pipes (`pipefail`). Start every script with it.
+      - Run it with `chmod +x hello.sh && ./hello.sh Ana`.
+
+      ## Variables and arguments
+
+      ```bash
+      env=prod                    # no spaces around =
+      echo "deploying to $env"
+      today=$(date +%F)           # command substitution: 2026-12-01
+      echo "first: $1, all: $*, count: $#"
+      echo "${env:-dev}"          # default value when empty
+      ```
+
+      **Quote your variables**: `"$file"` survives names with spaces; `$file` does not.
+
+      ## Conditions
+
+      ```bash
+      if [[ -f config.yml ]]; then
+        echo "config found"
+      elif [[ -d config ]]; then
+        echo "config is a folder"
+      else
+        echo "no config" >&2
+        exit 1
+      fi
+      ```
+
+      | Test | True when |
+      |---|---|
+      | `-f path` / `-d path` | is a file / a directory |
+      | `-e path` | exists |
+      | `-z "$s"` / `-n "$s"` | string is empty / not empty |
+      | `"$a" == "$b"` | strings are equal |
+      | `$x -gt 5` | number greater than (`-lt`, `-eq`, `-ge`...) |
+
+      ## Loops
+
+      ```bash
+      for f in *.log; do
+        gzip "$f"
+      done
+
+      while read -r line; do
+        echo "user: $line"
+      done < users.txt
+      ```
+
+      ## Exit codes and functions
+
+      ```bash
+      backup() {
+        tar -czf "backup-$(date +%F).tar.gz" "$1"
+      }
+
+      if ! backup data/; then
+        echo "backup failed" >&2
+        exit 1
+      fi
+      ```
+
+      `exit 0` is success; any other number is a failure that callers (cron, CI, `&&`) can see.
+
+      ## Check it
+
+      `shellcheck script.sh` finds unquoted variables, typos and many classic bugs before they run.
+
+      ## Common mistakes
+
+      - Spaces around `=`: `env = prod` runs a command named `env`.
+      - Unquoted variables with spaces or empty values.
+      - No `set -e`: the script keeps going after a failed `cd` and deletes the wrong folder.
+    pt-BR: |
+      ## Um script mínimo
+
+      ```bash
+      #!/usr/bin/env bash
+      set -euo pipefail
+
+      nome=${1:-mundo}
+      echo "Olá, $nome"
+      ```
+
+      - A primeira linha, o **shebang**, diz qual interpretador roda o arquivo.
+      - `set -euo pipefail` faz o script parar no primeiro comando que falhar (`-e`), em variáveis não definidas (`-u`) e em falhas dentro de pipes (`pipefail`). Comece todo script assim.
+      - Rode com `chmod +x ola.sh && ./ola.sh Ana`.
+
+      ## Variáveis e argumentos
+
+      ```bash
+      ambiente=prod               # sem espaço em volta do =
+      echo "fazendo deploy em $ambiente"
+      hoje=$(date +%F)            # substituição de comando: 2026-12-01
+      echo "primeiro: $1, todos: $*, quantidade: $#"
+      echo "${ambiente:-dev}"     # valor padrão quando vazia
+      ```
+
+      **Coloque as variáveis entre aspas**: `"$arquivo"` sobrevive a nomes com espaço; `$arquivo` não.
+
+      ## Condições
+
+      ```bash
+      if [[ -f config.yml ]]; then
+        echo "config encontrada"
+      elif [[ -d config ]]; then
+        echo "config é uma pasta"
+      else
+        echo "sem config" >&2
+        exit 1
+      fi
+      ```
+
+      | Teste | Verdadeiro quando |
+      |---|---|
+      | `-f caminho` / `-d caminho` | é arquivo / é diretório |
+      | `-e caminho` | existe |
+      | `-z "$s"` / `-n "$s"` | texto vazio / não vazio |
+      | `"$a" == "$b"` | textos iguais |
+      | `$x -gt 5` | número maior que (`-lt`, `-eq`, `-ge`...) |
+
+      ## Laços
+
+      ```bash
+      for f in *.log; do
+        gzip "$f"
+      done
+
+      while read -r linha; do
+        echo "usuário: $linha"
+      done < usuarios.txt
+      ```
+
+      ## Códigos de saída e funções
+
+      ```bash
+      backup() {
+        tar -czf "backup-$(date +%F).tar.gz" "$1"
+      }
+
+      if ! backup dados/; then
+        echo "o backup falhou" >&2
+        exit 1
+      fi
+      ```
+
+      `exit 0` é sucesso; qualquer outro número é falha, e quem chamou (cron, CI, `&&`) consegue ver.
+
+      ## Confira
+
+      `shellcheck script.sh` acha variáveis sem aspas, erros de digitação e vários bugs clássicos antes de rodar.
+
+      ## Erros comuns
+
+      - Espaço em volta do `=`: `ambiente = prod` roda um comando chamado `ambiente`.
+      - Variáveis sem aspas com espaços ou valores vazios.
+      - Sem `set -e`: o script segue depois de um `cd` que falhou e apaga a pasta errada.

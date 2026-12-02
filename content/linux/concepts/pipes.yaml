@@ -1,0 +1,134 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: linux-pipes
+spec:
+  trackRef:
+    name: linux
+  unit: text
+  order: 1
+  readingMinutes: 4
+  title:
+    en: Pipes and redirection
+    pt-BR: Pipes e redirecionamento
+  summary:
+    en: Send a command's output to a file or to another command, and keep errors apart.
+    pt-BR: Mandar a saída de um comando para um arquivo ou para outro comando, e separar os erros.
+  related: [linux-text-tools, linux-shell, linux-scripting]
+  body:
+    en: |
+      ## Three streams
+
+      Every program starts with three open streams:
+
+      | Stream | Number | Default |
+      |---|---|---|
+      | standard input (**stdin**) | 0 | the keyboard |
+      | standard output (**stdout**) | 1 | the screen |
+      | standard error (**stderr**) | 2 | the screen |
+
+      Programs print results to stdout and problems to stderr. The shell lets you rewire each one.
+
+      ## Redirection
+
+      ```bash
+      ls > files.txt          # stdout to a file, replacing it
+      ls >> files.txt         # append instead of replacing
+      ls /nope 2> errors.txt  # only the errors
+      cmd > out.txt 2>&1      # both stdout and stderr to the same file
+      cmd > /dev/null 2>&1    # throw everything away
+      sort < names.txt        # read stdin from a file
+      ```
+
+      The order matters in `> out.txt 2>&1`: first stdout goes to the file, then stderr goes "where stdout is now".
+
+      ## Pipes
+
+      A **pipe** `|` connects the stdout of one command to the stdin of the next. Small tools that each do one thing combine into an answer:
+
+      ```bash
+      cat access.log | grep " 500 " | wc -l          # how many 500 errors?
+      ps aux | grep nginx                            # is nginx running?
+      cut -d' ' -f1 access.log | sort | uniq -c | sort -rn | head -5   # top 5 IPs
+      ```
+
+      ## tee: see it and save it
+
+      `tee` writes its input to a file **and** passes it on:
+
+      ```bash
+      ./deploy.sh | tee deploy.log
+      ```
+
+      ## Exit codes
+
+      Every command ends with a number: `0` is success, anything else is a failure. `echo $?` shows the last one. Chain commands on that result:
+
+      ```bash
+      make && ./run       # run only if make succeeded
+      ping -c1 db || echo "db is down"   # run only if ping failed
+      ```
+
+      ## Common mistakes
+
+      - `cmd > file.txt` when you meant `>>`: the file is emptied first.
+      - `sort file.txt > file.txt` empties the file before `sort` reads it. Write to a new file.
+      - Expecting errors in the pipe: `|` only carries stdout. Use `2>&1 |` to include stderr.
+    pt-BR: |
+      ## Três fluxos
+
+      Todo programa começa com três fluxos abertos:
+
+      | Fluxo | Número | Padrão |
+      |---|---|---|
+      | entrada padrão (**stdin**) | 0 | o teclado |
+      | saída padrão (**stdout**) | 1 | a tela |
+      | saída de erro (**stderr**) | 2 | a tela |
+
+      Os programas imprimem resultados no stdout e problemas no stderr. O shell deixa você religar cada um.
+
+      ## Redirecionamento
+
+      ```bash
+      ls > arquivos.txt          # stdout para um arquivo, substituindo
+      ls >> arquivos.txt         # acrescentar em vez de substituir
+      ls /nao-existe 2> erros.txt   # só os erros
+      cmd > saida.txt 2>&1       # stdout e stderr no mesmo arquivo
+      cmd > /dev/null 2>&1       # jogar tudo fora
+      sort < nomes.txt           # ler o stdin de um arquivo
+      ```
+
+      A ordem importa em `> saida.txt 2>&1`: primeiro o stdout vai para o arquivo, depois o stderr vai "para onde o stdout está agora".
+
+      ## Pipes
+
+      Um **pipe** `|` liga o stdout de um comando ao stdin do próximo. Ferramentas pequenas, que fazem uma coisa cada, se combinam numa resposta:
+
+      ```bash
+      cat access.log | grep " 500 " | wc -l          # quantos erros 500?
+      ps aux | grep nginx                            # o nginx está rodando?
+      cut -d' ' -f1 access.log | sort | uniq -c | sort -rn | head -5   # os 5 IPs que mais aparecem
+      ```
+
+      ## tee: ver e salvar
+
+      O `tee` grava a entrada num arquivo **e** passa adiante:
+
+      ```bash
+      ./deploy.sh | tee deploy.log
+      ```
+
+      ## Códigos de saída
+
+      Todo comando termina com um número: `0` é sucesso, qualquer outro é falha. `echo $?` mostra o último. Dá para encadear comandos por esse resultado:
+
+      ```bash
+      make && ./run       # roda só se o make deu certo
+      ping -c1 db || echo "o db caiu"   # roda só se o ping falhou
+      ```
+
+      ## Erros comuns
+
+      - Usar `cmd > arquivo.txt` quando queria `>>`: o arquivo é esvaziado antes.
+      - `sort arquivo.txt > arquivo.txt` esvazia o arquivo antes de o `sort` ler. Escreva num arquivo novo.
+      - Esperar os erros no pipe: o `|` só leva o stdout. Use `2>&1 |` para incluir o stderr.

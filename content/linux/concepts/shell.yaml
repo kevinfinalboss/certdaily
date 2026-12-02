@@ -1,0 +1,134 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: linux-shell
+spec:
+  trackRef:
+    name: linux
+  unit: shell
+  order: 1
+  readingMinutes: 4
+  title:
+    en: The shell
+    pt-BR: O shell
+  summary:
+    en: The program that reads what you type, runs it and shows the result.
+    pt-BR: O programa que lê o que você digita, executa e mostra o resultado.
+  related: [linux-filesystem, linux-pipes]
+  body:
+    en: |
+      ## What it is
+
+      The **shell** is the program behind the prompt. You type a line, it splits the line into words, finds the program named by the first word and runs it with the rest as **arguments**. On almost every server the shell is **bash**.
+
+      ```text
+      learner@lab:~$ ls -l /etc
+      └─prompt──────┘ └┬┘└┬┘└─┬┘
+                    command  │   argument
+                         option (flag)
+      ```
+
+      - The **prompt** shows who you are, the machine and the current folder (`~` is your home).
+      - **Options** (flags) change how a command behaves. Short ones start with one dash and can be combined: `ls -l -a` is `ls -la`. Long ones start with two: `ls --all`.
+      - **Arguments** are what the command works on, like a path.
+
+      ## Why it matters
+
+      Servers have no desktop. Everything, from reading a log to restarting a service, happens in a shell, often over SSH. Typing is also repeatable: a command can go into a script, a runbook or a CI pipeline.
+
+      ## Getting help
+
+      ```bash
+      man ls          # the full manual page (q quits, /word searches)
+      ls --help       # a short summary of the options
+      type cd         # is it a program, an alias or built into the shell?
+      which grep      # where a program lives
+      ```
+
+      ## Moving faster
+
+      | Key | Does |
+      |---|---|
+      | `Tab` | completes commands and paths; twice lists the choices |
+      | `↑` / `↓` | walks through the history |
+      | `Ctrl+R` | searches the history as you type |
+      | `Ctrl+C` | stops the running command |
+      | `Ctrl+L` | clears the screen |
+
+      `history` lists what you ran, and `!!` repeats the last command, handy as `sudo !!`.
+
+      ## Quoting
+
+      The shell splits on spaces and expands some characters before running anything:
+
+      ```bash
+      echo $HOME        # /home/learner: variables expand
+      echo "$HOME"      # /home/learner: expanded, kept as one word
+      echo '$HOME'      # $HOME: single quotes keep text exactly
+      touch "my file"   # one file named my file
+      touch my file     # two files, my and file
+      ```
+
+      ## Common mistakes
+
+      - Forgetting that names are **case sensitive**: `Notes.txt` and `notes.txt` are different files.
+      - Putting a space in the wrong place: `rm -rf / tmp` is not `rm -rf /tmp`.
+      - Pasting commands from the internet without reading them first.
+    pt-BR: |
+      ## O que é
+
+      O **shell** é o programa por trás do prompt. Você digita uma linha, ele separa a linha em palavras, acha o programa com o nome da primeira palavra e executa com o resto como **argumentos**. Em quase todo servidor o shell é o **bash**.
+
+      ```text
+      learner@lab:~$ ls -l /etc
+      └─prompt──────┘ └┬┘└┬┘└─┬┘
+                    comando  │   argumento
+                          opção (flag)
+      ```
+
+      - O **prompt** mostra quem você é, a máquina e a pasta atual (`~` é a sua home).
+      - **Opções** (flags) mudam o comportamento de um comando. As curtas começam com um traço e podem ser juntadas: `ls -l -a` é `ls -la`. As longas começam com dois: `ls --all`.
+      - **Argumentos** são aquilo em que o comando trabalha, como um caminho.
+
+      ## Por que importa
+
+      Servidor não tem área de trabalho. Tudo, de ler um log a reiniciar um serviço, acontece num shell, muitas vezes por SSH. E o que se digita pode ser repetido: um comando vira script, runbook ou pipeline de CI.
+
+      ## Pedindo ajuda
+
+      ```bash
+      man ls          # a página de manual completa (q sai, /palavra busca)
+      ls --help       # um resumo curto das opções
+      type cd         # é um programa, um alias ou algo do próprio shell?
+      which grep      # onde um programa está instalado
+      ```
+
+      ## Andando mais rápido
+
+      | Tecla | Faz |
+      |---|---|
+      | `Tab` | completa comandos e caminhos; duas vezes lista as opções |
+      | `↑` / `↓` | percorre o histórico |
+      | `Ctrl+R` | busca no histórico enquanto você digita |
+      | `Ctrl+C` | interrompe o comando em execução |
+      | `Ctrl+L` | limpa a tela |
+
+      `history` lista o que você rodou, e `!!` repete o último comando, útil como `sudo !!`.
+
+      ## Aspas
+
+      O shell separa nos espaços e expande alguns caracteres antes de executar qualquer coisa:
+
+      ```bash
+      echo $HOME        # /home/learner: variáveis são expandidas
+      echo "$HOME"      # /home/learner: expandida, mantida como uma palavra
+      echo '$HOME'      # $HOME: aspas simples mantêm o texto exato
+      touch "meu arquivo"   # um arquivo chamado meu arquivo
+      touch meu arquivo     # dois arquivos, meu e arquivo
+      ```
+
+      ## Erros comuns
+
+      - Esquecer que nomes **diferenciam maiúsculas**: `Notas.txt` e `notas.txt` são arquivos diferentes.
+      - Um espaço no lugar errado: `rm -rf / tmp` não é `rm -rf /tmp`.
+      - Colar comandos da internet sem ler antes.

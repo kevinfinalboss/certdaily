@@ -1,0 +1,130 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: linux-processes
+spec:
+  trackRef:
+    name: linux
+  unit: processes
+  order: 1
+  readingMinutes: 5
+  title:
+    en: Processes and signals
+    pt-BR: Processos e sinais
+  summary:
+    en: Every running program is a process with a PID; signals ask it to stop, reload or die.
+    pt-BR: Todo programa em execução é um processo com um PID; sinais pedem que ele pare, recarregue ou morra.
+  related: [linux-systemd, linux-users]
+  body:
+    en: |
+      ## What a process is
+
+      A **process** is a running program. Each one has a **PID** (process id), a parent (**PPID**), an owner, and uses CPU and memory. PID 1 is the first process (`systemd` on most servers) and every other process descends from it.
+
+      ## Seeing what runs
+
+      ```bash
+      ps aux                     # every process, with user, CPU, memory and command
+      ps aux | grep nginx        # find one
+      pgrep -a nginx             # PIDs and commands that match a name
+      ps -ef --forest            # parents and children as a tree
+      top                        # live view (q quits, P sorts by CPU, M by memory)
+      ```
+
+      In `top`, **load average** is how many processes wanted the CPU, averaged over 1, 5 and 15 minutes. On a 2-core machine a load of 2 means it is fully busy.
+
+      ## Signals
+
+      A **signal** is a message to a process. The common ones:
+
+      | Signal | Number | Means |
+      |---|---|---|
+      | `SIGTERM` | 15 | "please stop": the default of `kill`, the program can clean up |
+      | `SIGKILL` | 9 | stop now: cannot be caught, nothing is cleaned up |
+      | `SIGINT` | 2 | what `Ctrl+C` sends |
+      | `SIGHUP` | 1 | many daemons reload their configuration on it |
+
+      ```bash
+      kill 4242            # SIGTERM to PID 4242
+      kill -9 4242         # SIGKILL, the last resort
+      pkill -f "worker.py" # by command line instead of PID
+      kill -HUP $(pgrep nginx)   # ask nginx to reload
+      ```
+
+      Always try `SIGTERM` first and give the process a few seconds. `SIGKILL` can leave half-written files and locks behind.
+
+      ## Foreground and background
+
+      ```bash
+      ./long-task &        # start in the background
+      jobs                 # background jobs of this shell
+      fg %1                # bring job 1 back
+      Ctrl+Z, then bg      # pause the current command and continue it in the background
+      nohup ./task &       # keep it running after you log out
+      ```
+
+      ## Priority
+
+      `nice -n 10 ./backup.sh` starts a command with lower priority; `renice` changes it later. Higher nice values are nicer to the others.
+
+      ## Common mistakes
+
+      - Reaching for `kill -9` first. Give `SIGTERM` a chance.
+      - `ps aux | grep app` shows the `grep` itself as a match. Use `pgrep -a app`.
+      - Starting long jobs in an SSH session without `nohup`, `tmux` or a service: they die when you disconnect.
+    pt-BR: |
+      ## O que é um processo
+
+      Um **processo** é um programa em execução. Cada um tem um **PID** (id do processo), um pai (**PPID**), um dono, e usa CPU e memória. O PID 1 é o primeiro processo (`systemd` na maioria dos servidores) e todos os outros descendem dele.
+
+      ## Vendo o que roda
+
+      ```bash
+      ps aux                     # todos os processos, com usuário, CPU, memória e comando
+      ps aux | grep nginx        # achar um
+      pgrep -a nginx             # PIDs e comandos que batem com um nome
+      ps -ef --forest            # pais e filhos como árvore
+      top                        # visão ao vivo (q sai, P ordena por CPU, M por memória)
+      ```
+
+      No `top`, a **load average** é quantos processos queriam a CPU, na média de 1, 5 e 15 minutos. Numa máquina de 2 núcleos, uma carga de 2 quer dizer totalmente ocupada.
+
+      ## Sinais
+
+      Um **sinal** é uma mensagem para um processo. Os mais comuns:
+
+      | Sinal | Número | Significa |
+      |---|---|---|
+      | `SIGTERM` | 15 | "por favor, pare": o padrão do `kill`, o programa pode arrumar a casa |
+      | `SIGKILL` | 9 | pare agora: não pode ser tratado, nada é arrumado |
+      | `SIGINT` | 2 | o que o `Ctrl+C` envia |
+      | `SIGHUP` | 1 | muitos daemons recarregam a configuração ao receber |
+
+      ```bash
+      kill 4242            # SIGTERM para o PID 4242
+      kill -9 4242         # SIGKILL, o último recurso
+      pkill -f "worker.py" # pela linha de comando em vez do PID
+      kill -HUP $(pgrep nginx)   # pedir para o nginx recarregar
+      ```
+
+      Tente sempre o `SIGTERM` primeiro e dê alguns segundos ao processo. O `SIGKILL` pode deixar arquivos pela metade e travas para trás.
+
+      ## Primeiro e segundo plano
+
+      ```bash
+      ./tarefa-longa &     # começar em segundo plano
+      jobs                 # tarefas em segundo plano deste shell
+      fg %1                # trazer a tarefa 1 de volta
+      Ctrl+Z, depois bg    # pausar o comando atual e continuar em segundo plano
+      nohup ./tarefa &     # continuar rodando depois que você sair
+      ```
+
+      ## Prioridade
+
+      `nice -n 10 ./backup.sh` começa um comando com prioridade menor; o `renice` muda depois. Valores de nice maiores são mais gentis com os outros.
+
+      ## Erros comuns
+
+      - Partir direto para o `kill -9`. Dê uma chance ao `SIGTERM`.
+      - `ps aux | grep app` mostra o próprio `grep` como resultado. Use `pgrep -a app`.
+      - Começar tarefas longas numa sessão SSH sem `nohup`, `tmux` ou um serviço: elas morrem quando você desconecta.

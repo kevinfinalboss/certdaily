@@ -1,0 +1,112 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: linux-disks
+spec:
+  trackRef:
+    name: linux
+  unit: storage
+  order: 1
+  readingMinutes: 4
+  title:
+    en: Disk space and mounts
+    pt-BR: Espaço em disco e montagem
+  summary:
+    en: Find out which disk is full, what is filling it, and how filesystems are attached.
+    pt-BR: Descobrir qual disco encheu, o que está enchendo e como os sistemas de arquivos são montados.
+  related: [linux-find, linux-filesystem, linux-systemd]
+  body:
+    en: |
+      ## "No space left on device"
+
+      A full disk breaks everything: databases stop writing, logs stop, deploys fail. Two commands answer the two questions:
+
+      ```bash
+      df -h                 # WHICH filesystem is full (size, used, available, mount point)
+      du -sh /var/*         # WHAT is big inside a folder
+      du -ah . | sort -rh | head -10    # the 10 biggest things here
+      ```
+
+      - `df` asks the filesystem how much is used.
+      - `du` walks folders and adds up file sizes.
+
+      ## Freeing space safely
+
+      ```bash
+      find /var/log -name "*.log" -size +100M     # find the giants first
+      gzip old.log                                # compress what you must keep
+      truncate -s 0 app.log                       # empty a log a process still writes to
+      journalctl --vacuum-size=500M               # shrink the systemd journal
+      ```
+
+      Deleting a file that a process still has open does **not** free the space until the process closes it. `df` stays full while `du` looks fine. Empty the file with `truncate` instead, or restart the process. `lsof +L1` lists deleted files that are still open.
+
+      ## Inodes
+
+      Each file uses an **inode**. Millions of tiny files can exhaust inodes while bytes are still free: `df -i` shows it.
+
+      ## Mounting
+
+      A disk or partition (a block device such as `/dev/sdb1`) is attached to a folder, its **mount point**:
+
+      ```bash
+      lsblk                          # disks, partitions and where they are mounted
+      sudo mount /dev/sdb1 /mnt/data # attach now
+      sudo umount /mnt/data          # detach
+      cat /etc/fstab                 # what is mounted at boot
+      ```
+
+      A line in `/etc/fstab` such as `UUID=... /data ext4 defaults 0 2` mounts at every boot. Test it with `sudo mount -a` before rebooting: a broken fstab can stop the machine from booting.
+
+      ## Common mistakes
+
+      - `rm` on a log that is still open: space does not come back.
+      - Running `du` from `/` without `-x` and crossing into other disks and `/proc`.
+      - Editing `/etc/fstab` and rebooting without `mount -a` first.
+    pt-BR: |
+      ## "No space left on device"
+
+      Disco cheio quebra tudo: o banco para de gravar, os logs param, os deploys falham. Dois comandos respondem as duas perguntas:
+
+      ```bash
+      df -h                 # QUAL sistema de arquivos encheu (tamanho, usado, livre, ponto de montagem)
+      du -sh /var/*         # O QUE é grande dentro de uma pasta
+      du -ah . | sort -rh | head -10    # as 10 maiores coisas daqui
+      ```
+
+      - O `df` pergunta ao sistema de arquivos quanto está ocupado.
+      - O `du` percorre as pastas e soma o tamanho dos arquivos.
+
+      ## Liberando espaço com segurança
+
+      ```bash
+      find /var/log -name "*.log" -size +100M     # achar os gigantes primeiro
+      gzip antigo.log                             # comprimir o que precisa guardar
+      truncate -s 0 app.log                       # esvaziar um log que um processo ainda escreve
+      journalctl --vacuum-size=500M               # encolher o journal do systemd
+      ```
+
+      Apagar um arquivo que um processo ainda mantém aberto **não** libera o espaço até o processo fechar. O `df` continua cheio enquanto o `du` parece normal. Esvazie o arquivo com `truncate`, ou reinicie o processo. `lsof +L1` lista arquivos apagados que ainda estão abertos.
+
+      ## Inodes
+
+      Cada arquivo usa um **inode**. Milhões de arquivos pequenos podem esgotar os inodes com bytes ainda sobrando: o `df -i` mostra isso.
+
+      ## Montagem
+
+      Um disco ou partição (um dispositivo de bloco como `/dev/sdb1`) é pendurado numa pasta, o **ponto de montagem**:
+
+      ```bash
+      lsblk                          # discos, partições e onde estão montados
+      sudo mount /dev/sdb1 /mnt/dados   # montar agora
+      sudo umount /mnt/dados         # desmontar
+      cat /etc/fstab                 # o que é montado no boot
+      ```
+
+      Uma linha no `/etc/fstab` como `UUID=... /dados ext4 defaults 0 2` monta em todo boot. Teste com `sudo mount -a` antes de reiniciar: um fstab quebrado pode impedir a máquina de subir.
+
+      ## Erros comuns
+
+      - `rm` num log que ainda está aberto: o espaço não volta.
+      - Rodar `du` a partir de `/` sem `-x` e atravessar para outros discos e para o `/proc`.
+      - Editar o `/etc/fstab` e reiniciar sem rodar `mount -a` antes.

@@ -1,0 +1,138 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: linux-systemd
+spec:
+  trackRef:
+    name: linux
+  unit: processes
+  order: 2
+  readingMinutes: 5
+  title:
+    en: Services with systemd
+    pt-BR: Serviços com systemd
+  summary:
+    en: Start, stop and enable services, and read their logs with journalctl.
+    pt-BR: Iniciar, parar e habilitar serviços, e ler os logs deles com o journalctl.
+  related: [linux-processes, linux-disks]
+  body:
+    en: |
+      ## What it is
+
+      **systemd** is the first process on most Linux servers (PID 1). It starts everything else at boot and keeps **services** running: it restarts them when they crash, collects their logs and orders them so the network is up before the web server.
+
+      Each thing systemd manages is a **unit**. Services end in `.service`: `nginx.service`, `ssh.service`.
+
+      ## systemctl
+
+      ```bash
+      systemctl status nginx          # running? since when? last log lines
+      sudo systemctl start nginx      # start now
+      sudo systemctl stop nginx       # stop now
+      sudo systemctl restart nginx    # stop and start
+      sudo systemctl reload nginx     # reread the configuration without stopping
+      sudo systemctl enable nginx     # start at every boot
+      sudo systemctl enable --now nginx   # enable and start in one go
+      sudo systemctl disable nginx
+      systemctl list-units --type=service --state=failed   # what is broken?
+      ```
+
+      **start** and **enable** are different: `start` is now, `enable` is at boot. A service can be enabled and stopped, or running and not enabled.
+
+      ## A unit file
+
+      Your own services live in `/etc/systemd/system/`:
+
+      ```ini
+      # /etc/systemd/system/api.service
+      [Unit]
+      Description=Orders API
+      After=network-online.target
+
+      [Service]
+      User=api
+      ExecStart=/opt/api/bin/api --port 8080
+      Restart=on-failure
+      Environment=LOG_LEVEL=info
+
+      [Install]
+      WantedBy=multi-user.target
+      ```
+
+      After creating or changing a unit file, run `sudo systemctl daemon-reload`, then `enable --now`.
+
+      ## Logs with journalctl
+
+      ```bash
+      journalctl -u nginx              # logs of one service
+      journalctl -u nginx -f           # follow new lines
+      journalctl -u nginx --since "10 min ago"
+      journalctl -p err -b             # errors since the last boot
+      journalctl --disk-usage          # how much space logs take
+      ```
+
+      ## Common mistakes
+
+      - Editing a unit file and forgetting `daemon-reload`: systemd keeps using the old one.
+      - Enabling without starting (or the reverse) and wondering why it is down after a reboot.
+      - Reading only `status`: it shows the last few lines. The reason a service failed is usually higher up in `journalctl -u`.
+    pt-BR: |
+      ## O que é
+
+      O **systemd** é o primeiro processo na maioria dos servidores Linux (PID 1). Ele inicia todo o resto no boot e mantém os **serviços** rodando: reinicia quando caem, junta os logs e ordena tudo para a rede subir antes do servidor web.
+
+      Cada coisa que o systemd gerencia é uma **unit**. Serviços terminam em `.service`: `nginx.service`, `ssh.service`.
+
+      ## systemctl
+
+      ```bash
+      systemctl status nginx          # rodando? desde quando? últimas linhas de log
+      sudo systemctl start nginx      # iniciar agora
+      sudo systemctl stop nginx       # parar agora
+      sudo systemctl restart nginx    # parar e iniciar
+      sudo systemctl reload nginx     # reler a configuração sem parar
+      sudo systemctl enable nginx     # iniciar em todo boot
+      sudo systemctl enable --now nginx   # habilitar e iniciar de uma vez
+      sudo systemctl disable nginx
+      systemctl list-units --type=service --state=failed   # o que está quebrado?
+      ```
+
+      **start** e **enable** são diferentes: `start` é agora, `enable` é no boot. Um serviço pode estar habilitado e parado, ou rodando e não habilitado.
+
+      ## Um arquivo de unit
+
+      Os seus serviços ficam em `/etc/systemd/system/`:
+
+      ```ini
+      # /etc/systemd/system/api.service
+      [Unit]
+      Description=API de pedidos
+      After=network-online.target
+
+      [Service]
+      User=api
+      ExecStart=/opt/api/bin/api --port 8080
+      Restart=on-failure
+      Environment=LOG_LEVEL=info
+
+      [Install]
+      WantedBy=multi-user.target
+      ```
+
+      Depois de criar ou mudar um arquivo de unit, rode `sudo systemctl daemon-reload` e depois `enable --now`.
+
+      ## Logs com journalctl
+
+      ```bash
+      journalctl -u nginx              # logs de um serviço
+      journalctl -u nginx -f           # acompanhar as linhas novas
+      journalctl -u nginx --since "10 min ago"
+      journalctl -p err -b             # erros desde o último boot
+      journalctl --disk-usage          # quanto espaço os logs ocupam
+      ```
+
+      ## Erros comuns
+
+      - Editar um arquivo de unit e esquecer o `daemon-reload`: o systemd continua usando o antigo.
+      - Habilitar sem iniciar (ou o contrário) e estranhar o serviço fora do ar depois de um reboot.
+      - Ler só o `status`: ele mostra as últimas linhas. O motivo da falha costuma estar mais acima no `journalctl -u`.

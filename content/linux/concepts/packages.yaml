@@ -1,0 +1,96 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: linux-packages
+spec:
+  trackRef:
+    name: linux
+  unit: remote
+  order: 1
+  readingMinutes: 3
+  title:
+    en: Installing software
+    pt-BR: Instalando software
+  summary:
+    en: Package managers install, update and remove software with its dependencies.
+    pt-BR: Gerenciadores de pacotes instalam, atualizam e removem software com as dependências.
+  related: [linux-systemd, linux-users]
+  body:
+    en: |
+      ## What a package manager does
+
+      A **package** is a program plus metadata: version, files and the other packages it needs. The **package manager** downloads packages from trusted **repositories**, checks their signatures, installs dependencies and can update or remove everything cleanly.
+
+      Each family of distributions has its own:
+
+      | Distribution | Tool | Package format |
+      |---|---|---|
+      | Debian, Ubuntu | `apt` | `.deb` |
+      | RHEL, Fedora, Rocky | `dnf` | `.rpm` |
+      | Alpine (common in containers) | `apk` | `.apk` |
+
+      ## apt (Debian and Ubuntu)
+
+      ```bash
+      sudo apt update                  # refresh the list of available packages
+      sudo apt install nginx           # install, with dependencies
+      sudo apt upgrade                 # update everything installed
+      sudo apt remove nginx            # remove (keeps configuration)
+      sudo apt purge nginx             # remove with its configuration
+      apt search postgres              # find a package
+      apt show nginx                   # version and description
+      dpkg -l | grep nginx             # is it installed?
+      ```
+
+      ## dnf and apk
+
+      ```bash
+      sudo dnf install nginx       # RHEL family
+      sudo dnf upgrade
+      apk add --no-cache curl      # Alpine, typical in a Dockerfile
+      ```
+
+      ## Common mistakes
+
+      - `apt install` without `apt update` first: it looks for versions that no longer exist.
+      - Installing with `curl ... | sudo bash` from random sites: you run unknown code as root.
+      - Upgrading production servers without reading what will change. Test the upgrade elsewhere first.
+    pt-BR: |
+      ## O que um gerenciador de pacotes faz
+
+      Um **pacote** é um programa com metadados: versão, arquivos e os outros pacotes de que ele precisa. O **gerenciador de pacotes** baixa pacotes de **repositórios** confiáveis, confere as assinaturas, instala as dependências e consegue atualizar ou remover tudo de forma limpa.
+
+      Cada família de distribuições tem o seu:
+
+      | Distribuição | Ferramenta | Formato |
+      |---|---|---|
+      | Debian, Ubuntu | `apt` | `.deb` |
+      | RHEL, Fedora, Rocky | `dnf` | `.rpm` |
+      | Alpine (comum em containers) | `apk` | `.apk` |
+
+      ## apt (Debian e Ubuntu)
+
+      ```bash
+      sudo apt update                  # atualizar a lista de pacotes disponíveis
+      sudo apt install nginx           # instalar, com as dependências
+      sudo apt upgrade                 # atualizar tudo o que está instalado
+      sudo apt remove nginx            # remover (mantém a configuração)
+      sudo apt purge nginx             # remover com a configuração
+      apt search postgres              # procurar um pacote
+      apt show nginx                   # versão e descrição
+      dpkg -l | grep nginx             # está instalado?
+      ```
+
+      ## dnf e apk
+
+      ```bash
+      sudo dnf install nginx       # família RHEL
+      sudo dnf upgrade
+      apk add --no-cache curl      # Alpine, comum num Dockerfile
+      ```
+
+      ## Erros comuns
+
+      - `apt install` sem `apt update` antes: ele procura versões que já não existem.
+      - Instalar com `curl ... | sudo bash` de sites aleatórios: você roda código desconhecido como root.
+      - Atualizar servidores de produção sem ler o que vai mudar. Teste a atualização em outro lugar antes.

@@ -1,0 +1,70 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Track
+metadata:
+  name: linux
+spec:
+  title:
+    en: Linux
+    pt-BR: Linux
+  description:
+    en: The command line every server runs on, from moving around to scripts, permissions, processes and SSH.
+    pt-BR: A linha de comando de todo servidor, de navegar entre pastas a scripts, permissões, processos e SSH.
+  level: beginner
+  locales: [en, pt-BR]
+  units:
+    - id: shell
+      title:
+        en: The shell
+        pt-BR: O shell
+      description:
+        en: Move around the filesystem and create, copy, move, find and delete files.
+        pt-BR: Andar pelo sistema de arquivos e criar, copiar, mover, achar e apagar arquivos.
+    - id: text
+      title:
+        en: Text and pipes
+        pt-BR: Texto e pipes
+      description:
+        en: Read logs, filter with grep, chain commands with pipes and reshape text with sed and awk.
+        pt-BR: Ler logs, filtrar com grep, encadear comandos com pipes e transformar texto com sed e awk.
+    - id: permissions
+      title:
+        en: Permissions and users
+        pt-BR: Permissões e usuários
+      description:
+        en: Who can read, write and run each file, and how users, groups and sudo fit in.
+        pt-BR: Quem pode ler, escrever e executar cada arquivo, e onde entram usuários, grupos e sudo.
+    - id: processes
+      title:
+        en: Processes and services
+        pt-BR: Processos e serviços
+      description:
+        en: See what is running, stop it with signals and manage services with systemd.
+        pt-BR: Ver o que está rodando, parar com sinais e gerenciar serviços com o systemd.
+    - id: networking
+      title:
+        en: Networking
+        pt-BR: Rede
+      description:
+        en: Addresses, ports, DNS and HTTP from the command line.
+        pt-BR: Endereços, portas, DNS e HTTP pela linha de comando.
+    - id: storage
+      title:
+        en: Disks
+        pt-BR: Disco
+      description:
+        en: Find what fills a disk and how filesystems are mounted.
+        pt-BR: Descobrir o que enche um disco e como sistemas de arquivos são montados.
+    - id: scripting
+      title:
+        en: Shell scripts
+        pt-BR: Scripts em shell
+      description:
+        en: Turn commands into scripts with variables, conditions, loops and exit codes.
+        pt-BR: Transformar comandos em scripts com variáveis, condições, laços e códigos de saída.
+    - id: remote
+      title:
+        en: Packages and SSH
+        pt-BR: Pacotes e SSH
+      description:
+        en: Install software and reach other machines safely with SSH keys.
+        pt-BR: Instalar software e acessar outras máquinas com segurança usando chaves SSH.

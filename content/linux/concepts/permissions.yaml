@@ -1,0 +1,140 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: linux-permissions
+spec:
+  trackRef:
+    name: linux
+  unit: permissions
+  order: 1
+  readingMinutes: 5
+  title:
+    en: File permissions
+    pt-BR: Permissões de arquivo
+  summary:
+    en: Read, write and execute, for the owner, the group and everyone else.
+    pt-BR: Ler, escrever e executar, para o dono, o grupo e todo o resto.
+  related: [linux-users, linux-filesystem, linux-ssh]
+  body:
+    en: |
+      ## Reading ls -l
+
+      ```text
+      -rwxr-x---  1 deploy  web  2048  Mar 3 10:00  deploy.sh
+      │└┬┘└┬┘└┬┘     └─┬──┘  └┬┘
+      │ │  │  └ others  owner  group
+      │ │  └ group
+      │ └ owner (user)
+      └ type: - file, d directory, l link
+      ```
+
+      Each group of three letters is **r**ead, **w**rite and e**x**ecute, or `-` when it is not allowed.
+
+      | | On a file | On a directory |
+      |---|---|---|
+      | `r` | read the contents | list the names inside |
+      | `w` | change the contents | create, rename and delete files inside |
+      | `x` | run it as a program | enter it (`cd`) and reach files inside |
+
+      ## Numbers (octal)
+
+      Each permission has a value: `r=4`, `w=2`, `x=1`. Add them per group:
+
+      | Mode | Means | Typical use |
+      |---|---|---|
+      | `755` | `rwxr-xr-x` | scripts and folders |
+      | `644` | `rw-r--r--` | regular files |
+      | `600` | `rw-------` | private keys and secrets |
+      | `700` | `rwx------` | private folders like `~/.ssh` |
+
+      ## chmod
+
+      ```bash
+      chmod 600 secret.env       # with numbers
+      chmod +x deploy.sh         # add execute for everyone
+      chmod u+x,go-w deploy.sh   # user +x, group and others -w
+      chmod -R g+w shared/       # recursively
+      ```
+
+      Letters: `u` user (owner), `g` group, `o` others, `a` all.
+
+      ## chown and chgrp
+
+      ```bash
+      sudo chown deploy file.txt          # change the owner
+      sudo chown deploy:web file.txt      # owner and group
+      sudo chown -R www-data:www-data /var/www
+      ```
+
+      Only root can give a file away to another user.
+
+      ## umask
+
+      The **umask** removes permissions from new files. With the common `022`, new files are `644` and new folders `755`. `umask` prints the current value.
+
+      ## Common mistakes
+
+      - `chmod 777` to "make it work". Everyone can now change the file. Find out who needs what instead.
+      - A script without `x`: `./deploy.sh` says `Permission denied`. Run `chmod +x` or call it with `bash deploy.sh`.
+      - A folder with `r` but no `x`: you can list names but cannot open anything inside.
+    pt-BR: |
+      ## Lendo o ls -l
+
+      ```text
+      -rwxr-x---  1 deploy  web  2048  Mar 3 10:00  deploy.sh
+      │└┬┘└┬┘└┬┘     └─┬──┘  └┬┘
+      │ │  │  └ outros  dono   grupo
+      │ │  └ grupo
+      │ └ dono (usuário)
+      └ tipo: - arquivo, d diretório, l link
+      ```
+
+      Cada grupo de três letras é **r** (ler), **w** (escrever) e **x** (executar), ou `-` quando não é permitido.
+
+      | | Num arquivo | Num diretório |
+      |---|---|---|
+      | `r` | ler o conteúdo | listar os nomes dentro |
+      | `w` | mudar o conteúdo | criar, renomear e apagar arquivos dentro |
+      | `x` | rodar como programa | entrar (`cd`) e acessar os arquivos dentro |
+
+      ## Números (octal)
+
+      Cada permissão tem um valor: `r=4`, `w=2`, `x=1`. Some por grupo:
+
+      | Modo | Significa | Uso típico |
+      |---|---|---|
+      | `755` | `rwxr-xr-x` | scripts e pastas |
+      | `644` | `rw-r--r--` | arquivos comuns |
+      | `600` | `rw-------` | chaves privadas e segredos |
+      | `700` | `rwx------` | pastas privadas como `~/.ssh` |
+
+      ## chmod
+
+      ```bash
+      chmod 600 segredo.env      # com números
+      chmod +x deploy.sh         # dar execução para todos
+      chmod u+x,go-w deploy.sh   # dono +x, grupo e outros -w
+      chmod -R g+w compartilhado/   # recursivo
+      ```
+
+      Letras: `u` usuário (dono), `g` grupo, `o` outros, `a` todos.
+
+      ## chown e chgrp
+
+      ```bash
+      sudo chown deploy arquivo.txt       # mudar o dono
+      sudo chown deploy:web arquivo.txt   # dono e grupo
+      sudo chown -R www-data:www-data /var/www
+      ```
+
+      Só o root pode passar um arquivo para outro usuário.
+
+      ## umask
+
+      O **umask** tira permissões dos arquivos novos. Com o comum `022`, arquivos novos nascem `644` e pastas novas `755`. `umask` mostra o valor atual.
+
+      ## Erros comuns
+
+      - `chmod 777` para "fazer funcionar". Agora qualquer um muda o arquivo. Descubra quem precisa do quê.
+      - Script sem `x`: `./deploy.sh` dá `Permission denied`. Rode `chmod +x` ou chame com `bash deploy.sh`.
+      - Pasta com `r` mas sem `x`: dá para listar os nomes, mas não abrir nada lá dentro.

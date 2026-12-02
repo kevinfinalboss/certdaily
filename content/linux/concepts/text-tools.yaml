@@ -1,0 +1,146 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: linux-text-tools
+spec:
+  trackRef:
+    name: linux
+  unit: text
+  order: 2
+  readingMinutes: 5
+  title:
+    en: grep, sed, awk and friends
+    pt-BR: grep, sed, awk e companhia
+  summary:
+    en: Read, filter, count and reshape text, the daily work of anyone reading logs.
+    pt-BR: Ler, filtrar, contar e transformar texto, o dia a dia de quem lê logs.
+  related: [linux-pipes, linux-find]
+  body:
+    en: |
+      ## Reading
+
+      ```bash
+      cat app.log            # print the whole file
+      less app.log           # scroll (/ searches, q quits, G goes to the end)
+      head -n 20 app.log     # first 20 lines
+      tail -n 50 app.log     # last 50 lines
+      tail -f app.log        # keep printing new lines as they arrive
+      wc -l app.log          # count lines
+      ```
+
+      ## grep: keep the lines that match
+
+      ```bash
+      grep "ERROR" app.log           # lines with ERROR
+      grep -i "error" app.log        # ignoring case
+      grep -v "DEBUG" app.log        # lines WITHOUT DEBUG
+      grep -c "ERROR" app.log        # how many lines match
+      grep -n "panic" app.log        # with line numbers
+      grep -r "db_host" /etc/app     # search every file in a folder
+      grep -E "500|503" access.log   # extended regex: 500 or 503
+      grep -o "user=[a-z]*" app.log  # print only the matching part
+      ```
+
+      ## Cutting, sorting and counting
+
+      ```bash
+      cut -d',' -f2 users.csv        # second field of a CSV
+      cut -d' ' -f1 access.log       # first word: the IP
+      sort names.txt                 # alphabetical
+      sort -n sizes.txt              # numeric
+      sort -rn                       # numeric, biggest first
+      uniq -c                        # count repeated lines (input must be sorted)
+      tr 'a-z' 'A-Z'                 # translate characters
+      ```
+
+      The classic "top N" pipeline: `cut ... | sort | uniq -c | sort -rn | head`.
+
+      ## sed: edit a stream
+
+      ```bash
+      sed 's/http:/https:/' urls.txt       # replace the first match on each line
+      sed 's/old/new/g' file.txt           # every match (g = global)
+      sed -i 's/port=80/port=8080/' app.conf   # edit the file in place
+      sed -n '10,20p' app.log              # print lines 10 to 20
+      sed '/^#/d' app.conf                 # delete comment lines
+      ```
+
+      ## awk: work with columns
+
+      `awk` splits each line into fields `$1`, `$2`... (`$0` is the whole line, `NF` the number of fields):
+
+      ```bash
+      awk '{print $1}' access.log                 # first column
+      awk '$9 == 500 {print $7}' access.log       # path of every 500 response
+      awk -F',' '{sum += $3} END {print sum}' sales.csv   # total of column 3
+      ```
+
+      ## Common mistakes
+
+      - `uniq` without `sort` first: it only merges lines that are next to each other.
+      - `sed -i` without testing: run it without `-i` first and read the output.
+      - Forgetting quotes around patterns with spaces or `|`: the shell sees them first.
+    pt-BR: |
+      ## Lendo
+
+      ```bash
+      cat app.log            # imprimir o arquivo inteiro
+      less app.log           # rolar (/ busca, q sai, G vai para o fim)
+      head -n 20 app.log     # as 20 primeiras linhas
+      tail -n 50 app.log     # as 50 últimas linhas
+      tail -f app.log        # continuar mostrando as linhas novas que chegam
+      wc -l app.log          # contar linhas
+      ```
+
+      ## grep: ficar com as linhas que batem
+
+      ```bash
+      grep "ERROR" app.log           # linhas com ERROR
+      grep -i "error" app.log        # sem diferenciar maiúsculas
+      grep -v "DEBUG" app.log        # linhas SEM DEBUG
+      grep -c "ERROR" app.log        # quantas linhas batem
+      grep -n "panic" app.log        # com o número da linha
+      grep -r "db_host" /etc/app     # buscar em todos os arquivos de uma pasta
+      grep -E "500|503" access.log   # regex estendida: 500 ou 503
+      grep -o "user=[a-z]*" app.log  # imprimir só o trecho que bateu
+      ```
+
+      ## Cortar, ordenar e contar
+
+      ```bash
+      cut -d',' -f2 usuarios.csv     # segundo campo de um CSV
+      cut -d' ' -f1 access.log       # primeira palavra: o IP
+      sort nomes.txt                 # ordem alfabética
+      sort -n tamanhos.txt           # ordem numérica
+      sort -rn                       # numérica, do maior para o menor
+      uniq -c                        # contar linhas repetidas (a entrada precisa estar ordenada)
+      tr 'a-z' 'A-Z'                 # trocar caracteres
+      ```
+
+      O pipeline clássico de "top N": `cut ... | sort | uniq -c | sort -rn | head`.
+
+      ## sed: editar um fluxo
+
+      ```bash
+      sed 's/http:/https:/' urls.txt       # trocar a primeira ocorrência de cada linha
+      sed 's/velho/novo/g' arquivo.txt     # todas as ocorrências (g = global)
+      sed -i 's/port=80/port=8080/' app.conf   # editar o próprio arquivo
+      sed -n '10,20p' app.log              # imprimir das linhas 10 a 20
+      sed '/^#/d' app.conf                 # apagar linhas de comentário
+      ```
+
+      ## awk: trabalhar com colunas
+
+      O `awk` separa cada linha em campos `$1`, `$2`... (`$0` é a linha inteira, `NF` o número de campos):
+
+      ```bash
+      awk '{print $1}' access.log                 # primeira coluna
+      awk '$9 == 500 {print $7}' access.log       # caminho de toda resposta 500
+      awk -F',' '{soma += $3} END {print soma}' vendas.csv   # total da coluna 3
+      ```
+
+      ## Erros comuns
+
+      - `uniq` sem `sort` antes: ele só junta linhas que estão uma ao lado da outra.
+      - `sed -i` sem testar: rode sem o `-i` primeiro e leia a saída.
+      - Esquecer aspas em padrões com espaço ou `|`: o shell interpreta antes.

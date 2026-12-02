@@ -1,0 +1,130 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: linux-networking
+spec:
+  trackRef:
+    name: linux
+  unit: networking
+  order: 1
+  readingMinutes: 5
+  title:
+    en: Networking from the shell
+    pt-BR: Rede pelo shell
+  summary:
+    en: IP addresses, ports, DNS and HTTP, and the commands to check each layer.
+    pt-BR: Endereços IP, portas, DNS e HTTP, e os comandos para conferir cada camada.
+  related: [linux-ssh, linux-processes]
+  body:
+    en: |
+      ## The layers you debug
+
+      When "the site is down", check in this order:
+
+      1. **Does the name resolve?** DNS turns `api.example.com` into an IP.
+      2. **Can I reach the IP?** Routing and firewalls.
+      3. **Is something listening on the port?** The process and its port.
+      4. **Does it answer correctly?** HTTP status and body.
+
+      ## Addresses and routes
+
+      ```bash
+      ip addr            # (ip a) this machine's interfaces and IPs
+      ip route           # (ip r) where packets go; "default via" is the gateway
+      ping -c 3 10.0.0.5 # is the host reachable? (ICMP may be blocked)
+      ```
+
+      `127.0.0.1` (`localhost`) is the machine itself. A service listening only on `127.0.0.1` cannot be reached from outside.
+
+      ## Ports
+
+      A **port** (0 to 65535) picks the program on a host: 22 SSH, 80 HTTP, 443 HTTPS, 5432 Postgres. Ports below 1024 need root to listen on.
+
+      ```bash
+      ss -tlnp           # TCP sockets that are Listening, as Numbers, with the Process
+      ss -tn             # open TCP connections
+      ```
+
+      In `ss -tlnp`, `0.0.0.0:8080` listens on every interface, `127.0.0.1:8080` only locally.
+
+      ## DNS
+
+      ```bash
+      dig api.example.com          # full answer
+      dig +short api.example.com   # just the IP
+      dig MX example.com           # mail servers
+      cat /etc/resolv.conf         # which DNS server this machine asks
+      cat /etc/hosts               # local overrides, checked before DNS
+      ```
+
+      ## HTTP with curl
+
+      ```bash
+      curl https://api.example.com/health          # body
+      curl -I https://example.com                  # only the headers
+      curl -v https://example.com                  # everything: DNS, TLS, headers
+      curl -sS -o /dev/null -w "%{http_code}\n" https://example.com   # just the status
+      curl -X POST -H "Content-Type: application/json" -d '{"a":1}' http://localhost:8080/items
+      ```
+
+      ## Common mistakes
+
+      - "Connection refused" means you reached the host but nothing listens on that port. "Timed out" usually means a firewall or a wrong IP.
+      - A service bound to `127.0.0.1` in a container or VM: it works inside, never from outside.
+      - Testing with `ping` and concluding the service is down: many networks block ICMP. Test the real port with `curl` or `nc -zv host port`.
+    pt-BR: |
+      ## As camadas que você investiga
+
+      Quando "o site caiu", confira nesta ordem:
+
+      1. **O nome resolve?** O DNS transforma `api.exemplo.com` num IP.
+      2. **Consigo chegar no IP?** Roteamento e firewall.
+      3. **Tem alguém escutando na porta?** O processo e a porta dele.
+      4. **Ele responde certo?** Status e corpo do HTTP.
+
+      ## Endereços e rotas
+
+      ```bash
+      ip addr            # (ip a) interfaces e IPs desta máquina
+      ip route           # (ip r) para onde vão os pacotes; "default via" é o gateway
+      ping -c 3 10.0.0.5 # o host responde? (ICMP pode estar bloqueado)
+      ```
+
+      `127.0.0.1` (`localhost`) é a própria máquina. Um serviço escutando só em `127.0.0.1` não é acessível de fora.
+
+      ## Portas
+
+      Uma **porta** (de 0 a 65535) escolhe o programa num host: 22 SSH, 80 HTTP, 443 HTTPS, 5432 Postgres. Portas abaixo de 1024 exigem root para escutar.
+
+      ```bash
+      ss -tlnp           # sockets TCP escutando (Listening), em Números, com o Processo
+      ss -tn             # conexões TCP abertas
+      ```
+
+      No `ss -tlnp`, `0.0.0.0:8080` escuta em todas as interfaces e `127.0.0.1:8080` só localmente.
+
+      ## DNS
+
+      ```bash
+      dig api.exemplo.com          # resposta completa
+      dig +short api.exemplo.com   # só o IP
+      dig MX exemplo.com           # servidores de e-mail
+      cat /etc/resolv.conf         # qual servidor DNS esta máquina consulta
+      cat /etc/hosts               # exceções locais, consultadas antes do DNS
+      ```
+
+      ## HTTP com curl
+
+      ```bash
+      curl https://api.exemplo.com/health          # o corpo
+      curl -I https://exemplo.com                  # só os cabeçalhos
+      curl -v https://exemplo.com                  # tudo: DNS, TLS, cabeçalhos
+      curl -sS -o /dev/null -w "%{http_code}\n" https://exemplo.com   # só o status
+      curl -X POST -H "Content-Type: application/json" -d '{"a":1}' http://localhost:8080/itens
+      ```
+
+      ## Erros comuns
+
+      - "Connection refused" quer dizer que você chegou no host, mas nada escuta naquela porta. "Timed out" costuma ser firewall ou IP errado.
+      - Serviço ligado em `127.0.0.1` dentro de um container ou VM: funciona lá dentro, nunca de fora.
+      - Testar com `ping` e concluir que o serviço caiu: muitas redes bloqueiam ICMP. Teste a porta de verdade com `curl` ou `nc -zv host porta`.

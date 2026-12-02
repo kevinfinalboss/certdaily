@@ -41,15 +41,23 @@ export function ChoiceExercise({ exercise, selection, verdict, order, onChoose }
   const mono = options.every(looksLikeCode);
   return (
     <>
-      {exercise.code && (
-        <Term title="bash">
-          <div className="lbody">
-            <div className="lcmd">
-              <span className="g">$</span> {exercise.code}
+      {exercise.code &&
+        (exercise.code.includes("\n") ? (
+          // A manifest or a file: shown as it is, not as a command line.
+          <Term title={exercise.file ?? "yaml"}>
+            <div className="lbody">
+              <pre className="lcode solo">{exercise.code}</pre>
             </div>
-          </div>
-        </Term>
-      )}
+          </Term>
+        ) : (
+          <Term title="bash">
+            <div className="lbody">
+              <div className="lcmd">
+                <span className="g">$</span> {exercise.code}
+              </div>
+            </div>
+          </Term>
+        ))}
       <div className="options">
         {displayOrder(options.length, order).map((i, pos) => {
           const state = selection.choice === i ? (verdict ?? "sel") : "";

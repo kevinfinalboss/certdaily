@@ -86,6 +86,7 @@
 
 /* Typed command */
 .term .lcode { margin: 0 0 8px; padding-bottom: 10px; border-bottom: 1px solid color-mix(in srgb, var(--term-dim) 20%, transparent); color: var(--term-dim); font: inherit; white-space: pre-wrap; word-break: break-word; }
+.term .lcode.solo { margin: 0; padding-bottom: 0; border-bottom: 0; color: inherit; }
 .term .ltype { display: flex; align-items: center; gap: 10px; }
 .term .ltype input {
   flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: var(--term-fg);

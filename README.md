@@ -96,11 +96,13 @@ browser (xterm.js) ──WebSocket──▶ terminal-gateway ──pods/exec─�
 Each session gets its own namespace with:
 
 - a `learner` ServiceAccount bound to `edit` in that namespace only, used by the workspace terminal;
-- a ResourceQuota and LimitRange, Pod Security `baseline` (warn `restricted`);
+- a ResourceQuota and LimitRange for CPU, memory and disk (`ephemeral-storage`), Pod Security `baseline` (warn `restricted`). A workspace over its disk or memory limit is evicted by the kubelet and the operator starts a new one;
 - a CiliumNetworkPolicy: DNS, the Kubernetes API and the namespace itself are reachable, the internet and other namespaces are not;
 - an HTTPRoute for the preview, when the template declares one.
 
 Setup and checks run as Jobs in `certdaily-labs` with their own ServiceAccounts (`edit` and `view` in the lab namespace), so learners cannot read or tamper with the check scripts. The checker writes its results to the pod termination message and the operator copies them into `LabSession.status`. Passing a lab records the session once, through the API, and pays XP under the repeat rules below.
+
+Shell labs (Linux, Git) work on files in the workspace instead of Kubernetes objects. Their setup and checks call `ws`, which runs a script in the workspace from the learner's home: `ws 'test -x bin/backup.sh'` in a check, or `ws <<'SH' ... SH` to prepare files. The learner owns the workspace, so a check must never compare with a value stored there: use fixed values or recompute them.
 
 To add a lab, write a `LabTemplate` in `content/labs/` with `setup`, `checks` and a `solution`, then run:
 
@@ -187,6 +189,11 @@ Commands and code (`code`, `before`, `after`, `tokens`, `answerTokens`, `file`, 
 | `fill` | `before`, `after`, `options`, `answer` | Completing a command |
 | `build` | `tokens`, `answerTokens` | Assembling a command from blocks |
 | `bug` | `file`, `lines`, `answer` | Tapping the broken line |
+| `command` | `accept`, optional `code` | Typing the command, as in a terminal |
+
+A `command` answer is compared word by word with each entry of `accept`, the first of which is shown as the solution. Extra spaces, a leading `$ ` and the choice between `'` and `"` do not matter, except where the shell would treat them differently (`'$HOME'` is not `"$HOME"`). List every variant a learner may fairly type, such as flags in another order.
+
+Any exercise can set `manual: <concept>` to show a Manual button that opens that concept beside the question. It must be one of the lesson's `concepts`; without it the button opens the lesson's first concept.
 
 Use backticks in `prompt` and `explanation` to highlight code. With Tilt running, saving a YAML file in `content/` applies it to the cluster. Invalid YAML is rejected by the API server with the message of the rule that failed. To see what still needs translating:
 

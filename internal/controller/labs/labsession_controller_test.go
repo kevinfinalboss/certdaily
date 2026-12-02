@@ -75,6 +75,7 @@ var _ = Describe("LabSession Controller", func() {
 			Config: Config{
 				LabsNamespace:          labsNS,
 				Image:                  "certdaily/lab-toolbox:test",
+				GatewayURL:             "http://gateway.test",
 				NetworkPolicy:          NetworkPolicyNone,
 				TerminalServiceAccount: types.NamespacedName{Namespace: "certdaily", Name: "terminal-gateway"},
 				Now:                    func() time.Time { return now },
@@ -153,11 +154,13 @@ var _ = Describe("LabSession Controller", func() {
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: WorkspacePod}, &pod)).To(Succeed())
 		Expect(pod.Spec.ServiceAccountName).To(Equal(LearnerSA))
 		Expect(*pod.Spec.Containers[0].SecurityContext.RunAsNonRoot).To(BeTrue())
+		Expect(pod.Spec.Containers[0].Env).To(ContainElement(corev1.EnvVar{Name: "GATEWAY_URL", Value: "http://gateway.test"}))
 
 		var setup batchv1.Job
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: labsNS, Name: "setup-" + session.Name}, &setup)).To(Succeed())
 		Expect(setup.OwnerReferences[0].Name).To(Equal(session.Name))
 		Expect(setup.Spec.Template.Spec.ServiceAccountName).To(Equal(SetupSA))
+		Expect(setup.Spec.Template.Spec.Containers[0].Env).To(ContainElement(corev1.EnvVar{Name: "GATEWAY_URL", Value: "http://gateway.test"}))
 	})
 
 	It("becomes ready, runs the checks on request and passes", func() {

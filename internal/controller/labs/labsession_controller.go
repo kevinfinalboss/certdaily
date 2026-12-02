@@ -65,6 +65,9 @@ type Config struct {
 	GatewaySection   string
 	// PreviewDomain is appended to the session name for preview hostnames.
 	PreviewDomain string
+	// GatewayURL reaches the Gateway's proxy from inside the cluster, so lab
+	// checks can send requests to the routes learners write.
+	GatewayURL string
 	// TerminalServiceAccount is allowed to exec into workspaces.
 	TerminalServiceAccount types.NamespacedName
 	Now                    func() time.Time
@@ -278,8 +281,7 @@ func (r *LabSessionReconciler) ensureEnvironment(ctx context.Context, session *l
 		if !apierrors.IsNotFound(err) {
 			return err
 		}
-		ns := NamespaceFor(session)
-		return r.create(ctx, r.workspacePod(ns, map[string]string{LabelSession: session.Name, LabelUser: session.Spec.User}))
+		return r.create(ctx, r.workspacePod(session, map[string]string{LabelSession: session.Name, LabelUser: session.Spec.User}))
 	}
 	for _, obj := range r.environment(session, tmpl) {
 		if err := r.create(ctx, obj); err != nil {

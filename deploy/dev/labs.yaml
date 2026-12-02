@@ -79,3 +79,93 @@ subjects:
   - kind: ServiceAccount
     name: terminal-gateway
     namespace: certdaily
+---
+# The Envoy proxy of the certdaily Gateway under a stable name: the Cloudflare
+# Tunnel points here, and lab checks call it to test the routes learners write.
+apiVersion: v1
+kind: Service
+metadata:
+  # A stable name for the Envoy proxy, whose generated Service name carries a hash.
+  name: certdaily-gateway
+  namespace: envoy-gateway-system
+spec:
+  # No app.kubernetes.io/managed-by here: Tilt rewrites that label to "tilt".
+  selector:
+    app.kubernetes.io/component: proxy
+    app.kubernetes.io/name: envoy
+    gateway.envoyproxy.io/owning-gateway-name: certdaily
+    gateway.envoyproxy.io/owning-gateway-namespace: certdaily
+  ports:
+    - name: http
+      port: 80
+      targetPort: 10080
+---
+# Learners write HTTPRoutes (Gateway API labs) and Argo CD Applications (GitOps
+# labs) in their lab namespace. These rules join the built-in edit and view
+# roles, which the operator binds there.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: certdaily-lab-extra-edit
+  labels:
+    rbac.authorization.k8s.io/aggregate-to-edit: "true"
+rules:
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources: ["httproutes"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["argoproj.io"]
+    resources: ["applications", "appprojects"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: certdaily-lab-extra-view
+  labels:
+    rbac.authorization.k8s.io/aggregate-to-view: "true"
+rules:
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources: ["httproutes", "gateways"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["argoproj.io"]
+    resources: ["applications", "appprojects"]
+    verbs: ["get", "list", "watch"]
+---
+# Every lab namespace may attach routes to the shared "labs" listener, so a
+# route there could claim another learner's preview hostname, or every
+# hostname when it lists none. Routes in a lab namespace must name hostnames,
+# and each must belong to the session: <session>.<domain> or a subdomain of it.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: certdaily-lab-route-hostnames
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        certdaily.io/lab-namespace: "true"
+    resourceRules:
+      - apiGroups: ["gateway.networking.k8s.io"]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["httproutes", "grpcroutes", "tlsroutes"]
+  variables:
+    - name: session
+      expression: "namespaceObject.metadata.?labels[?'certdaily.io/lab-session'].orValue('')"
+  validations:
+    - expression: >-
+        variables.session != '' && has(object.spec.hostnames) && size(object.spec.hostnames) > 0 &&
+        object.spec.hostnames.all(h, h.startsWith(variables.session + '.') || h.contains('.' + variables.session + '.'))
+      messageExpression: >-
+        'routes in this lab must set spec.hostnames, and each hostname must be ' + variables.session +
+        '.<lab domain> or a subdomain of it (echo $LAB_HOST shows yours)'
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: certdaily-lab-route-hostnames
+spec:
+  policyName: certdaily-lab-route-hostnames
+  validationActions: ["Deny"]

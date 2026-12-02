@@ -1,24 +1,6 @@
 # Cloudflare Tunnel: publishes the dev cluster at PUBLIC_HOST (see .dev.env and README).
 # Public hostnames are set in the Cloudflare dashboard and point to
-# http://certdaily-gateway.envoy-gateway-system.svc:80.
-apiVersion: v1
-kind: Service
-metadata:
-  # A stable name for the Envoy proxy, whose generated Service name carries a hash.
-  name: certdaily-gateway
-  namespace: envoy-gateway-system
-spec:
-  # No app.kubernetes.io/managed-by here: Tilt rewrites that label to "tilt".
-  selector:
-    app.kubernetes.io/component: proxy
-    app.kubernetes.io/name: envoy
-    gateway.envoyproxy.io/owning-gateway-name: certdaily
-    gateway.envoyproxy.io/owning-gateway-namespace: certdaily
-  ports:
-    - name: http
-      port: 80
-      targetPort: 10080
----
+# http://certdaily-gateway.envoy-gateway-system.svc:80, a Service defined in labs.yaml.
 apiVersion: apps/v1
 kind: Deployment
 metadata:

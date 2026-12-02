@@ -125,7 +125,7 @@ func (r *LabSessionReconciler) environment(session *labsv1alpha1.LabSession, tmp
 	if r.Config.NetworkPolicy == NetworkPolicyCilium {
 		objs = append(objs, r.ciliumPolicy(ns, labels))
 	}
-	objs = append(objs, r.workspacePod(ns, labels))
+	objs = append(objs, r.workspacePod(session, labels))
 	if tmpl.Spec.Preview != nil && r.Config.PreviewDomain != "" {
 		objs = append(objs, r.previewRoute(session, tmpl.Spec.Preview, ns, labels))
 	}
@@ -140,7 +140,8 @@ func roleBinding(ns, name, clusterRole string, subject rbacv1.Subject, labels ma
 	}
 }
 
-func (r *LabSessionReconciler) workspacePod(ns string, labels map[string]string) *corev1.Pod {
+func (r *LabSessionReconciler) workspacePod(session *labsv1alpha1.LabSession, labels map[string]string) *corev1.Pod {
+	ns := NamespaceFor(session)
 	podLabels := map[string]string{"app.kubernetes.io/name": WorkspaceName}
 	maps.Copy(podLabels, labels)
 	return &corev1.Pod{
@@ -156,6 +157,7 @@ func (r *LabSessionReconciler) workspacePod(ns string, labels map[string]string)
 				ImagePullPolicy: corev1.PullIfNotPresent,
 				Command:         []string{"sleep", "infinity"},
 				WorkingDir:      "/home/learner",
+				Env:             r.labEnv(session),
 				SecurityContext: restricted(),
 				Resources:       smallResources(),
 			}},
@@ -163,11 +165,21 @@ func (r *LabSessionReconciler) workspacePod(ns string, labels map[string]string)
 	}
 }
 
-// ciliumPolicy lets the sandbox reach DNS, the Kubernetes API and itself, and
+// ciliumPolicy lets the sandbox reach DNS, the Kubernetes API, the Gateway and itself, and
 // accept traffic only from itself, the gateway (previews) and the checkers.
 func (r *LabSessionReconciler) ciliumPolicy(ns string, labels map[string]string) *unstructured.Unstructured {
+	const podNamespace = "k8s:io.kubernetes.pod.namespace"
 	nsSelector := func(name string) map[string]any {
-		return map[string]any{"matchLabels": map[string]any{"k8s:io.kubernetes.pod.namespace": name}}
+		return map[string]any{"matchLabels": map[string]any{podNamespace: name}}
+	}
+	// to allows egress to the pods matching labels, on one port.
+	to := func(labels map[string]any, port, protocol string) map[string]any {
+		return map[string]any{
+			"toEndpoints": []any{map[string]any{"matchLabels": labels}},
+			"toPorts": []any{map[string]any{"ports": []any{
+				map[string]any{"port": port, "protocol": protocol},
+			}}},
+		}
 	}
 	u := &unstructured.Unstructured{}
 	u.SetGroupVersionKind(ciliumPolicyGVK)
@@ -187,15 +199,14 @@ func (r *LabSessionReconciler) ciliumPolicy(ns string, labels map[string]string)
 		"egress": []any{
 			map[string]any{"toEndpoints": []any{map[string]any{}}},
 			map[string]any{"toEntities": []any{"kube-apiserver"}},
-			map[string]any{
-				"toEndpoints": []any{map[string]any{"matchLabels": map[string]any{
-					"k8s:io.kubernetes.pod.namespace": "kube-system",
-					"k8s:k8s-app":                     "kube-dns",
-				}}},
-				"toPorts": []any{map[string]any{"ports": []any{
-					map[string]any{"port": "53", "protocol": "ANY"},
-				}}},
-			},
+			// The Gateway's proxy, so learners can curl the routes they write. Envoy
+			// Gateway listens on the port plus 10000 inside the proxy pod.
+			to(map[string]any{
+				podNamespace: "envoy-gateway-system",
+				"k8s:gateway.envoyproxy.io/owning-gateway-name":      r.Config.GatewayName,
+				"k8s:gateway.envoyproxy.io/owning-gateway-namespace": r.Config.GatewayNamespace,
+			}, "10080", "TCP"),
+			to(map[string]any{podNamespace: "kube-system", "k8s:k8s-app": "kube-dns"}, "53", "ANY"),
 		},
 	}
 	return u
@@ -225,6 +236,20 @@ func (r *LabSessionReconciler) previewRoute(session *labsv1alpha1.LabSession, p 
 	return u
 }
 
+// labEnv tells the workspace, setup and checks where the session's routes
+// live: LAB_HOST is the hostname a learner's HTTPRoute may claim, and
+// GATEWAY_URL reaches the Gateway that serves it.
+func (r *LabSessionReconciler) labEnv(session *labsv1alpha1.LabSession) []corev1.EnvVar {
+	var env []corev1.EnvVar
+	if r.Config.PreviewDomain != "" {
+		env = append(env, corev1.EnvVar{Name: "LAB_HOST", Value: r.previewHost(session)})
+	}
+	if r.Config.GatewayURL != "" {
+		env = append(env, corev1.EnvVar{Name: "GATEWAY_URL", Value: r.Config.GatewayURL})
+	}
+	return env
+}
+
 func (r *LabSessionReconciler) toolboxJob(session *labsv1alpha1.LabSession, name, sa, command string, env []corev1.EnvVar) *batchv1.Job {
 	labels := map[string]string{LabelSession: session.Name}
 	return &batchv1.Job{
@@ -243,7 +268,7 @@ func (r *LabSessionReconciler) toolboxJob(session *labsv1alpha1.LabSession, name
 						Image:           r.Config.Image,
 						ImagePullPolicy: corev1.PullIfNotPresent,
 						Command:         []string{command},
-						Env:             append([]corev1.EnvVar{{Name: "NS", Value: NamespaceFor(session)}}, env...),
+						Env:             append(append([]corev1.EnvVar{{Name: "NS", Value: NamespaceFor(session)}}, r.labEnv(session)...), env...),
 						SecurityContext: restricted(),
 						Resources:       smallResources(),
 					}},

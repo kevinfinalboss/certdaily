@@ -104,6 +104,8 @@ func main() {
 	flag.StringVar(&labCfg.GatewaySection, "gateway-section", "labs", "Gateway listener for lab previews.")
 	flag.StringVar(&labCfg.PreviewDomain, "lab-preview-domain", "labs.certdaily.localhost",
 		"Domain for lab preview hostnames.")
+	flag.StringVar(&labCfg.GatewayURL, "lab-gateway-url", "http://certdaily-gateway.envoy-gateway-system.svc",
+		"URL of the Gateway proxy inside the cluster, given to labs as GATEWAY_URL.")
 	flag.StringVar(&terminalSA, "terminal-service-account", "certdaily/terminal-gateway",
 		"namespace/name of the ServiceAccount allowed to open lab terminals.")
 	opts.BindFlags(flag.CommandLine)

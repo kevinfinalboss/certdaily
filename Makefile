@@ -282,6 +282,8 @@ endef
 
 DEV_CLUSTER ?= certdaily
 ENVOY_GATEWAY_VERSION ?= v1.10.0
+# Only the CRDs: GitOps labs let learners write Applications without running Argo CD.
+ARGOCD_VERSION ?= v3.6.4
 CILIUM_VERSION ?= 1.20.5
 
 .PHONY: dev-cluster
@@ -294,6 +296,7 @@ dev-cluster: ## Create the kind cluster with Envoy Gateway.
 		-n envoy-gateway-system --create-namespace --wait
 	kubectl apply -f deploy/gateway/gateway.yaml
 	kubectl wait --for=condition=Programmed gateway/certdaily -n certdaily --timeout=180s
+	kubectl apply --server-side -k "https://github.com/argoproj/argo-cd/manifests/crds?ref=$(ARGOCD_VERSION)"
 
 .PHONY: dev
 dev: ## Start everything with Tilt (hot reload). Open http://certdaily.localhost

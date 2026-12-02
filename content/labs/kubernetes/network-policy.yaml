@@ -1,0 +1,150 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: k8s-network-policy
+spec:
+  title:
+    en: Zero trust between web, api and db
+    pt-BR: Zero trust entre web, api e db
+  summary:
+    en: The namespace denies all incoming traffic. Write the NetworkPolicies that let web call api and api call db, and nothing else.
+    pt-BR: O namespace nega todo tráfego de entrada. Escreva as NetworkPolicies que deixam o web chamar a api e a api chamar o db, e mais nada.
+  track: kubernetes
+  unit: security
+  concepts: [k8s-network-policy, k8s-labels, k8s-service]
+  durationMinutes: 25
+  xp: 60
+  instructions:
+    en: |-
+      Security turned on **default deny** for incoming traffic in this namespace (see the NetworkPolicy `default-deny-ingress`). Since then the shop is down: `web` cannot reach `api`, and `api` cannot reach `db`.
+
+      | From | To | Port |
+      |---|---|---|
+      | pods `app=web` | pods `app=api` | 8080 |
+      | pods `app=api` | pods `app=db` | 5432 |
+
+      Write NetworkPolicies that allow exactly these two flows. Everything else must stay blocked: the `debug` pod, your own terminal, and `web` going straight to `db`. Keep `default-deny-ingress`.
+
+      Test from the pods, with a timeout, for example `kubectl exec deploy/web -- wget -qO- -T 3 http://api:8080`. Then press Check.
+    pt-BR: |-
+      A segurança ligou o **default deny** para tráfego de entrada neste namespace (veja a NetworkPolicy `default-deny-ingress`). Desde então a loja está fora: o `web` não alcança a `api`, e a `api` não alcança o `db`.
+
+      | De | Para | Porta |
+      |---|---|---|
+      | pods `app=web` | pods `app=api` | 8080 |
+      | pods `app=api` | pods `app=db` | 5432 |
+
+      Escreva NetworkPolicies que permitam exatamente esses dois fluxos. Todo o resto precisa continuar bloqueado: o pod `debug`, o seu próprio terminal, e o `web` indo direto no `db`. Mantenha a `default-deny-ingress`.
+
+      Teste a partir dos pods, com timeout, por exemplo `kubectl exec deploy/web -- wget -qO- -T 3 http://api:8080`. Depois clique em Verificar.
+  setup: |-
+    kubectl apply -f - <<'YAML'
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      name: default-deny-ingress
+    spec:
+      podSelector: {}
+      policyTypes: [Ingress]
+    ---
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: pages
+    data:
+      api: "api ok\n"
+      db: "db ok\n"
+    YAML
+    for app in web api db debug; do
+      case $app in
+        api) cmd='mkdir -p /www && cp /pages/api /www/index.html && exec httpd -f -p 8080 -h /www'; port=8080 ;;
+        db) cmd='mkdir -p /www && cp /pages/db /www/index.html && exec httpd -f -p 5432 -h /www'; port=5432 ;;
+        *) cmd='exec sleep 1000000'; port= ;;
+      esac
+      kubectl apply -f - <<YAML
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: $app
+    spec:
+      selector: {matchLabels: {app: $app}}
+      template:
+        metadata:
+          labels: {app: $app, certdaily.io/default-deny: "true"}
+        spec:
+          containers:
+            - name: $app
+              image: busybox:1.37
+              command: ["sh", "-c", "$cmd"]
+              volumeMounts: [{name: pages, mountPath: /pages}]
+          volumes:
+            - name: pages
+              configMap: {name: pages}
+    YAML
+      if [ -n "$port" ]; then
+        kubectl apply -f - <<YAML
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: $app
+    spec:
+      selector: {app: $app}
+      ports: [{port: $port}]
+    YAML
+      fi
+    done
+    for app in web api db debug; do kubectl rollout status deployment $app --timeout=180s; done
+  checks:
+    - id: allowed
+      title:
+        en: web reaches api on 8080, and api reaches db on 5432
+        pt-BR: o web alcança a api na 8080, e a api alcança o db na 5432
+      script: |-
+        [ "$(kubectl exec deploy/web -- wget -qO- -T 4 http://api:8080 2>/dev/null)" = "api ok" ] || { echo "web cannot reach api:8080"; exit 1; }
+        [ "$(kubectl exec deploy/api -- wget -qO- -T 4 http://db:5432 2>/dev/null)" = "db ok" ] || { echo "api cannot reach db:5432"; exit 1; }
+    - id: blocked
+      title:
+        en: debug, the terminal and web cannot reach what they should not
+        pt-BR: o debug, o terminal e o web não alcançam o que não devem
+      script: |-
+        blocked() { ! kubectl exec "$1" -- wget -qO- -T 3 "$2" >/dev/null 2>&1 || { echo "$1 can reach $2"; exit 1; }; }
+        blocked deploy/debug http://api:8080
+        blocked deploy/debug http://db:5432
+        blocked deploy/web http://db:5432
+        ! ws 'curl -s --max-time 3 http://api:8080 >/dev/null' || { echo "the terminal can reach api:8080"; exit 1; }
+    - id: intact
+      title:
+        en: default-deny-ingress is still there and the pods keep their labels
+        pt-BR: a default-deny-ingress continua lá e os pods mantêm os labels
+      script: |-
+        kubectl get networkpolicy default-deny-ingress -o json | jq -e '.spec.podSelector == {} and (.spec.policyTypes | index("Ingress") != null) and ((.spec.ingress // []) == [])' >/dev/null &&
+        [ "$(kubectl get pods -l certdaily.io/default-deny=true,app -o name | wc -l)" -ge 4 ]
+  solution: |-
+    kubectl apply -f - <<'YAML'
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      name: api-from-web
+    spec:
+      podSelector: {matchLabels: {app: api}}
+      policyTypes: [Ingress]
+      ingress:
+        - from:
+            - podSelector: {matchLabels: {app: web}}
+          ports:
+            - {protocol: TCP, port: 8080}
+    ---
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      name: db-from-api
+    spec:
+      podSelector: {matchLabels: {app: db}}
+      policyTypes: [Ingress]
+      ingress:
+        - from:
+            - podSelector: {matchLabels: {app: api}}
+          ports:
+            - {protocol: TCP, port: 5432}
+    YAML
+    for _ in $(seq 30); do kubectl exec deploy/web -- wget -qO- -T 2 http://api:8080 >/dev/null 2>&1 && break; sleep 2; done

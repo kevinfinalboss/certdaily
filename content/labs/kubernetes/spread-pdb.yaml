@@ -1,0 +1,96 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: k8s-spread-pdb
+spec:
+  title:
+    en: Spread the replicas, survive the drain
+    pt-BR: Espalhe as réplicas, sobreviva ao drain
+  summary:
+    en: Two of three replicas are stuck Pending because of a hard anti-affinity rule. Spread them without blocking, and protect them from drains with a PodDisruptionBudget.
+    pt-BR: Duas de três réplicas estão presas em Pending por causa de uma regra rígida de anti-affinity. Espalhe sem travar, e proteja elas de drains com um PodDisruptionBudget.
+  track: kubernetes
+  unit: resources
+  concepts: [k8s-scheduling, k8s-cluster-maintenance, k8s-deployment]
+  durationMinutes: 20
+  xp: 50
+  instructions:
+    en: |-
+      The Deployment `web` wants 3 replicas on 3 different nodes, but this cluster has a single node. Only one replica runs; read the events of a Pending pod to see why.
+
+      1. Keep the intent, **spread the replicas across nodes when possible**, but never leave a replica Pending because of it. Use a *preferred* pod anti-affinity on `kubernetes.io/hostname`, or a `topologySpreadConstraints` entry with `whenUnsatisfiable: ScheduleAnyway`. No *required* anti-affinity may remain.
+      2. During node maintenance, at most **one** `web` pod may be evicted at a time. Create the PodDisruptionBudget `web` for it.
+
+      Careful: the replica that is running still carries the old *required* rule, and it keeps every new `web` pod off its node. If the rollout waits forever, read the events of the new pod, and remove what blocks it.
+
+      When the 3 replicas are Ready and `kubectl get pdb web` allows 1 disruption, press Check.
+    pt-BR: |-
+      O Deployment `web` quer 3 réplicas em 3 nós diferentes, mas este cluster tem um nó só. Só uma réplica roda; leia os eventos de um pod Pending para ver por quê.
+
+      1. Mantenha a intenção, **espalhar as réplicas entre nós quando possível**, mas nunca deixar uma réplica Pending por causa disso. Use uma pod anti-affinity *preferida* em `kubernetes.io/hostname`, ou uma entrada de `topologySpreadConstraints` com `whenUnsatisfiable: ScheduleAnyway`. Nenhuma anti-affinity *obrigatória* pode sobrar.
+      2. Durante a manutenção de um nó, no máximo **um** pod do `web` pode ser despejado por vez. Crie o PodDisruptionBudget `web` para isso.
+
+      Cuidado: a réplica que está rodando ainda carrega a regra *obrigatória* antiga, e ela mantém todo pod novo do `web` fora do nó dela. Se o rollout esperar para sempre, leia os eventos do pod novo, e tire o que está bloqueando.
+
+      Quando as 3 réplicas estiverem Ready e o `kubectl get pdb web` permitir 1 interrupção, clique em Verificar.
+  setup: |-
+    kubectl apply -f - <<'YAML'
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: web
+    spec:
+      replicas: 3
+      selector: {matchLabels: {app: web}}
+      template:
+        metadata: {labels: {app: web}}
+        spec:
+          affinity:
+            podAntiAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - labelSelector: {matchLabels: {app: web}}
+                  topologyKey: kubernetes.io/hostname
+          containers:
+            - name: nginx
+              image: nginx:1.27-alpine
+    YAML
+    for _ in $(seq 60); do [ "$(kubectl get deployment web -o jsonpath='{.status.readyReplicas}')" = 1 ] && break; sleep 2; done
+  checks:
+    - id: ready
+      title:
+        en: all 3 web replicas are Ready
+        pt-BR: as 3 réplicas do web estão Ready
+      script: |-
+        [ "$(kubectl get deployment web -o jsonpath='{.spec.replicas} {.status.readyReplicas}')" = "3 3" ]
+    - id: spread
+      title:
+        en: web still prefers to spread across nodes, without any required anti-affinity
+        pt-BR: o web ainda prefere se espalhar entre nós, sem nenhuma anti-affinity obrigatória
+      script: |-
+        kubectl get deployment web -o json | jq -e '.spec.template.spec as $s
+          | ($s.affinity.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution // []) == []
+            and (
+              ([$s.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution[]?
+                 | select(.podAffinityTerm.topologyKey == "kubernetes.io/hostname"
+                          and .podAffinityTerm.labelSelector.matchLabels.app == "web")] | length > 0)
+              or
+              ([$s.topologySpreadConstraints[]?
+                 | select(.topologyKey == "kubernetes.io/hostname" and .whenUnsatisfiable == "ScheduleAnyway"
+                          and .labelSelector.matchLabels.app == "web")] | length > 0))' >/dev/null
+    - id: pdb
+      title:
+        en: the PodDisruptionBudget web covers the 3 pods and allows exactly 1 eviction at a time
+        pt-BR: o PodDisruptionBudget web cobre os 3 pods e permite exatamente 1 despejo por vez
+      script: |-
+        kubectl get pdb web -o json | jq -e '.spec.selector.matchLabels.app == "web"
+          and .status.expectedPods == 3 and .status.disruptionsAllowed == 1' >/dev/null
+  solution: |-
+    kubectl patch deployment web --type=json -p '[{"op": "replace", "path": "/spec/template/spec/affinity", "value": {"podAntiAffinity": {"preferredDuringSchedulingIgnoredDuringExecution": [{"weight": 100, "podAffinityTerm": {"labelSelector": {"matchLabels": {"app": "web"}}, "topologyKey": "kubernetes.io/hostname"}}]}}}]'
+    kubectl create poddisruptionbudget web --selector=app=web --max-unavailable=1
+    # The old running pod's required anti-affinity keeps the new pods out: remove the old ones.
+    sleep 3
+    new=$(kubectl get deployment web -o jsonpath='{.metadata.annotations.deployment\.kubernetes\.io/revision}')
+    hash=$(kubectl get rs -l app=web -o jsonpath="{range .items[?(@.metadata.annotations.deployment\.kubernetes\.io/revision==\"$new\")]}{.metadata.labels.pod-template-hash}{end}")
+    kubectl delete pods -l "app=web,pod-template-hash!=$hash" --wait=false
+    kubectl rollout status deployment web --timeout=180s
+    for _ in $(seq 30); do [ "$(kubectl get pdb web -o jsonpath='{.status.disruptionsAllowed}')" = 1 ] && break; sleep 2; done

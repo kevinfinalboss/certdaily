@@ -1,0 +1,192 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: k8s-rbac-reporter
+spec:
+  title:
+    en: Least privilege for the reporter
+    pt-BR: Menor privilégio para o reporter
+  summary:
+    en: An app is forbidden from reading what it needs. Grant exactly that with a Role and a RoleBinding, and nothing more.
+    pt-BR: Um app está proibido de ler o que precisa. Dê exatamente isso com uma Role e um RoleBinding, e nada além.
+  track: kubernetes
+  unit: security
+  concepts: [k8s-rbac, k8s-secret]
+  durationMinutes: 20
+  xp: 60
+  instructions:
+    en: |-
+      The Deployment `reporter` runs with the ServiceAccount `reporter`. Every 10 seconds it lists the pods of the namespace and reads the ConfigMap `report-config`. Its logs are full of `Forbidden`: `kubectl logs deploy/reporter`.
+
+      Write a **Role** named `reporter` and a **RoleBinding** named `reporter` that let the ServiceAccount:
+
+      - **get, list and watch pods**;
+      - **get the ConfigMap `report-config`**, and no other ConfigMap.
+
+      Nothing more: it must not read Secrets, change or delete anything, or read other kinds such as Deployments. Do not use the built-in `view` or `edit` roles. Check with `kubectl auth can-i ... --as=system:serviceaccount:<namespace>:reporter` and the reporter's logs, then press Check.
+    pt-BR: |-
+      O Deployment `reporter` roda com a ServiceAccount `reporter`. A cada 10 segundos ele lista os pods do namespace e lê o ConfigMap `report-config`. Os logs dele estão cheios de `Forbidden`: `kubectl logs deploy/reporter`.
+
+      Escreva uma **Role** chamada `reporter` e um **RoleBinding** chamado `reporter` que deixem a ServiceAccount:
+
+      - **dar get, list e watch em pods**;
+      - **dar get no ConfigMap `report-config`**, e em nenhum outro ConfigMap.
+
+      Nada além: ela não pode ler Secrets, mudar ou apagar nada, nem ler outros tipos como Deployments. Não use os papéis prontos `view` ou `edit`. Confira com `kubectl auth can-i ... --as=system:serviceaccount:<namespace>:reporter` e os logs do reporter, e depois clique em Verificar.
+  setup: |-
+    kubectl apply -f - <<YAML
+    apiVersion: v1
+    kind: ServiceAccount
+    metadata:
+      name: reporter
+    ---
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: report-config
+    data:
+      title: "Pods report"
+    ---
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: payments-config
+    data:
+      provider: "acme-pay"
+    ---
+    apiVersion: v1
+    kind: Secret
+    metadata:
+      name: db-password
+    stringData:
+      password: "correct-horse-battery-staple"
+    ---
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: reporter
+    spec:
+      selector: {matchLabels: {app: reporter}}
+      template:
+        metadata: {labels: {app: reporter}}
+        spec:
+          serviceAccountName: reporter
+          containers:
+            - name: reporter
+              image: $LAB_TOOLBOX_IMAGE
+              imagePullPolicy: IfNotPresent
+              command:
+                - bash
+                - -c
+                - |
+                  while true; do
+                    title=\$(kubectl get configmap report-config -o jsonpath='{.data.title}' 2>&1) &&
+                      pods=\$(kubectl get pods --no-headers 2>&1 | wc -l) &&
+                      echo "\$(date +%T) \$title: \$pods pods" || echo "\$(date +%T) \$title \$pods"
+                    sleep 10
+                  done
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 1000
+                allowPrivilegeEscalation: false
+                capabilities: {drop: [ALL]}
+                seccompProfile: {type: RuntimeDefault}
+    YAML
+    kubectl rollout status deployment reporter --timeout=180s
+  checks:
+    - id: allowed
+      title:
+        en: reporter can get, list and watch pods, and get report-config
+        pt-BR: o reporter consegue dar get, list e watch em pods, e get no report-config
+      script: |-
+        can() {
+          kubectl create --validate=false -o jsonpath='{.status.allowed}' -f - <<YAML
+        apiVersion: authorization.k8s.io/v1
+        kind: LocalSubjectAccessReview
+        metadata: {namespace: $NS}
+        spec:
+          user: system:serviceaccount:$NS:reporter
+          groups: [system:serviceaccounts, "system:serviceaccounts:$NS", system:authenticated]
+          resourceAttributes: {namespace: $NS, verb: $1, group: "$2", resource: $3, name: "$4"}
+        YAML
+        }
+        for v in get list watch; do [ "$(can $v '' pods '')" = true ] || { echo "cannot $v pods"; exit 1; }; done
+        [ "$(can get '' configmaps report-config)" = true ] || { echo "cannot get the ConfigMap report-config"; exit 1; }
+    - id: nothing-more
+      title:
+        en: reporter cannot read Secrets or other ConfigMaps, change anything, or read Deployments
+        pt-BR: o reporter não consegue ler Secrets nem outros ConfigMaps, mudar nada, nem ler Deployments
+      script: |-
+        can() {
+          kubectl create --validate=false -o jsonpath='{.status.allowed}' -f - <<YAML
+        apiVersion: authorization.k8s.io/v1
+        kind: LocalSubjectAccessReview
+        metadata: {namespace: $NS}
+        spec:
+          user: system:serviceaccount:$NS:reporter
+          groups: [system:serviceaccounts, "system:serviceaccounts:$NS", system:authenticated]
+          resourceAttributes: {namespace: $NS, verb: $1, group: "$2", resource: $3, name: "$4"}
+        YAML
+        }
+        while read -r verb group resource name; do
+          [ "$name" = - ] && name=""
+          [ "$group" = - ] && group=""
+          [ "$(can "$verb" "$group" "$resource" "$name")" = false ] || { echo "can still $verb $resource $name"; exit 1; }
+        done <<'LIST'
+        get - secrets db-password
+        list - secrets -
+        get - configmaps payments-config
+        list - configmaps -
+        update - configmaps report-config
+        delete - pods -
+        create - pods -
+        list apps deployments -
+        create rbac.authorization.k8s.io rolebindings -
+        LIST
+    - id: role
+      title:
+        en: the access comes from a Role reporter bound by the RoleBinding reporter
+        pt-BR: o acesso vem de uma Role reporter ligada pelo RoleBinding reporter
+      script: |-
+        kubectl get rolebinding reporter -o json | jq -e --arg ns "$NS" '.roleRef.kind == "Role" and .roleRef.name == "reporter"
+          and ([.subjects[] | select(.kind == "ServiceAccount" and .name == "reporter" and .namespace == $ns)] | length == 1)' >/dev/null &&
+        kubectl get role reporter >/dev/null
+    - id: works
+      title:
+        en: the reporter's last log line is a report, not an error
+        pt-BR: a última linha de log do reporter é um relatório, não um erro
+      script: |-
+        for _ in $(seq 15); do
+          kubectl logs deploy/reporter --tail=1 | grep -Eq "Pods report: [0-9]+ pods$" && exit 0
+          sleep 2
+        done
+        kubectl logs deploy/reporter --tail=1; exit 1
+  solution: |-
+    kubectl apply -f - <<YAML
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: Role
+    metadata:
+      name: reporter
+    rules:
+      - apiGroups: [""]
+        resources: ["pods"]
+        verbs: ["get", "list", "watch"]
+      - apiGroups: [""]
+        resources: ["configmaps"]
+        resourceNames: ["report-config"]
+        verbs: ["get"]
+    ---
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: RoleBinding
+    metadata:
+      name: reporter
+    subjects:
+      - kind: ServiceAccount
+        name: reporter
+        namespace: $(cat /var/run/secrets/kubernetes.io/serviceaccount/namespace)
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: Role
+      name: reporter
+    YAML
+    for _ in $(seq 20); do kubectl logs deploy/reporter --tail=1 | grep -Eq "Pods report: [0-9]+ pods$" && break; sleep 2; done

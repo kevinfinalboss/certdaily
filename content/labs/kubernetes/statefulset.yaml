@@ -1,0 +1,143 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: k8s-statefulset
+spec:
+  title:
+    en: Give each member its own name and disk
+    pt-BR: Dê a cada membro um nome e um disco próprios
+  summary:
+    en: Turn a key-value store written as a Deployment into a StatefulSet with a headless Service and one claim per member.
+    pt-BR: Transforme um key-value store escrito como Deployment num StatefulSet com um Service headless e um claim por membro.
+  track: kubernetes
+  unit: storage
+  concepts: [k8s-statefulset, k8s-persistent-volumes, k8s-service]
+  durationMinutes: 25
+  xp: 60
+  instructions:
+    en: |-
+      `~/kv.yaml` deploys a small key-value store with 2 members. Each member writes its identity to `/data/id` the first time it starts and serves `/data` on port 8080. The members must find each other by name, as `kv-0.kv` and `kv-1.kv`, and keep their data across restarts.
+
+      Today it is a Deployment with an emptyDir: random names, no per-member DNS, nothing survives. Rewrite it so that:
+
+      1. `kv` is a **StatefulSet** with 2 replicas, pods `kv-0` and `kv-1`;
+      2. the Service `kv` is **headless**, and the StatefulSet uses it, so `kv-0.kv` resolves;
+      3. each member gets its own **50Mi** `ReadWriteOnce` claim from a `volumeClaimTemplates` entry named `data`, mounted at `/data`.
+
+      Delete the old Deployment, apply your version, and check from one member that `wget -qO- http://kv-1.kv:8080/id` answers `kv-1`. Then press Check.
+    pt-BR: |-
+      O `~/kv.yaml` publica um pequeno key-value store com 2 membros. Cada membro grava a sua identidade em `/data/id` na primeira vez que sobe e serve o `/data` na porta 8080. Os membros precisam se achar pelo nome, como `kv-0.kv` e `kv-1.kv`, e guardar os dados entre restarts.
+
+      Hoje ele é um Deployment com emptyDir: nomes aleatórios, sem DNS por membro, nada sobrevive. Reescreva para que:
+
+      1. o `kv` seja um **StatefulSet** com 2 réplicas, pods `kv-0` e `kv-1`;
+      2. o Service `kv` seja **headless**, e o StatefulSet use ele, para o `kv-0.kv` resolver;
+      3. cada membro ganhe um claim próprio de **50Mi** `ReadWriteOnce` a partir de uma entrada do `volumeClaimTemplates` chamada `data`, montada em `/data`.
+
+      Apague o Deployment antigo, aplique a sua versão, e confira de um membro que `wget -qO- http://kv-1.kv:8080/id` responde `kv-1`. Depois clique em Verificar.
+  setup: |-
+    ws <<'SH'
+    cat > kv.yaml <<'YAML'
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: kv
+    spec:
+      selector: {app: kv}
+      ports: [{port: 8080}]
+    ---
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: kv
+    spec:
+      replicas: 2
+      selector: {matchLabels: {app: kv}}
+      template:
+        metadata: {labels: {app: kv}}
+        spec:
+          containers:
+            - name: kv
+              image: busybox:1.37
+              command: ["sh", "-c", "[ -f /data/id ] || hostname > /data/id; exec httpd -f -p 8080 -h /data"]
+              ports: [{containerPort: 8080}]
+              volumeMounts: [{name: data, mountPath: /data}]
+          volumes:
+            - name: data
+              emptyDir: {}
+    YAML
+    kubectl apply -f kv.yaml
+    SH
+    kubectl rollout status deployment kv --timeout=180s
+  checks:
+    - id: statefulset
+      title:
+        en: kv is a StatefulSet with 2 Ready members and no Deployment kv is left
+        pt-BR: o kv é um StatefulSet com 2 membros Ready e não sobrou Deployment kv
+      script: |-
+        ! kubectl get deployment kv >/dev/null 2>&1 &&
+        [ "$(kubectl get statefulset kv -o jsonpath='{.spec.replicas} {.status.readyReplicas}')" = "2 2" ]
+    - id: headless
+      title:
+        en: the Service kv is headless and the StatefulSet's serviceName
+        pt-BR: o Service kv é headless e é o serviceName do StatefulSet
+      script: |-
+        [ "$(kubectl get service kv -o jsonpath='{.spec.clusterIP}')" = None ] &&
+        [ "$(kubectl get statefulset kv -o jsonpath='{.spec.serviceName}')" = kv ]
+    - id: claims
+      title:
+        en: data-kv-0 and data-kv-1 are Bound 50Mi claims, mounted at /data
+        pt-BR: o data-kv-0 e o data-kv-1 são claims Bound de 50Mi, montados em /data
+      script: |-
+        kubectl get statefulset kv -o json | jq -e '[.spec.volumeClaimTemplates[] | select(.metadata.name == "data")
+          | .spec.resources.requests.storage == "50Mi" and .spec.accessModes == ["ReadWriteOnce"]] == [true]
+          and ([.spec.template.spec.containers[0].volumeMounts[]? | select(.name == "data") | .mountPath | rtrimstr("/")] | first) == "/data"' >/dev/null &&
+        for c in data-kv-0 data-kv-1; do [ "$(kubectl get pvc "$c" -o jsonpath='{.status.phase}')" = Bound ] || exit 1; done
+    - id: dns
+      title:
+        en: kv-0 reaches kv-1 by name, and each member knows who it is
+        pt-BR: o kv-0 alcança o kv-1 pelo nome, e cada membro sabe quem é
+      script: |-
+        [ "$(kubectl exec kv-0 -- wget -qO- -T 5 http://kv-1.kv:8080/id)" = kv-1 ] &&
+        [ "$(kubectl exec kv-1 -- wget -qO- -T 5 http://kv-0.kv:8080/id)" = kv-0 ]
+  solution: |-
+    kubectl delete deployment kv
+    kubectl delete service kv
+    cat > ~/kv.yaml <<'YAML'
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: kv
+    spec:
+      clusterIP: None
+      selector: {app: kv}
+      ports: [{port: 8080}]
+    ---
+    apiVersion: apps/v1
+    kind: StatefulSet
+    metadata:
+      name: kv
+    spec:
+      serviceName: kv
+      replicas: 2
+      selector: {matchLabels: {app: kv}}
+      template:
+        metadata: {labels: {app: kv}}
+        spec:
+          containers:
+            - name: kv
+              image: busybox:1.37
+              command: ["sh", "-c", "[ -f /data/id ] || hostname > /data/id; exec httpd -f -p 8080 -h /data"]
+              ports: [{containerPort: 8080}]
+              volumeMounts: [{name: data, mountPath: /data}]
+      volumeClaimTemplates:
+        - metadata:
+            name: data
+          spec:
+            accessModes: [ReadWriteOnce]
+            resources:
+              requests: {storage: 50Mi}
+    YAML
+    kubectl apply -f ~/kv.yaml
+    kubectl rollout status statefulset kv --timeout=240s
+    for _ in $(seq 30); do kubectl exec kv-0 -- wget -qO- -T 3 http://kv-1.kv:8080/id 2>/dev/null | grep -qx kv-1 && break; sleep 2; done

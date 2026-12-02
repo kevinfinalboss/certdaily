@@ -1,0 +1,118 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: k8s-cronjob
+spec:
+  title:
+    en: Schedule the nightly report
+    pt-BR: Agende o relatório da madrugada
+  summary:
+    en: Turn a one-off script into a CronJob with the right schedule, time zone and concurrency, then run it by hand to prove it works.
+    pt-BR: Transforme um script avulso numa CronJob com o horário, o fuso e a concorrência certos, e depois rode na mão para provar que funciona.
+  track: kubernetes
+  unit: workloads
+  concepts: [k8s-jobs]
+  durationMinutes: 20
+  xp: 50
+  instructions:
+    en: |-
+      Finance gets a sales report every night. Until now someone ran it by hand. The script lives in the ConfigMap `report-script`, key `report.sh`.
+
+      Create a **CronJob** named `nightly-report` that:
+
+      1. runs at **02:30 on weekdays**, Monday to Friday, **São Paulo time** (`America/Sao_Paulo`);
+      2. never starts a run while the previous one is still going;
+      3. keeps the last 3 successful Jobs and the last failed one;
+      4. runs `sh /scripts/report.sh` in `busybox:1.37`, with the ConfigMap mounted at `/scripts`, and retries a failed run at most twice.
+
+      Do not wait for 02:30: start one run now as the Job `report-now`, created from the CronJob, and check its logs. Then press Check.
+    pt-BR: |-
+      O financeiro recebe um relatório de vendas toda madrugada. Até agora alguém rodava na mão. O script fica no ConfigMap `report-script`, chave `report.sh`.
+
+      Crie uma **CronJob** chamada `nightly-report` que:
+
+      1. roda às **02:30 nos dias úteis**, de segunda a sexta, **no horário de São Paulo** (`America/Sao_Paulo`);
+      2. nunca começa uma execução enquanto a anterior ainda está rodando;
+      3. guarda as 3 últimas Jobs com sucesso e a última com falha;
+      4. roda `sh /scripts/report.sh` no `busybox:1.37`, com o ConfigMap montado em `/scripts`, e tenta de novo uma execução que falhou no máximo duas vezes.
+
+      Não espere as 02:30: comece uma execução agora como a Job `report-now`, criada a partir da CronJob, e confira os logs dela. Depois clique em Verificar.
+  setup: |-
+    kubectl apply -f - <<'YAML'
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: report-script
+    data:
+      report.sh: |
+        echo "sales report for $(date -d @$(( $(date +%s) - 86400 )) +%F 2>/dev/null || date +%F)"
+        echo "orders: 1842, revenue: 97311.40"
+        echo "report done"
+    YAML
+  checks:
+    - id: schedule
+      title:
+        en: nightly-report runs at 02:30 on weekdays, São Paulo time
+        pt-BR: a nightly-report roda às 02:30 nos dias úteis, no horário de São Paulo
+      script: |-
+        kubectl get cronjob nightly-report -o json | jq -e '
+          (.spec.schedule | gsub("\\s+"; " ") | ltrimstr(" ") | rtrimstr(" ")) as $s
+          | ($s == "30 2 * * 1-5" or $s == "30 2 * * MON-FRI" or $s == "30 2 * * mon-fri" or $s == "30 02 * * 1-5")
+            and .spec.timeZone == "America/Sao_Paulo"' >/dev/null
+    - id: policy
+      title:
+        en: runs never overlap, history keeps 3 successes and 1 failure, and a run is retried at most twice
+        pt-BR: as execuções nunca se sobrepõem, o histórico guarda 3 sucessos e 1 falha, e uma execução tenta de novo no máximo duas vezes
+      script: |-
+        kubectl get cronjob nightly-report -o json | jq -e '
+          .spec.concurrencyPolicy == "Forbid"
+          and .spec.successfulJobsHistoryLimit == 3
+          and .spec.failedJobsHistoryLimit == 1
+          and .spec.jobTemplate.spec.backoffLimit == 2' >/dev/null
+    - id: template
+      title:
+        en: the Job runs the script from the ConfigMap in busybox
+        pt-BR: a Job roda o script do ConfigMap no busybox
+      script: |-
+        kubectl get cronjob nightly-report -o json | jq -e '.spec.jobTemplate.spec.template.spec as $p
+          | ([$p.volumes[]? | select(.configMap.name == "report-script") | .name][0]) as $v
+          | ($p.containers[0].image | startswith("busybox")) and $v != null
+            and ([$p.containers[0].volumeMounts[]? | select(.name == $v) | .mountPath | rtrimstr("/")][0]) == "/scripts"
+            and ([$p.containers[0].command[]?, $p.containers[0].args[]?] | join(" ") | test("/scripts/report\\.sh"))' >/dev/null
+    - id: ran
+      title:
+        en: report-now was created from the CronJob and printed the report
+        pt-BR: a report-now foi criada a partir da CronJob e imprimiu o relatório
+      script: |-
+        kubectl get job report-now -o json | jq -e '[.metadata.ownerReferences[]? | select(.kind == "CronJob" and .name == "nightly-report")] | length == 1' >/dev/null &&
+        [ "$(kubectl get job report-now -o jsonpath='{.status.succeeded}')" = 1 ] &&
+        kubectl logs job/report-now | grep -q "report done"
+  solution: |-
+    kubectl apply -f - <<'YAML'
+    apiVersion: batch/v1
+    kind: CronJob
+    metadata:
+      name: nightly-report
+    spec:
+      schedule: "30 2 * * 1-5"
+      timeZone: America/Sao_Paulo
+      concurrencyPolicy: Forbid
+      successfulJobsHistoryLimit: 3
+      failedJobsHistoryLimit: 1
+      jobTemplate:
+        spec:
+          backoffLimit: 2
+          template:
+            spec:
+              restartPolicy: Never
+              containers:
+                - name: report
+                  image: busybox:1.37
+                  command: ["sh", "/scripts/report.sh"]
+                  volumeMounts: [{name: scripts, mountPath: /scripts}]
+              volumes:
+                - name: scripts
+                  configMap: {name: report-script}
+    YAML
+    kubectl create job report-now --from=cronjob/nightly-report
+    kubectl wait --for=condition=complete job/report-now --timeout=180s

@@ -1,0 +1,159 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: k8s-init-sidecar
+spec:
+  title:
+    en: Unstick a pod and give it a log sidecar
+    pt-BR: Destrave um pod e dê a ele um sidecar de logs
+  summary:
+    en: A pod waits forever in its init container. Find out why, then add a native sidecar that ships the access log.
+    pt-BR: Um pod espera para sempre no init container. Descubra por quê, e depois adicione um sidecar nativo que envia o log de acesso.
+  track: kubernetes
+  unit: basics
+  concepts: [k8s-multi-container, k8s-volumes, k8s-service]
+  durationMinutes: 20
+  xp: 50
+  instructions:
+    en: |-
+      The Deployment `shop` never starts: its pod is stuck in `Init:0/1`. Its manifest is in `~/shop.yaml`.
+
+      1. Find out what the init container `wait-for-cache` is waiting for, and fix it so the pod starts. Do not remove the init container: the shop really needs its cache first.
+      2. The team wants nginx's access log in its own container. Add a **native sidecar** named `log-tail` (an init container with `restartPolicy: Always`, image `busybox:1.37`) that runs `tail -F /var/log/nginx/access.log`. nginx and the sidecar must share `/var/log/nginx` through an `emptyDir`.
+      3. Send a request to the Service `shop` and check that the line shows up in `kubectl logs deploy/shop -c log-tail`.
+
+      Then press Check.
+    pt-BR: |-
+      O Deployment `shop` nunca sobe: o pod dele fica preso em `Init:0/1`. O manifest está em `~/shop.yaml`.
+
+      1. Descubra o que o init container `wait-for-cache` está esperando, e corrija para o pod subir. Não tire o init container: a loja precisa mesmo do cache antes.
+      2. O time quer o log de acesso do nginx num container próprio. Adicione um **sidecar nativo** chamado `log-tail` (um init container com `restartPolicy: Always`, imagem `busybox:1.37`) que roda `tail -F /var/log/nginx/access.log`. O nginx e o sidecar precisam compartilhar o `/var/log/nginx` por um `emptyDir`.
+      3. Mande uma requisição para o Service `shop` e confira que a linha aparece no `kubectl logs deploy/shop -c log-tail`.
+
+      Depois clique em Verificar.
+  setup: |-
+    kubectl apply -f - <<'YAML'
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: cache
+    spec:
+      selector: {matchLabels: {app: cache}}
+      template:
+        metadata: {labels: {app: cache}}
+        spec:
+          containers:
+            - name: cache
+              image: busybox:1.37
+              command: ["httpd", "-f", "-p", "6379", "-h", "/tmp"]
+    ---
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: shop-cache
+    spec:
+      selector: {app: cache}
+      ports: [{port: 6379}]
+    YAML
+    ws <<'SH'
+    cat > shop.yaml <<'YAML'
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: shop
+    spec:
+      selector: {matchLabels: {app: shop}}
+      template:
+        metadata: {labels: {app: shop}}
+        spec:
+          initContainers:
+            - name: wait-for-cache
+              image: busybox:1.37
+              command: ["sh", "-c", "until nc -z -w 2 cache 6379; do echo waiting for cache:6379; sleep 2; done"]
+          containers:
+            - name: nginx
+              image: nginx:1.27-alpine
+              ports: [{containerPort: 80}]
+    ---
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: shop
+    spec:
+      selector: {app: shop}
+      ports: [{port: 80}]
+    YAML
+    kubectl apply -f shop.yaml
+    SH
+    kubectl rollout status deployment cache --timeout=180s
+  checks:
+    - id: running
+      title:
+        en: shop is Ready, still waiting for its cache in an init container
+        pt-BR: o shop está Ready, ainda esperando o cache num init container
+      script: |-
+        [ "$(kubectl get deployment shop -o jsonpath='{.status.readyReplicas}')" = 1 ] &&
+        kubectl get deployment shop -o json | jq -e '.spec.template.spec.initContainers[] | select(.name == "wait-for-cache") | (.restartPolicy // "") != "Always"' >/dev/null
+    - id: sidecar
+      title:
+        en: log-tail is a native sidecar sharing /var/log/nginx with nginx through an emptyDir
+        pt-BR: o log-tail é um sidecar nativo que divide o /var/log/nginx com o nginx por um emptyDir
+      script: |-
+        kubectl get deployment shop -o json | jq -e '.spec.template.spec as $s
+          | ([$s.initContainers[]? | select(.name == "log-tail")][0]) as $t
+          | ([$s.containers[] | select(.name == "nginx")][0]) as $n
+          | ([$t.volumeMounts[]? | select(.mountPath | rtrimstr("/") == "/var/log/nginx") | .name][0]) as $v
+          | $t.restartPolicy == "Always" and $v != null
+            and ([$n.volumeMounts[]? | select(.mountPath | rtrimstr("/") == "/var/log/nginx") | .name][0]) == $v
+            and ([$s.volumes[] | select(.name == $v) | has("emptyDir")][0]) == true' >/dev/null
+    - id: shipped
+      title:
+        en: a request to the shop Service shows up in the log-tail logs
+        pt-BR: uma requisição ao Service shop aparece nos logs do log-tail
+      script: |-
+        marker="/certdaily-check-$RANDOM"
+        curl -s -o /dev/null --max-time 5 "http://shop.$NS.svc.cluster.local$marker" || true
+        for _ in $(seq 10); do
+          kubectl logs deploy/shop -c log-tail --tail=50 2>/dev/null | grep -q "GET $marker" && exit 0
+          sleep 1
+        done
+        exit 1
+  solution: |-
+    cat > ~/shop.yaml <<'YAML'
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: shop
+    spec:
+      selector: {matchLabels: {app: shop}}
+      template:
+        metadata: {labels: {app: shop}}
+        spec:
+          initContainers:
+            - name: wait-for-cache
+              image: busybox:1.37
+              command: ["sh", "-c", "until nc -z -w 2 shop-cache 6379; do echo waiting for shop-cache:6379; sleep 2; done"]
+            - name: log-tail
+              image: busybox:1.37
+              restartPolicy: Always
+              command: ["tail", "-F", "/var/log/nginx/access.log"]
+              volumeMounts: [{name: logs, mountPath: /var/log/nginx}]
+          containers:
+            - name: nginx
+              image: nginx:1.27-alpine
+              ports: [{containerPort: 80}]
+              volumeMounts: [{name: logs, mountPath: /var/log/nginx}]
+          volumes:
+            - name: logs
+              emptyDir: {}
+    ---
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: shop
+    spec:
+      selector: {app: shop}
+      ports: [{port: 80}]
+    YAML
+    kubectl apply -f ~/shop.yaml
+    kubectl rollout status deployment shop --timeout=180s

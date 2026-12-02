@@ -1,0 +1,137 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: k8s-pod-security
+spec:
+  title:
+    en: Ready for the restricted level
+    pt-BR: Pronto para o nível restricted
+  summary:
+    en: The platform will enforce the restricted Pod Security level next week. Lock the web server down without taking it offline.
+    pt-BR: A plataforma vai exigir o nível restricted do Pod Security semana que vem. Trave o servidor web sem tirar ele do ar.
+  track: kubernetes
+  unit: security
+  concepts: [k8s-security-context, k8s-service, k8s-volumes]
+  durationMinutes: 25
+  xp: 60
+  instructions:
+    en: |-
+      This namespace **warns** about the `restricted` Pod Security level: apply the Deployment in `~/web.yaml` again and read the warnings. Next week it will **enforce** it, and `web` would stop starting.
+
+      Change `web` so that every pod meets `restricted` **and** the file system of the container is **read-only**, while `curl http://web` keeps answering:
+
+      - runs as non-root, without privilege escalation, with **all** capabilities dropped and the `RuntimeDefault` seccomp profile;
+      - `readOnlyRootFilesystem: true`, with an `emptyDir` wherever the server must write;
+      - the stock `nginx` image runs as root and listens on port 80. `nginxinc/nginx-unprivileged:1.27-alpine` runs as user 101 and listens on **8080**, so the Service must follow.
+
+      When applying `~/web.yaml` prints no Pod Security warning and `curl http://web` works, press Check.
+    pt-BR: |-
+      Este namespace **avisa** sobre o nível `restricted` do Pod Security: aplique de novo o Deployment do `~/web.yaml` e leia os avisos. Semana que vem ele vai **exigir**, e o `web` pararia de subir.
+
+      Mude o `web` para que todo pod atenda ao `restricted` **e** o sistema de arquivos do container seja **só leitura**, enquanto o `curl http://web` continua respondendo:
+
+      - roda sem root, sem escalada de privilégio, com **todas** as capabilities removidas e o perfil seccomp `RuntimeDefault`;
+      - `readOnlyRootFilesystem: true`, com um `emptyDir` onde o servidor precisar gravar;
+      - a imagem `nginx` padrão roda como root e escuta na porta 80. A `nginxinc/nginx-unprivileged:1.27-alpine` roda como o usuário 101 e escuta na **8080**, então o Service precisa acompanhar.
+
+      Quando aplicar o `~/web.yaml` não mostrar nenhum aviso de Pod Security e o `curl http://web` funcionar, clique em Verificar.
+  setup: |-
+    ws <<'SH'
+    cat > web.yaml <<'YAML'
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: web
+    spec:
+      replicas: 2
+      selector: {matchLabels: {app: web}}
+      template:
+        metadata: {labels: {app: web}}
+        spec:
+          containers:
+            - name: nginx
+              image: nginx:1.27-alpine
+              ports: [{containerPort: 80}]
+    ---
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: web
+    spec:
+      selector: {app: web}
+      ports: [{port: 80, targetPort: 80}]
+    YAML
+    kubectl apply -f web.yaml 2>/dev/null
+    SH
+    kubectl rollout status deployment web --timeout=180s
+  checks:
+    - id: restricted
+      title:
+        en: web's pods meet the restricted level
+        pt-BR: os pods do web atendem ao nível restricted
+      script: |-
+        kubectl get deployment web -o json | jq -e '.spec.template.spec as $p
+          | ($p.hostNetwork // false | not) and ($p.hostPID // false | not) and ($p.hostIPC // false | not)
+          and ([$p.volumes[]? | select(has("hostPath"))] == [])
+          and ([$p.initContainers[]?, $p.containers[]?] | all(
+                . as $c
+                | (($c.securityContext.runAsNonRoot // $p.securityContext.runAsNonRoot) == true)
+                  and ($c.securityContext.allowPrivilegeEscalation == false)
+                  and ($c.securityContext.privileged // false | not)
+                  and (($c.securityContext.capabilities.drop // []) | index("ALL") != null)
+                  and ((($c.securityContext.capabilities.add // []) - ["NET_BIND_SERVICE"]) == [])
+                  and (($c.securityContext.seccompProfile.type // $p.securityContext.seccompProfile.type) as $t
+                       | $t == "RuntimeDefault" or $t == "Localhost")))' >/dev/null
+    - id: read-only
+      title:
+        en: the nginx container's file system is read-only
+        pt-BR: o sistema de arquivos do container nginx é só leitura
+      script: |-
+        kubectl get deployment web -o json | jq -e '[.spec.template.spec.containers[].securityContext.readOnlyRootFilesystem] | all(. == true)' >/dev/null
+    - id: serving
+      title:
+        en: both web replicas are Ready and the Service web answers
+        pt-BR: as duas réplicas do web estão Ready e o Service web responde
+      script: |-
+        [ "$(kubectl get deployment web -o jsonpath='{.status.readyReplicas} {.status.updatedReplicas}')" = "2 2" ] &&
+        curl -fsS --max-time 5 "http://web.$NS.svc.cluster.local" | grep -q "Welcome to nginx"
+  solution: |-
+    cat > ~/web.yaml <<'YAML'
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: web
+    spec:
+      replicas: 2
+      selector: {matchLabels: {app: web}}
+      template:
+        metadata: {labels: {app: web}}
+        spec:
+          securityContext:
+            runAsNonRoot: true
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: nginx
+              image: nginxinc/nginx-unprivileged:1.27-alpine
+              ports: [{containerPort: 8080}]
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: [ALL]}
+              volumeMounts:
+                - {name: tmp, mountPath: /tmp}
+          volumes:
+            - name: tmp
+              emptyDir: {}
+    ---
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: web
+    spec:
+      selector: {app: web}
+      ports: [{port: 80, targetPort: 8080}]
+    YAML
+    kubectl apply -f ~/web.yaml
+    kubectl rollout status deployment web --timeout=180s
+    for _ in $(seq 30); do curl -fsS --max-time 3 http://web >/dev/null 2>&1 && break; sleep 2; done

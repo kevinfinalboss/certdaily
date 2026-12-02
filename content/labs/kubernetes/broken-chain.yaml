@@ -1,0 +1,143 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: k8s-broken-chain
+spec:
+  title:
+    en: "Incident: the shop is down"
+    pt-BR: "Incidente: a loja caiu"
+  summary:
+    en: A frontend, a proxy and an API, and three separate faults between them. Follow the request hop by hop until it gets through.
+    pt-BR: Um frontend, um proxy e uma API, e três falhas diferentes entre eles. Siga a requisição salto por salto até ela passar.
+  track: kubernetes
+  unit: troubleshooting
+  concepts: [k8s-debugging, k8s-service, k8s-probes, k8s-configmap]
+  durationMinutes: 30
+  xp: 80
+  instructions:
+    en: |-
+      Customers get errors. The request path is:
+
+      `client → Service frontend → frontend pods (nginx, proxies /api/) → Service api → api pods`
+
+      `curl http://frontend/api/status` should print `api ok`, but it does not, and there is more than one fault on the way. Nobody touched the api pods themselves: they work.
+
+      Use what you learned: pod status and events, endpoints, Service ports, the proxy's configuration in the ConfigMap `frontend-conf`, logs. Fix every fault (a config change only reaches nginx when its pods restart) until both frontend replicas are Ready and the curl answers `api ok`. Then press Check.
+    pt-BR: |-
+      Os clientes estão recebendo erros. O caminho da requisição é:
+
+      `cliente → Service frontend → pods frontend (nginx, faz proxy de /api/) → Service api → pods api`
+
+      O `curl http://frontend/api/status` deveria imprimir `api ok`, mas não imprime, e há mais de uma falha no caminho. Ninguém mexeu nos pods da api em si: eles funcionam.
+
+      Use o que você aprendeu: status e eventos dos pods, endpoints, portas dos Services, a configuração do proxy no ConfigMap `frontend-conf`, logs. Corrija todas as falhas (uma mudança de config só chega no nginx quando os pods dele reiniciam) até as duas réplicas do frontend ficarem Ready e o curl responder `api ok`. Depois clique em Verificar.
+  setup: |-
+    kubectl apply -f - <<'YAML'
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: api-pages
+    data:
+      status: "api ok\n"
+    ---
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: api
+    spec:
+      replicas: 2
+      selector: {matchLabels: {app: api, tier: backend}}
+      template:
+        metadata: {labels: {app: api, tier: backend}}
+        spec:
+          containers:
+            - name: api
+              image: nginx:1.27-alpine
+              ports: [{containerPort: 80}]
+              volumeMounts: [{name: pages, mountPath: /usr/share/nginx/html}]
+          volumes:
+            - name: pages
+              configMap: {name: api-pages}
+    ---
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: api
+    spec:
+      selector: {app: api-v2, tier: backend}
+      ports: [{port: 80, targetPort: 80}]
+    ---
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: frontend-conf
+    data:
+      default.conf: |
+        server {
+          listen 80;
+          location = /healthz { return 200 "ok\n"; }
+          location /api/ {
+            proxy_pass http://api:8000/;
+            proxy_connect_timeout 3s;
+            proxy_read_timeout 5s;
+          }
+          location / { return 200 "shop frontend\n"; }
+        }
+    ---
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: frontend
+    spec:
+      replicas: 2
+      selector: {matchLabels: {app: frontend}}
+      template:
+        metadata: {labels: {app: frontend}}
+        spec:
+          containers:
+            - name: nginx
+              image: nginx:1.27-alpine
+              ports: [{containerPort: 80}]
+              readinessProbe:
+                httpGet: {path: /health, port: 80}
+                periodSeconds: 5
+              volumeMounts: [{name: conf, mountPath: /etc/nginx/conf.d}]
+          volumes:
+            - name: conf
+              configMap: {name: frontend-conf}
+    ---
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: frontend
+    spec:
+      selector: {app: frontend}
+      ports: [{port: 80}]
+    YAML
+    kubectl rollout status deployment api --timeout=180s
+  checks:
+    - id: frontend-ready
+      title:
+        en: both frontend replicas are Ready
+        pt-BR: as duas réplicas do frontend estão Ready
+      script: |-
+        [ "$(kubectl get deployment frontend -o jsonpath='{.status.readyReplicas}')" = 2 ]
+    - id: api-endpoints
+      title:
+        en: the Service api sends traffic to the api pods
+        pt-BR: o Service api manda tráfego para os pods da api
+      script: |-
+        n=$(kubectl get endpointslices -l kubernetes.io/service-name=api -o jsonpath='{range .items[*].endpoints[*]}{.addresses[0]}{"\n"}{end}' | grep -c .)
+        [ "$n" -eq 2 ]
+    - id: end-to-end
+      title:
+        en: http://frontend/api/status answers api ok
+        pt-BR: o http://frontend/api/status responde api ok
+      script: |-
+        [ "$(curl -s --max-time 8 "http://frontend.$NS.svc.cluster.local/api/status")" = "api ok" ]
+  solution: |-
+    kubectl patch service api --type=merge -p '{"spec":{"selector":{"app":"api","tier":"backend"}}}'
+    kubectl get configmap frontend-conf -o json | jq '.data["default.conf"] |= sub("http://api:8000/"; "http://api/")' | kubectl apply -f -
+    kubectl patch deployment frontend --type=json -p '[{"op": "replace", "path": "/spec/template/spec/containers/0/readinessProbe/httpGet/path", "value": "/healthz"}]'
+    kubectl rollout status deployment frontend --timeout=180s
+    for _ in $(seq 30); do [ "$(curl -s --max-time 3 http://frontend/api/status)" = "api ok" ] && break; sleep 2; done

@@ -1,0 +1,126 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: k8s-persistent-notes
+spec:
+  title:
+    en: Stop losing the notes
+    pt-BR: Pare de perder as notas
+  summary:
+    en: An app loses its files on every restart. Fix a claim that never binds and move the data onto it.
+    pt-BR: Um app perde os arquivos a cada restart. Conserte um claim que nunca fica Bound e mova os dados para ele.
+  track: kubernetes
+  unit: storage
+  concepts: [k8s-persistent-volumes, k8s-volumes, k8s-deployment]
+  durationMinutes: 25
+  xp: 60
+  instructions:
+    en: |-
+      The Deployment `notes` serves files from `/usr/share/nginx/html`, but they live in an `emptyDir`, so every new pod starts empty. Someone already created the claim `notes-data` for it, and it has been `Pending` since.
+
+      1. Find out why `notes-data` never binds and fix it. It must stay a **100Mi**, `ReadWriteOnce` claim named `notes-data`. Some fields of a claim cannot change: you may have to recreate it.
+      2. Make `notes` keep its files on `notes-data` instead of the emptyDir. A `ReadWriteOnce` disk cannot be used by the old and the new pod at the same time on every cluster: choose the update strategy that stops the old pod first.
+      3. Prove it: write `keep me` to `/usr/share/nginx/html/hello.txt` in the pod, **delete the pod**, and check that the new pod still serves `http://notes/hello.txt`.
+
+      Then press Check.
+    pt-BR: |-
+      O Deployment `notes` serve arquivos de `/usr/share/nginx/html`, mas eles ficam num `emptyDir`, então todo pod novo começa vazio. Alguém já criou o claim `notes-data` para ele, e ele está `Pending` desde então.
+
+      1. Descubra por que o `notes-data` nunca fica Bound e corrija. Ele precisa continuar sendo um claim de **100Mi**, `ReadWriteOnce`, chamado `notes-data`. Alguns campos de um claim não podem mudar: talvez você precise recriar.
+      2. Faça o `notes` guardar os arquivos no `notes-data` em vez do emptyDir. Um disco `ReadWriteOnce` não pode ser usado pelo pod antigo e pelo novo ao mesmo tempo em todo cluster: escolha a estratégia de atualização que para o pod antigo primeiro.
+      3. Prove: grave `keep me` em `/usr/share/nginx/html/hello.txt` no pod, **apague o pod**, e confira que o pod novo ainda serve `http://notes/hello.txt`.
+
+      Depois clique em Verificar.
+  setup: |-
+    kubectl apply -f - <<'YAML'
+    apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      name: notes-data
+    spec:
+      accessModes: [ReadWriteOnce]
+      storageClassName: fast-ssd
+      resources:
+        requests: {storage: 100Mi}
+    ---
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: notes
+    spec:
+      selector: {matchLabels: {app: notes}}
+      template:
+        metadata: {labels: {app: notes}}
+        spec:
+          containers:
+            - name: nginx
+              image: nginx:1.27-alpine
+              ports: [{containerPort: 80}]
+              volumeMounts: [{name: html, mountPath: /usr/share/nginx/html}]
+          volumes:
+            - name: html
+              emptyDir: {}
+    ---
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: notes
+    spec:
+      selector: {app: notes}
+      ports: [{port: 80}]
+    YAML
+    kubectl rollout status deployment notes --timeout=180s
+  checks:
+    - id: claim
+      title:
+        en: notes-data is a Bound 100Mi ReadWriteOnce claim
+        pt-BR: o notes-data é um claim Bound de 100Mi ReadWriteOnce
+      script: |-
+        kubectl get pvc notes-data -o json | jq -e '.status.phase == "Bound"
+          and .spec.accessModes == ["ReadWriteOnce"]
+          and .spec.resources.requests.storage == "100Mi"' >/dev/null
+    - id: mounted
+      title:
+        en: notes serves its html folder from notes-data and stops the old pod before starting a new one
+        pt-BR: o notes serve a pasta html a partir do notes-data e para o pod antigo antes de subir um novo
+      script: |-
+        kubectl get deployment notes -o json | jq -e '.spec.strategy.type == "Recreate"
+          and (.spec.template.spec as $s
+            | ([$s.volumes[] | select(.persistentVolumeClaim.claimName == "notes-data") | .name] | first) as $v
+            | $v != null
+              and ([$s.containers[0].volumeMounts[]? | select(.name == $v) | .mountPath | rtrimstr("/")] | first) == "/usr/share/nginx/html")' >/dev/null &&
+        [ "$(kubectl get deployment notes -o jsonpath='{.status.readyReplicas}')" = 1 ]
+    - id: survived
+      title:
+        en: hello.txt says keep me, and it was written before the current pod started
+        pt-BR: o hello.txt diz keep me, e foi gravado antes do pod atual subir
+      script: |-
+        [ "$(curl -s --max-time 5 "http://notes.$NS.svc.cluster.local/hello.txt")" = "keep me" ] || { echo "http://notes/hello.txt does not say keep me"; exit 1; }
+        pod=$(kubectl get pods -l app=notes --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}')
+        written=$(kubectl exec "$pod" -- stat -c %Y /usr/share/nginx/html/hello.txt)
+        started=$(date -d "$(kubectl get pod "$pod" -o jsonpath='{.status.startTime}')" +%s)
+        [ "$written" -lt "$started" ] || { echo "hello.txt was written by the current pod; delete the pod to prove the file survives"; exit 1; }
+  solution: |-
+    kubectl delete pvc notes-data --wait=false
+    for _ in $(seq 30); do kubectl get pvc notes-data >/dev/null 2>&1 || break; sleep 1; done
+    kubectl apply -f - <<'YAML'
+    apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      name: notes-data
+    spec:
+      accessModes: [ReadWriteOnce]
+      resources:
+        requests: {storage: 100Mi}
+    YAML
+    kubectl patch deployment notes --type=json -p '[
+      {"op": "replace", "path": "/spec/strategy", "value": {"type": "Recreate"}},
+      {"op": "replace", "path": "/spec/template/spec/volumes/0", "value": {"name": "html", "persistentVolumeClaim": {"claimName": "notes-data"}}}
+    ]'
+    kubectl rollout status deployment notes --timeout=180s
+    pod=$(kubectl get pods -l app=notes --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}')
+    kubectl exec "$pod" -- sh -c 'echo "keep me" > /usr/share/nginx/html/hello.txt'
+    sleep 1
+    kubectl delete pod "$pod"
+    kubectl rollout status deployment notes --timeout=180s
+    for _ in $(seq 30); do [ "$(curl -s --max-time 3 http://notes/hello.txt)" = "keep me" ] && break; sleep 2; done

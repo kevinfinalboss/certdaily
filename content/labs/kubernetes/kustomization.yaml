@@ -5,3 +5,14 @@ resources:
   - kustomize-overlay.yaml
   - argocd-apps.yaml
   - gitops-promote.yaml
+  - init-sidecar.yaml
+  - cronjob.yaml
+  - persistent-notes.yaml
+  - statefulset.yaml
+  - quota-oom.yaml
+  - autoscale.yaml
+  - spread-pdb.yaml
+  - rbac-reporter.yaml
+  - pod-security.yaml
+  - network-policy.yaml
+  - broken-chain.yaml

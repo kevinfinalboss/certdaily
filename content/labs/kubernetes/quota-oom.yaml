@@ -1,0 +1,101 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: k8s-quota-oom
+spec:
+  title:
+    en: Fit the namespace budget
+    pt-BR: Caiba no orçamento do namespace
+  summary:
+    en: One Deployment is missing replicas because of the quota, another crashes because of its memory limit. Size both right.
+    pt-BR: Um Deployment está sem réplicas por causa da quota, outro quebra por causa do limit de memória. Dimensione os dois direito.
+  track: kubernetes
+  unit: resources
+  concepts: [k8s-resources, k8s-pod-lifecycle, k8s-deployment]
+  durationMinutes: 25
+  xp: 60
+  instructions:
+    en: |-
+      Your namespace has a ResourceQuota (`kubectl describe resourcequota`). Two things are wrong:
+
+      1. The Deployment `api` asks for 3 replicas but only 2 ever run. Find the reason, then lower the **CPU request** of its pods so all 3 fit. Measured usage is under 20m, so 100m is plenty. Keep a memory request and a memory limit. (Its rollout uses `maxSurge: 0`: with the quota full, a rollout cannot add a pod before removing one.)
+      2. The Deployment `worker` keeps restarting. Find out how it dies, and give it a memory limit that lets it run. It needs about 100 MiB; do not go above **256Mi**, the quota is shared.
+
+      When `api` shows `3/3` and `worker` runs without restarting, press Check.
+    pt-BR: |-
+      O seu namespace tem uma ResourceQuota (`kubectl describe resourcequota`). Duas coisas estão erradas:
+
+      1. O Deployment `api` pede 3 réplicas, mas só 2 rodam. Descubra o motivo, e depois diminua o **request de CPU** dos pods para as 3 caberem. O uso medido fica abaixo de 20m, então 100m sobra. Mantenha um request e um limit de memória. (O rollout dele usa `maxSurge: 0`: com a quota cheia, um rollout não consegue adicionar um pod antes de tirar um.)
+      2. O Deployment `worker` vive reiniciando. Descubra como ele morre, e dê a ele um limit de memória que deixe ele rodar. Ele precisa de uns 100 MiB; não passe de **256Mi**, a quota é compartilhada.
+
+      Quando o `api` mostrar `3/3` e o `worker` rodar sem reiniciar, clique em Verificar.
+  setup: |-
+    # The worker first: the api must find the quota already partly used, so that
+    # exactly two of its three replicas fit.
+    kubectl apply -f - <<'YAML'
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: worker
+    spec:
+      strategy: {type: Recreate}
+      selector: {matchLabels: {app: worker}}
+      template:
+        metadata: {labels: {app: worker}}
+        spec:
+          containers:
+            - name: worker
+              image: busybox:1.37
+              command: ["sh", "-c", "echo loading catalog; catalog=$(head -c 40000000 /dev/zero | tr '\\0' a); echo catalog loaded; while true; do sleep 3600; done"]
+              resources:
+                requests: {cpu: 50m, memory: 32Mi}
+                limits: {memory: 32Mi}
+    YAML
+    for _ in $(seq 60); do [ -n "$(kubectl get pods -l app=worker -o name)" ] && break; sleep 1; done
+    kubectl apply -f - <<'YAML'
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: api
+    spec:
+      replicas: 3
+      # The quota has no room for an extra pod during a rollout: replace one at a time.
+      strategy: {rollingUpdate: {maxSurge: 0, maxUnavailable: 1}}
+      selector: {matchLabels: {app: api}}
+      template:
+        metadata: {labels: {app: api}}
+        spec:
+          containers:
+            - name: api
+              image: nginx:1.27-alpine
+              resources:
+                requests: {cpu: 150m, memory: 32Mi}
+                limits: {memory: 64Mi}
+    YAML
+    for _ in $(seq 60); do [ "$(kubectl get deployment api -o jsonpath='{.status.readyReplicas}')" = 2 ] && break; sleep 2; done
+  checks:
+    - id: api
+      title:
+        en: api runs 3 of 3 replicas, with CPU and memory requests and a memory limit
+        pt-BR: o api roda 3 de 3 réplicas, com requests de CPU e memória e um limit de memória
+      script: |-
+        [ "$(kubectl get deployment api -o jsonpath='{.status.readyReplicas}')" = 3 ] &&
+        kubectl get deployment api -o json | jq -e '.spec.template.spec.containers[0].resources as $r
+          | $r.requests.cpu != null and $r.requests.memory != null and $r.limits.memory != null' >/dev/null
+    - id: worker
+      title:
+        en: worker runs without restarting, with a memory limit of at most 256Mi
+        pt-BR: o worker roda sem reiniciar, com um limit de memória de no máximo 256Mi
+      script: |-
+        limit=$(kubectl get deployment worker -o jsonpath='{.spec.template.spec.containers[0].resources.limits.memory}')
+        case "$limit" in *Mi) n=${limit%Mi};; *Gi) n=$(( ${limit%Gi} * 1024 ));; *) echo "set the limit in Mi, such as 128Mi (got ${limit:-none})"; exit 1;; esac
+        [ "$n" -le 256 ] || { echo "the limit $limit is above 256Mi"; exit 1; }
+        pod=$(kubectl get pods -l app=worker --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}')
+        [ -n "$pod" ] && [ "$(kubectl get pod "$pod" -o jsonpath='{.status.containerStatuses[0].ready} {.status.containerStatuses[0].restartCount}')" = "true 0" ] &&
+        kubectl logs "$pod" | grep -q "catalog loaded"
+  solution: |-
+    kubectl patch deployment api --type=json -p '[{"op": "replace", "path": "/spec/template/spec/containers/0/resources/requests/cpu", "value": "100m"}]'
+    kubectl patch deployment worker --type=json -p '[{"op": "replace", "path": "/spec/template/spec/containers/0/resources", "value": {"requests": {"cpu": "50m", "memory": "128Mi"}, "limits": {"memory": "192Mi"}}}]'
+    kubectl rollout status deployment api --timeout=180s
+    kubectl rollout status deployment worker --timeout=180s
+    for _ in $(seq 30); do kubectl logs deploy/worker 2>/dev/null | grep -q "catalog loaded" && break; sleep 2; done

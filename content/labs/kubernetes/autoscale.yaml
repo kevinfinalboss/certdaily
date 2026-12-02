@@ -1,0 +1,126 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: k8s-autoscale
+spec:
+  title:
+    en: Make the autoscaler scale
+    pt-BR: Faça o autoscaler escalar
+  summary:
+    en: Fix a HorizontalPodAutoscaler that points at nothing, then put load on the app and watch it add replicas.
+    pt-BR: Conserte um HorizontalPodAutoscaler que aponta para o nada, e depois coloque carga no app e veja ele adicionar réplicas.
+  track: kubernetes
+  unit: resources
+  concepts: [k8s-autoscaling, k8s-resources, k8s-service]
+  durationMinutes: 25
+  xp: 60
+  instructions:
+    en: |-
+      The Deployment `api` runs one replica behind the Service `api`. Each request to `/cgi-bin/work` burns some CPU. The HPA `api` was supposed to scale it, but it never has: run `kubectl describe hpa api`.
+
+      1. Fix the HPA so it scales the Deployment `api` between **1 and 4** replicas at **50%** CPU utilization. 4 is the most the namespace quota can hold.
+      2. Put load on it from a pod in the namespace, for example:
+
+         `kubectl run load --image=busybox:1.37 -- sh -c 'while true; do wget -q -O- http://api/cgi-bin/work; done'`
+
+      3. Watch `kubectl get hpa api -w`. Metrics take about a minute to show up. When the HPA has added replicas, delete the load pod and press Check.
+    pt-BR: |-
+      O Deployment `api` roda uma réplica atrás do Service `api`. Cada requisição para `/cgi-bin/work` queima um pouco de CPU. O HPA `api` deveria escalar ele, mas nunca escalou: rode `kubectl describe hpa api`.
+
+      1. Conserte o HPA para escalar o Deployment `api` entre **1 e 4** réplicas com **50%** de utilização de CPU. 4 é o máximo que a quota do namespace aguenta.
+      2. Coloque carga nele a partir de um pod no namespace, por exemplo:
+
+         `kubectl run load --image=busybox:1.37 -- sh -c 'while true; do wget -q -O- http://api/cgi-bin/work; done'`
+
+      3. Acompanhe com `kubectl get hpa api -w`. As métricas levam mais ou menos um minuto para aparecer. Quando o HPA tiver adicionado réplicas, apague o pod de carga e clique em Verificar.
+  setup: |-
+    kubectl apply -f - <<'YAML'
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: api-cgi
+    data:
+      work: |
+        #!/bin/sh
+        echo "Content-Type: text/plain"
+        echo
+        i=0
+        while [ $i -lt 30000 ]; do i=$((i + 1)); done
+        echo "work done"
+    ---
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: api
+    spec:
+      replicas: 1
+      selector: {matchLabels: {app: api}}
+      template:
+        metadata: {labels: {app: api}}
+        spec:
+          containers:
+            - name: api
+              image: busybox:1.37
+              command: ["httpd", "-f", "-p", "80", "-h", "/www"]
+              ports: [{containerPort: 80}]
+              resources:
+                requests: {cpu: 50m, memory: 32Mi}
+                limits: {cpu: 200m, memory: 64Mi}
+              volumeMounts: [{name: cgi, mountPath: /www/cgi-bin}]
+          volumes:
+            - name: cgi
+              configMap: {name: api-cgi, defaultMode: 0755}
+    ---
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: api
+    spec:
+      selector: {app: api}
+      ports: [{port: 80}]
+    ---
+    apiVersion: autoscaling/v2
+    kind: HorizontalPodAutoscaler
+    metadata:
+      name: api
+    spec:
+      scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: api-server}
+      minReplicas: 1
+      maxReplicas: 20
+      metrics:
+        - type: Resource
+          resource: {name: cpu, target: {type: Utilization, averageUtilization: 50}}
+    YAML
+    kubectl rollout status deployment api --timeout=180s
+  checks:
+    - id: target
+      title:
+        en: the HPA api scales the Deployment api between 1 and 4 replicas at 50% CPU
+        pt-BR: o HPA api escala o Deployment api entre 1 e 4 réplicas com 50% de CPU
+      script: |-
+        kubectl get hpa api -o json | jq -e '.spec.scaleTargetRef.kind == "Deployment" and .spec.scaleTargetRef.name == "api"
+          and (.spec.minReplicas // 1) == 1 and .spec.maxReplicas == 4
+          and ([.spec.metrics[] | select(.type == "Resource" and .resource.name == "cpu") | .resource.target.averageUtilization] == [50])' >/dev/null
+    - id: metrics
+      title:
+        en: the HPA reads CPU metrics from the pods
+        pt-BR: o HPA lê as métricas de CPU dos pods
+      script: |-
+        kubectl get hpa api -o json | jq -e '[.status.conditions[] | select(.type == "AbleToScale" or .type == "ScalingActive") | .status] == ["True", "True"]' >/dev/null
+    - id: scaled
+      title:
+        en: the HPA added replicas under load
+        pt-BR: o HPA adicionou réplicas sob carga
+      script: |-
+        kubectl get hpa api -o json | jq -e '.status.lastScaleTime != null' >/dev/null ||
+          { echo "the HPA has not scaled yet: keep the load running and watch kubectl get hpa api -w"; exit 1; }
+        kubectl get events --field-selector involvedObject.kind=HorizontalPodAutoscaler,involvedObject.name=api,reason=SuccessfulRescale -o jsonpath='{range .items[*]}{.message}{"\n"}{end}' |
+          grep -Eq "New size: [2-4]; reason: cpu resource utilization .*above target"
+  solution: |-
+    kubectl patch hpa api --type=merge -p '{"spec":{"scaleTargetRef":{"apiVersion":"apps/v1","kind":"Deployment","name":"api"},"minReplicas":1,"maxReplicas":4}}'
+    kubectl run load --image=busybox:1.37 -- sh -c 'while true; do wget -q -O- http://api/cgi-bin/work; done' >/dev/null
+    for _ in $(seq 90); do
+      kubectl get events --field-selector involvedObject.kind=HorizontalPodAutoscaler,involvedObject.name=api,reason=SuccessfulRescale -o jsonpath='{.items[*].message}' 2>/dev/null | grep -q "above target" && break
+      sleep 4
+    done
+    kubectl delete pod load --wait=false

@@ -1,0 +1,56 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Track
+metadata:
+  name: git
+spec:
+  title:
+    en: Git
+    pt-BR: Git
+  description:
+    en: Version your work, branch and merge without fear, collaborate through remotes and rescue anything you thought was lost.
+    pt-BR: Versione seu trabalho, crie branches e faça merge sem medo, colabore por remotos e resgate o que achou que tinha perdido.
+  level: beginner
+  locales: [en, pt-BR]
+  units:
+    - id: basics
+      title:
+        en: Commits
+        pt-BR: Commits
+      description:
+        en: Create a repository, stage changes, commit and read the history.
+        pt-BR: Criar um repositório, preparar mudanças, commitar e ler o histórico.
+    - id: branches
+      title:
+        en: Branches and merges
+        pt-BR: Branches e merges
+      description:
+        en: Work in parallel on branches, merge them and resolve conflicts.
+        pt-BR: Trabalhar em paralelo em branches, juntar e resolver conflitos.
+    - id: remotes
+      title:
+        en: Remotes
+        pt-BR: Remotos
+      description:
+        en: Clone, fetch, pull and push to share work with your team.
+        pt-BR: Clonar, buscar, puxar e enviar para dividir o trabalho com o time.
+    - id: history
+      title:
+        en: Rewriting history
+        pt-BR: Reescrevendo o histórico
+      description:
+        en: Amend, reset, revert and rebase, and know which ones are safe after pushing.
+        pt-BR: Amend, reset, revert e rebase, e saber quais são seguros depois do push.
+    - id: rescue
+      title:
+        en: Rescue tools
+        pt-BR: Ferramentas de resgate
+      description:
+        en: Stash work in progress, recover lost commits and hunt down the commit that broke things.
+        pt-BR: Guardar trabalho em andamento, recuperar commits perdidos e caçar o commit que quebrou tudo.
+    - id: teamwork
+      title:
+        en: Working in a team
+        pt-BR: Trabalho em time
+      description:
+        en: Pull requests, branching workflows, commit conventions, tags and releases.
+        pt-BR: Pull requests, fluxos de branches, convenções de commit, tags e releases.

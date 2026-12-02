@@ -1,0 +1,142 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: git-basics
+spec:
+  trackRef:
+    name: git
+  unit: basics
+  order: 1
+  readingMinutes: 5
+  title:
+    en: Repositories, staging and commits
+    pt-BR: Repositórios, staging e commits
+  summary:
+    en: The three places a change lives in, and the commands that move it between them.
+    pt-BR: Os três lugares onde uma mudança mora, e os comandos que a levam de um para outro.
+  related: [git-history, git-ignore, git-undo]
+  body:
+    en: |
+      ## What Git keeps
+
+      A **repository** is a folder whose history Git tracks. That history lives in the hidden `.git` folder next to your files. Delete `.git` and the folder is just files again.
+
+      ```bash
+      git init            # turn the current folder into a repository
+      git clone <url>     # copy an existing repository, history included
+      ```
+
+      ## Three places
+
+      A change moves through three places before it is part of history:
+
+      | Place | What it is | Command that moves it on |
+      |---|---|---|
+      | **working tree** | the files you edit | `git add` |
+      | **staging area** (index) | what the next commit will hold | `git commit` |
+      | **repository** | commits, kept forever | |
+
+      The staging area lets you commit part of your work: fix two bugs, stage one, commit it, then stage and commit the other.
+
+      ```bash
+      git status                 # what changed, what is staged
+      git add app.py             # stage one file
+      git add .                  # stage everything under this folder
+      git add -p                 # pick hunks one by one
+      git commit -m "Fix login timeout"
+      ```
+
+      ## What a commit is
+
+      A **commit** is a snapshot of every tracked file, plus an author, a date, a message and a pointer to its parent commit. Each one is named by a hash such as `3f9a1c2`, computed from its contents, so a commit can never change without getting a new name.
+
+      ## Who you are
+
+      Git writes your name and email into every commit. Set them once per machine:
+
+      ```bash
+      git config --global user.name "Ana Souza"
+      git config --global user.email "ana@example.com"
+      ```
+
+      ## Reading git status
+
+      ```text
+      On branch main
+      Changes to be committed:        <- staged, goes into the next commit
+              modified:   app.py
+      Changes not staged for commit:  <- edited, not staged
+              modified:   README.md
+      Untracked files:                <- Git has never seen these
+              notes.txt
+      ```
+
+      `git status -s` prints the short form: `M ` staged, ` M` not staged, `??` untracked.
+
+      ## Good commit messages
+
+      - One change per commit, so it can be reviewed and reverted alone.
+      - A short summary line in the imperative: `Add retry to payment client`, not `added stuff`.
+      - A blank line and a body when the *why* is not obvious.
+    pt-BR: |
+      ## O que o Git guarda
+
+      Um **repositório** é uma pasta cujo histórico o Git acompanha. Esse histórico fica na pasta oculta `.git`, junto dos seus arquivos. Apague o `.git` e a pasta volta a ser só arquivos.
+
+      ```bash
+      git init            # transforma a pasta atual num repositório
+      git clone <url>     # copia um repositório existente, com o histórico
+      ```
+
+      ## Três lugares
+
+      Uma mudança passa por três lugares antes de entrar no histórico:
+
+      | Lugar | O que é | Comando que leva adiante |
+      |---|---|---|
+      | **working tree** (área de trabalho) | os arquivos que você edita | `git add` |
+      | **staging area** (index) | o que o próximo commit vai ter | `git commit` |
+      | **repositório** | os commits, guardados para sempre | |
+
+      A staging area deixa você commitar parte do trabalho: corrija dois bugs, prepare um, commite, depois prepare e commite o outro.
+
+      ```bash
+      git status                 # o que mudou, o que está preparado
+      git add app.py             # prepara um arquivo
+      git add .                  # prepara tudo abaixo desta pasta
+      git add -p                 # escolhe os trechos um a um
+      git commit -m "Fix login timeout"
+      ```
+
+      ## O que é um commit
+
+      Um **commit** é uma foto de todos os arquivos acompanhados, mais autor, data, mensagem e um ponteiro para o commit pai. Cada um tem um nome, um hash como `3f9a1c2`, calculado a partir do conteúdo. Por isso um commit nunca muda sem ganhar um nome novo.
+
+      ## Quem é você
+
+      O Git grava seu nome e email em todo commit. Configure uma vez por máquina:
+
+      ```bash
+      git config --global user.name "Ana Souza"
+      git config --global user.email "ana@exemplo.com"
+      ```
+
+      ## Lendo o git status
+
+      ```text
+      On branch main
+      Changes to be committed:        <- preparado, vai no próximo commit
+              modified:   app.py
+      Changes not staged for commit:  <- editado, não preparado
+              modified:   README.md
+      Untracked files:                <- o Git nunca viu esses
+              notes.txt
+      ```
+
+      O `git status -s` mostra a forma curta: `M ` preparado, ` M` não preparado, `??` não acompanhado.
+
+      ## Boas mensagens de commit
+
+      - Uma mudança por commit, para poder revisar e reverter sozinha.
+      - Uma linha curta de resumo no imperativo: `Add retry to payment client`, e não `mexi em umas coisas`.
+      - Uma linha em branco e um corpo quando o *porquê* não é óbvio.

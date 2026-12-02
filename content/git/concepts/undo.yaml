@@ -1,0 +1,140 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: git-undo
+spec:
+  trackRef:
+    name: git
+  unit: history
+  order: 1
+  readingMinutes: 6
+  title:
+    en: Undoing things
+    pt-BR: Desfazendo coisas
+  summary:
+    en: restore, amend, reset and revert, and which ones are safe after a push.
+    pt-BR: restore, amend, reset e revert, e quais são seguros depois de um push.
+  related: [git-basics, git-reflog, git-rebase]
+  body:
+    en: |
+      ## Pick the tool by where the mistake is
+
+      | The mistake is in | Use |
+      |---|---|
+      | a file you edited, not staged | `git restore <file>` |
+      | the staging area | `git restore --staged <file>` |
+      | the last commit, not pushed | `git commit --amend` |
+      | local commits, not pushed | `git reset` |
+      | commits already pushed | `git revert` |
+
+      ## restore: files
+
+      ```bash
+      git restore app.py             # throw away edits: back to the staged version
+      git restore --staged app.py    # unstage, keeping the edits
+      git restore --source=HEAD~2 app.py   # bring back the version from 2 commits ago
+      ```
+
+      `git restore` without `--staged` **destroys** uncommitted edits. There is no undo for that.
+
+      ## amend: the last commit
+
+      ```bash
+      git commit --amend -m "Better message"   # fix the message
+      git add forgotten.py
+      git commit --amend --no-edit             # add a forgotten file
+      ```
+
+      Amend creates a **new** commit that replaces the last one. Fine on your machine, but if the old one was already pushed you now have diverged from the remote.
+
+      ## reset: move the branch back
+
+      `git reset <commit>` moves the current branch to `<commit>`. The commits after it leave the branch. The mode decides what happens to their changes:
+
+      | Mode | Branch | Staging | Working tree |
+      |---|---|---|---|
+      | `--soft` | moves | keeps the changes, staged | untouched |
+      | `--mixed` (default) | moves | reset | keeps the changes, unstaged |
+      | `--hard` | moves | reset | **changes are gone** |
+
+      ```bash
+      git reset --soft HEAD~1    # undo the last commit, keep it staged to redo it
+      git reset HEAD~3           # undo 3 commits, keep their edits in the files
+      git reset --hard origin/main   # make my branch exactly like the remote
+      ```
+
+      ## revert: undo in public
+
+      `git revert <commit>` creates a **new** commit that applies the opposite of `<commit>`. History only grows, so it is safe on shared branches:
+
+      ```bash
+      git revert 3f9a1c2
+      git push
+      ```
+
+      ## The rule
+
+      **Never rewrite commits others already have** (amend, reset, rebase on a pushed shared branch). Rewriting pushed history forces everyone else to repair their copy. Use `revert` instead.
+
+      Lost something with `reset --hard`? Commits are not deleted at once: `git reflog` still knows them.
+    pt-BR: |
+      ## Escolha a ferramenta pelo lugar do erro
+
+      | O erro está em | Use |
+      |---|---|
+      | um arquivo editado, não preparado | `git restore <arquivo>` |
+      | na staging area | `git restore --staged <arquivo>` |
+      | no último commit, sem push | `git commit --amend` |
+      | em commits locais, sem push | `git reset` |
+      | em commits que já foram para o remoto | `git revert` |
+
+      ## restore: arquivos
+
+      ```bash
+      git restore app.py             # joga fora as edições: volta à versão preparada
+      git restore --staged app.py    # tira da staging, mantendo as edições
+      git restore --source=HEAD~2 app.py   # traz de volta a versão de 2 commits atrás
+      ```
+
+      O `git restore` sem `--staged` **destrói** edições não commitadas. Não tem como desfazer.
+
+      ## amend: o último commit
+
+      ```bash
+      git commit --amend -m "Mensagem melhor"   # corrige a mensagem
+      git add esquecido.py
+      git commit --amend --no-edit             # inclui um arquivo esquecido
+      ```
+
+      O amend cria um commit **novo** que substitui o último. Na sua máquina tudo bem, mas se o antigo já tinha ido para o remoto, agora você divergiu dele.
+
+      ## reset: voltar o branch
+
+      `git reset <commit>` move o branch atual para `<commit>`. Os commits depois dele saem do branch. O modo decide o que acontece com as mudanças deles:
+
+      | Modo | Branch | Staging | Área de trabalho |
+      |---|---|---|---|
+      | `--soft` | move | mantém as mudanças, preparadas | intacta |
+      | `--mixed` (padrão) | move | zera | mantém as mudanças, não preparadas |
+      | `--hard` | move | zera | **as mudanças somem** |
+
+      ```bash
+      git reset --soft HEAD~1    # desfaz o último commit, mantendo preparado para refazer
+      git reset HEAD~3           # desfaz 3 commits, mantendo as edições nos arquivos
+      git reset --hard origin/main   # deixa meu branch igualzinho ao remoto
+      ```
+
+      ## revert: desfazer em público
+
+      `git revert <commit>` cria um commit **novo** que aplica o contrário de `<commit>`. O histórico só cresce, então é seguro em branches compartilhados:
+
+      ```bash
+      git revert 3f9a1c2
+      git push
+      ```
+
+      ## A regra
+
+      **Nunca reescreva commits que outras pessoas já têm** (amend, reset, rebase num branch compartilhado que já foi para o remoto). Reescrever histórico publicado obriga todo mundo a consertar a própria cópia. Use `revert`.
+
+      Perdeu algo com `reset --hard`? Os commits não são apagados na hora: o `git reflog` ainda conhece eles.

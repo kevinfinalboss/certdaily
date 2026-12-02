@@ -1,0 +1,80 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: git-stash
+spec:
+  trackRef:
+    name: git
+  unit: rescue
+  order: 1
+  readingMinutes: 3
+  title:
+    en: Stash
+    pt-BR: Stash
+  summary:
+    en: Put unfinished work aside to switch tasks, and bring it back later.
+    pt-BR: Guardar trabalho pela metade para trocar de tarefa, e trazer de volta depois.
+  related: [git-branches, git-undo]
+  body:
+    en: |
+      ## When to stash
+
+      You are halfway through a feature and a bug in production needs fixing **now**. Your edits are not ready to commit, and `git switch` refuses because they would be overwritten. Stash them:
+
+      ```bash
+      git stash push -m "half of the search page"   # saves edits and cleans the working tree
+      git switch -c fix/prod-crash main
+      # ...fix, commit, push...
+      git switch feat/search
+      git stash pop                                 # edits are back
+      ```
+
+      ## Commands
+
+      ```bash
+      git stash                 # stash tracked changes (staged and unstaged)
+      git stash -u              # include untracked files too
+      git stash list            # stash@{0}, stash@{1}, ... newest first
+      git stash show -p stash@{1}   # see what is inside
+      git stash pop             # apply the newest and remove it from the list
+      git stash apply stash@{1} # apply, but keep it in the list
+      git stash drop stash@{1}  # delete one
+      git stash branch fix-it   # new branch from where the stash was made, with it applied
+      ```
+
+      ## Things to know
+
+      - Plain `git stash` leaves **untracked** (new) files behind. Use `-u`.
+      - `pop` can conflict like a merge. If it does, the stash stays in the list until you resolve and `git stash drop`.
+      - Stashes are local and easy to forget. For anything longer than a quick interruption, a WIP commit on a branch is safer.
+    pt-BR: |
+      ## Quando usar stash
+
+      Você está no meio de uma feature e um bug em produção precisa ser corrigido **agora**. Suas edições não estão prontas para commit, e o `git switch` se recusa porque elas seriam sobrescritas. Guarde no stash:
+
+      ```bash
+      git stash push -m "metade da página de busca"   # guarda as edições e limpa a área de trabalho
+      git switch -c fix/prod-crash main
+      # ...corrige, commita, envia...
+      git switch feat/search
+      git stash pop                                   # as edições voltaram
+      ```
+
+      ## Comandos
+
+      ```bash
+      git stash                 # guarda as mudanças acompanhadas (preparadas ou não)
+      git stash -u              # inclui os arquivos não acompanhados também
+      git stash list            # stash@{0}, stash@{1}, ... o mais novo primeiro
+      git stash show -p stash@{1}   # ver o que tem dentro
+      git stash pop             # aplica o mais novo e tira da lista
+      git stash apply stash@{1} # aplica, mas mantém na lista
+      git stash drop stash@{1}  # apaga um
+      git stash branch fix-it   # branch novo a partir de onde o stash foi feito, já aplicado
+      ```
+
+      ## Bom saber
+
+      - O `git stash` puro deixa para trás os arquivos **não acompanhados** (novos). Use `-u`.
+      - O `pop` pode conflitar como um merge. Se acontecer, o stash fica na lista até você resolver e fazer `git stash drop`.
+      - Stashes são locais e fáceis de esquecer. Para algo maior que uma interrupção rápida, um commit WIP num branch é mais seguro.

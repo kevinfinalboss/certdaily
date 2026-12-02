@@ -1,0 +1,114 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: git-ignore
+spec:
+  trackRef:
+    name: git
+  unit: basics
+  order: 3
+  readingMinutes: 3
+  title:
+    en: .gitignore
+    pt-BR: .gitignore
+  summary:
+    en: Keep dependencies, build output and secrets out of the repository.
+    pt-BR: Manter dependências, artefatos de build e segredos fora do repositório.
+  related: [git-basics, git-undo]
+  body:
+    en: |
+      ## What not to commit
+
+      - Things you can rebuild: `node_modules/`, `dist/`, `*.pyc`, `target/`.
+      - Things specific to your machine: `.idea/`, `.vscode/`, `.DS_Store`.
+      - **Secrets**: `.env`, keys, tokens. Once pushed, assume they leaked and rotate them.
+
+      ## The file
+
+      List patterns in `.gitignore` at the root of the repository, one per line, and commit it so the whole team shares it:
+
+      ```gitignore
+      # dependencies
+      node_modules/
+      # build output
+      dist/
+      *.log
+      # secrets, but keep the example
+      .env
+      !.env.example
+      ```
+
+      | Pattern | Matches |
+      |---|---|
+      | `*.log` | any file ending in .log, in any folder |
+      | `dist/` | a folder named dist, anywhere |
+      | `/dist` | only dist at the root |
+      | `!keep.log` | do track this one, even if a pattern above ignores it |
+      | `**/tmp` | tmp at any depth |
+
+      ## Already tracked?
+
+      `.gitignore` only affects **untracked** files. If a file is already committed, ignoring it does nothing: remove it from the index first, keeping it on disk:
+
+      ```bash
+      git rm --cached .env
+      echo ".env" >> .gitignore
+      git commit -m "Stop tracking .env"
+      ```
+
+      The file is still in older commits. If it held a secret, rotate the secret.
+
+      ## Why is this ignored?
+
+      ```bash
+      git check-ignore -v dist/app.js   # prints the file and line of the rule
+      git status --ignored              # list ignored files too
+      ```
+    pt-BR: |
+      ## O que não commitar
+
+      - O que dá para gerar de novo: `node_modules/`, `dist/`, `*.pyc`, `target/`.
+      - O que é da sua máquina: `.idea/`, `.vscode/`, `.DS_Store`.
+      - **Segredos**: `.env`, chaves, tokens. Depois do push, considere que vazaram e troque.
+
+      ## O arquivo
+
+      Liste os padrões no `.gitignore` na raiz do repositório, um por linha, e commite para o time todo usar o mesmo:
+
+      ```gitignore
+      # dependências
+      node_modules/
+      # saída do build
+      dist/
+      *.log
+      # segredos, mas mantendo o exemplo
+      .env
+      !.env.example
+      ```
+
+      | Padrão | Pega |
+      |---|---|
+      | `*.log` | qualquer arquivo terminado em .log, em qualquer pasta |
+      | `dist/` | uma pasta chamada dist, em qualquer lugar |
+      | `/dist` | só a dist da raiz |
+      | `!keep.log` | acompanhe este, mesmo que um padrão acima o ignore |
+      | `**/tmp` | tmp em qualquer profundidade |
+
+      ## Já estava acompanhado?
+
+      O `.gitignore` só vale para arquivos **não acompanhados**. Se o arquivo já foi commitado, ignorar não faz nada: tire-o do index antes, mantendo no disco:
+
+      ```bash
+      git rm --cached .env
+      echo ".env" >> .gitignore
+      git commit -m "Stop tracking .env"
+      ```
+
+      O arquivo continua nos commits antigos. Se tinha um segredo, troque o segredo.
+
+      ## Por que isto está ignorado?
+
+      ```bash
+      git check-ignore -v dist/app.js   # mostra o arquivo e a linha da regra
+      git status --ignored              # lista os ignorados também
+      ```

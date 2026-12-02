@@ -1,0 +1,102 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: git-reflog
+spec:
+  trackRef:
+    name: git
+  unit: rescue
+  order: 2
+  readingMinutes: 4
+  title:
+    en: Reflog and lost commits
+    pt-BR: Reflog e commits perdidos
+  summary:
+    en: Git remembers every place HEAD has been. Use it to bring back what a reset or a deleted branch took.
+    pt-BR: O Git lembra todo lugar por onde o HEAD passou. Use isso para trazer de volta o que um reset ou um branch apagado levou.
+  related: [git-undo, git-branches, git-stash]
+  body:
+    en: |
+      ## Commits are hard to lose
+
+      `git reset --hard`, a deleted branch or a bad rebase make commits disappear from `git log`, but not from the repository. A commit without a branch is only removed by garbage collection, by default after **30 days** or more.
+
+      ## git reflog
+
+      The **reflog** is a local diary of every move of HEAD: commits, checkouts, resets, merges, rebases.
+
+      ```text
+      $ git reflog
+      a1b2c3d HEAD@{0}: reset: moving to HEAD~2
+      9f8e7d6 HEAD@{1}: commit: Add payment retry
+      5c4b3a2 HEAD@{2}: commit: Add payment client
+      e1f2a3b HEAD@{3}: checkout: moving from main to feat/payments
+      ```
+
+      `HEAD@{1}` is where HEAD was one move ago. Here, `9f8e7d6` is the commit the reset threw away.
+
+      ## Getting it back
+
+      ```bash
+      git branch rescue 9f8e7d6        # give the lost commit a name again
+      git reset --hard HEAD@{1}        # or move the current branch back to it
+      git cherry-pick 9f8e7d6          # or copy just that commit onto your branch
+      ```
+
+      ## A deleted branch
+
+      `git branch -D feat/payments` prints the hash it pointed to:
+
+      ```text
+      Deleted branch feat/payments (was 9f8e7d6).
+      ```
+
+      `git branch feat/payments 9f8e7d6` brings it back. Missed the message? Look for `checkout: moving from feat/payments` in the reflog.
+
+      ## Limits
+
+      - The reflog is **local**: a fresh clone does not have yours.
+      - It only knows commits. Edits that were never committed or stashed and were lost to `git restore` or `reset --hard` are gone for good.
+      - `git reflog show feat/payments` shows the diary of one branch.
+    pt-BR: |
+      ## É difícil perder um commit
+
+      `git reset --hard`, um branch apagado ou um rebase errado fazem commits sumirem do `git log`, mas não do repositório. Um commit sem branch só é removido pela coleta de lixo, por padrão depois de **30 dias** ou mais.
+
+      ## git reflog
+
+      O **reflog** é um diário local de cada movimento do HEAD: commits, checkouts, resets, merges, rebases.
+
+      ```text
+      $ git reflog
+      a1b2c3d HEAD@{0}: reset: moving to HEAD~2
+      9f8e7d6 HEAD@{1}: commit: Add payment retry
+      5c4b3a2 HEAD@{2}: commit: Add payment client
+      e1f2a3b HEAD@{3}: checkout: moving from main to feat/payments
+      ```
+
+      `HEAD@{1}` é onde o HEAD estava um movimento atrás. Aqui, `9f8e7d6` é o commit que o reset jogou fora.
+
+      ## Trazendo de volta
+
+      ```bash
+      git branch resgate 9f8e7d6       # dá um nome de novo ao commit perdido
+      git reset --hard HEAD@{1}        # ou volta o branch atual para ele
+      git cherry-pick 9f8e7d6          # ou copia só aquele commit para o seu branch
+      ```
+
+      ## Um branch apagado
+
+      O `git branch -D feat/payments` imprime o hash para onde ele apontava:
+
+      ```text
+      Deleted branch feat/payments (was 9f8e7d6).
+      ```
+
+      `git branch feat/payments 9f8e7d6` traz de volta. Perdeu a mensagem? Procure `checkout: moving from feat/payments` no reflog.
+
+      ## Limites
+
+      - O reflog é **local**: um clone novo não tem o seu.
+      - Ele só conhece commits. Edições que nunca foram commitadas nem guardadas no stash e se perderam num `git restore` ou `reset --hard` se foram de vez.
+      - `git reflog show feat/payments` mostra o diário de um branch só.

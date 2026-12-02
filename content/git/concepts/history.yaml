@@ -1,0 +1,114 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: git-history
+spec:
+  trackRef:
+    name: git
+  unit: basics
+  order: 2
+  readingMinutes: 4
+  title:
+    en: Reading history and diffs
+    pt-BR: Lendo o histórico e os diffs
+  summary:
+    en: Find what changed, when, by whom and why with log, diff, show and blame.
+    pt-BR: Descobrir o que mudou, quando, por quem e por quê com log, diff, show e blame.
+  related: [git-basics, git-bisect]
+  body:
+    en: |
+      ## git log
+
+      ```bash
+      git log                        # full history of the current branch
+      git log --oneline              # one line per commit
+      git log --oneline --graph --all   # every branch, drawn as a graph
+      git log -5                     # the last 5 commits
+      git log -- app.py              # only commits that touched app.py
+      git log --author=ana           # only Ana's commits
+      git log --since="2 weeks ago"
+      git log --grep="timeout"       # messages that mention timeout
+      git log -S "MAX_RETRIES"       # commits that added or removed that text
+      ```
+
+      ## git diff
+
+      `git diff` compares two of the three places, or two commits:
+
+      ```bash
+      git diff                 # working tree vs staging: what you have not staged
+      git diff --staged        # staging vs last commit: what the next commit holds
+      git diff main..feature   # between two branches
+      git diff HEAD~3 -- app.py   # app.py now vs 3 commits ago
+      git diff --stat          # only file names and line counts
+      ```
+
+      Lines starting with `-` were removed and lines with `+` were added.
+
+      ## Naming commits
+
+      | Name | Means |
+      |---|---|
+      | `HEAD` | the commit you are on |
+      | `HEAD~1`, `HEAD~2` | its parent, its grandparent |
+      | `main` | the last commit of branch main |
+      | `3f9a1c2` | a commit by its (short) hash |
+      | `v1.2.0` | a tag |
+
+      ## git show and git blame
+
+      ```bash
+      git show 3f9a1c2            # message and diff of one commit
+      git show HEAD:config.yaml   # the file as it was in that commit
+      git blame app.py            # who last changed each line, and in which commit
+      ```
+
+      `blame` is not about blaming: it leads you from a strange line to the commit, and its message, that explains it.
+    pt-BR: |
+      ## git log
+
+      ```bash
+      git log                        # histórico completo do branch atual
+      git log --oneline              # uma linha por commit
+      git log --oneline --graph --all   # todos os branches, desenhados como grafo
+      git log -5                     # os 5 últimos commits
+      git log -- app.py              # só os commits que mexeram no app.py
+      git log --author=ana           # só os commits da Ana
+      git log --since="2 weeks ago"
+      git log --grep="timeout"       # mensagens que falam de timeout
+      git log -S "MAX_RETRIES"       # commits que adicionaram ou removeram esse texto
+      ```
+
+      ## git diff
+
+      O `git diff` compara dois dos três lugares, ou dois commits:
+
+      ```bash
+      git diff                 # working tree vs staging: o que você não preparou
+      git diff --staged        # staging vs último commit: o que o próximo commit leva
+      git diff main..feature   # entre dois branches
+      git diff HEAD~3 -- app.py   # o app.py agora vs 3 commits atrás
+      git diff --stat          # só nomes de arquivos e contagem de linhas
+      ```
+
+      Linhas que começam com `-` foram removidas e as com `+` foram adicionadas.
+
+      ## Nomeando commits
+
+      | Nome | Significa |
+      |---|---|
+      | `HEAD` | o commit em que você está |
+      | `HEAD~1`, `HEAD~2` | o pai dele, o avô |
+      | `main` | o último commit do branch main |
+      | `3f9a1c2` | um commit pelo hash (curto) |
+      | `v1.2.0` | uma tag |
+
+      ## git show e git blame
+
+      ```bash
+      git show 3f9a1c2            # mensagem e diff de um commit
+      git show HEAD:config.yaml   # o arquivo como estava naquele commit
+      git blame app.py            # quem mudou cada linha por último, e em qual commit
+      ```
+
+      O `blame` não é para culpar ninguém: ele leva de uma linha estranha até o commit, e a mensagem dele, que a explica.

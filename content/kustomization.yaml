@@ -6,4 +6,5 @@ resources:
   - docker
   - kubernetes
   - linux
+  - git
   - labs

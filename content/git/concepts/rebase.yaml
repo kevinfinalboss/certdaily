@@ -1,0 +1,132 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: git-rebase
+spec:
+  trackRef:
+    name: git
+  unit: history
+  order: 2
+  readingMinutes: 5
+  title:
+    en: Rebase
+    pt-BR: Rebase
+  summary:
+    en: Replay commits on a new base for a linear history, and clean them up before review.
+    pt-BR: Reaplicar commits sobre uma nova base para um histórico linear, e arrumar antes da revisão.
+  related: [git-merge, git-undo, git-remotes]
+  body:
+    en: |
+      ## What rebase does
+
+      `git rebase main` takes the commits of your branch that are not on `main`, and replays them one by one on top of the latest `main`:
+
+      ```text
+      before:        C --- D (feat)          after:                  C' --- D' (feat)
+                    /                                               /
+      A --- B --- E --- F (main)             A --- B --- E --- F (main)
+      ```
+
+      `C'` and `D'` have the same changes as `C` and `D`, but they are **new commits** with new hashes, because their parent changed.
+
+      ## Merge or rebase?
+
+      Both bring `main`'s changes into your branch.
+
+      - **merge** keeps history exactly as it happened and adds a merge commit.
+      - **rebase** rewrites your commits so history reads as a straight line.
+
+      A common team rule: rebase your own branch on `main` to stay up to date, merge into `main` through a pull request.
+
+      ## Conflicts during a rebase
+
+      Each replayed commit can conflict. Git stops at that commit:
+
+      ```bash
+      # edit the files, remove the markers
+      git add app.py
+      git rebase --continue   # go on to the next commit
+      git rebase --skip       # drop this commit
+      git rebase --abort      # give up, back to before the rebase
+      ```
+
+      ## Interactive rebase
+
+      `git rebase -i HEAD~4` opens an editor with your last 4 commits. Change the word before each one:
+
+      ```text
+      pick   1a2b3c4 Add search endpoint
+      squash 5d6e7f8 fix typo
+      reword 9a8b7c6 add tests
+      drop   4c3b2a1 debug prints
+      ```
+
+      | Word | Effect |
+      |---|---|
+      | `pick` | keep the commit |
+      | `reword` | keep it, edit its message |
+      | `squash` / `fixup` | fold it into the commit above (fixup drops its message) |
+      | `drop` | remove the commit |
+
+      Lines can also be reordered. Use it to turn "wip", "fix", "fix again" into clean commits before opening a pull request.
+
+      ## The golden rule
+
+      **Do not rebase commits that others have already pulled.** Rebase your own branch freely; after rewriting a branch you already pushed, update it with `git push --force-with-lease`, never on `main`.
+    pt-BR: |
+      ## O que o rebase faz
+
+      `git rebase main` pega os commits do seu branch que não estão no `main` e os reaplica um por um em cima do `main` mais recente:
+
+      ```text
+      antes:         C --- D (feat)          depois:                 C' --- D' (feat)
+                    /                                               /
+      A --- B --- E --- F (main)             A --- B --- E --- F (main)
+      ```
+
+      `C'` e `D'` têm as mesmas mudanças de `C` e `D`, mas são **commits novos** com hashes novos, porque o pai mudou.
+
+      ## Merge ou rebase?
+
+      Os dois trazem as mudanças do `main` para o seu branch.
+
+      - **merge** mantém o histórico exatamente como aconteceu e adiciona um commit de merge.
+      - **rebase** reescreve seus commits para o histórico ficar em linha reta.
+
+      Uma regra comum nos times: faça rebase do seu branch no `main` para ficar atualizado, e merge no `main` por pull request.
+
+      ## Conflitos durante o rebase
+
+      Cada commit reaplicado pode conflitar. O Git para naquele commit:
+
+      ```bash
+      # edite os arquivos, tire as marcações
+      git add app.py
+      git rebase --continue   # segue para o próximo commit
+      git rebase --skip       # descarta este commit
+      git rebase --abort      # desiste, volta a antes do rebase
+      ```
+
+      ## Rebase interativo
+
+      `git rebase -i HEAD~4` abre um editor com seus 4 últimos commits. Troque a palavra antes de cada um:
+
+      ```text
+      pick   1a2b3c4 Add search endpoint
+      squash 5d6e7f8 fix typo
+      reword 9a8b7c6 add tests
+      drop   4c3b2a1 debug prints
+      ```
+
+      | Palavra | Efeito |
+      |---|---|
+      | `pick` | mantém o commit |
+      | `reword` | mantém e edita a mensagem |
+      | `squash` / `fixup` | junta no commit de cima (o fixup descarta a mensagem) |
+      | `drop` | remove o commit |
+
+      Dá também para reordenar as linhas. Use para transformar "wip", "fix", "fix de novo" em commits limpos antes de abrir um pull request.
+
+      ## A regra de ouro
+
+      **Não faça rebase de commits que outras pessoas já puxaram.** Faça rebase à vontade no seu próprio branch; depois de reescrever um branch que você já enviou, atualize com `git push --force-with-lease`, nunca no `main`.

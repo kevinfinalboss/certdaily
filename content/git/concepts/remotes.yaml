@@ -1,0 +1,130 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: git-remotes
+spec:
+  trackRef:
+    name: git
+  unit: remotes
+  order: 1
+  readingMinutes: 5
+  title:
+    en: Remotes, fetch, pull and push
+    pt-BR: Remotos, fetch, pull e push
+  summary:
+    en: Share commits with other copies of the repository, and what to do when yours is behind.
+    pt-BR: Trocar commits com outras cópias do repositório, e o que fazer quando a sua está atrás.
+  related: [git-branches, git-merge, git-rebase]
+  body:
+    en: |
+      ## Every copy is complete
+
+      Git is distributed: your clone has the whole history. A **remote** is a named URL of another copy, usually on GitHub or GitLab. `git clone` names it `origin`.
+
+      ```bash
+      git remote -v                         # list remotes and their URLs
+      git remote add origin git@github.com:acme/shop.git
+      git remote set-url origin <new-url>
+      ```
+
+      ## Remote-tracking branches
+
+      Git remembers where each remote branch was the last time you talked to the remote, as `origin/main`, `origin/feat/x`. They only move when you `fetch`, `pull` or `push`.
+
+      ## The four commands
+
+      | Command | What it does |
+      |---|---|
+      | `git fetch` | downloads new commits and moves `origin/*`. Does not touch your branches or files. |
+      | `git pull` | `fetch`, then merges `origin/<branch>` into your branch |
+      | `git pull --rebase` | `fetch`, then replays your local commits on top of `origin/<branch>` |
+      | `git push` | uploads your commits and moves the remote branch |
+
+      ## Upstream
+
+      A local branch can **track** a remote branch, so plain `git pull` and `git push` know where to go:
+
+      ```bash
+      git push -u origin feat/search   # first push of a new branch: creates it and sets upstream
+      git status                       # "Your branch is ahead of 'origin/main' by 2 commits"
+      ```
+
+      ## Rejected push
+
+      ```text
+       ! [rejected]        main -> main (fetch first)
+      ```
+
+      Someone pushed before you. Your branch and the remote have **diverged**. Bring their commits in, then push:
+
+      ```bash
+      git pull --rebase    # or git pull, which makes a merge commit
+      # resolve conflicts if any
+      git push
+      ```
+
+      Never answer a rejected push with `git push --force` on a shared branch: it deletes your teammates' commits from the remote. If you rewrote your own branch, use `git push --force-with-lease`, which refuses when the remote has commits you have not seen.
+
+      ## Pull strategy
+
+      Recent Git asks you to choose. Many teams set rebase as the default, which keeps history linear:
+
+      ```bash
+      git config --global pull.rebase true
+      ```
+    pt-BR: |
+      ## Toda cópia é completa
+
+      O Git é distribuído: seu clone tem o histórico inteiro. Um **remoto** é uma URL com nome de outra cópia, normalmente no GitHub ou GitLab. O `git clone` chama ela de `origin`.
+
+      ```bash
+      git remote -v                         # lista os remotos e as URLs
+      git remote add origin git@github.com:acme/shop.git
+      git remote set-url origin <nova-url>
+      ```
+
+      ## Branches de acompanhamento remoto
+
+      O Git lembra onde cada branch remoto estava na última vez que você falou com o remoto, como `origin/main`, `origin/feat/x`. Eles só andam quando você faz `fetch`, `pull` ou `push`.
+
+      ## Os quatro comandos
+
+      | Comando | O que faz |
+      |---|---|
+      | `git fetch` | baixa os commits novos e move os `origin/*`. Não mexe nos seus branches nem arquivos. |
+      | `git pull` | `fetch`, depois faz merge do `origin/<branch>` no seu branch |
+      | `git pull --rebase` | `fetch`, depois reaplica seus commits locais em cima do `origin/<branch>` |
+      | `git push` | envia seus commits e move o branch remoto |
+
+      ## Upstream
+
+      Um branch local pode **acompanhar** um branch remoto, e aí `git pull` e `git push` puros sabem para onde ir:
+
+      ```bash
+      git push -u origin feat/search   # primeiro push de um branch novo: cria e define o upstream
+      git status                       # "Your branch is ahead of 'origin/main' by 2 commits"
+      ```
+
+      ## Push recusado
+
+      ```text
+       ! [rejected]        main -> main (fetch first)
+      ```
+
+      Alguém fez push antes de você. Seu branch e o remoto **divergiram**. Traga os commits deles e depois envie:
+
+      ```bash
+      git pull --rebase    # ou git pull, que cria um commit de merge
+      # resolva conflitos, se houver
+      git push
+      ```
+
+      Nunca responda a um push recusado com `git push --force` num branch compartilhado: ele apaga do remoto os commits dos colegas. Se você reescreveu o seu próprio branch, use `git push --force-with-lease`, que se recusa quando o remoto tem commits que você não viu.
+
+      ## Estratégia do pull
+
+      O Git recente pede que você escolha. Muitos times definem rebase como padrão, o que mantém o histórico linear:
+
+      ```bash
+      git config --global pull.rebase true
+      ```

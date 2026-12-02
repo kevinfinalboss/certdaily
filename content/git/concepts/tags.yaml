@@ -1,0 +1,100 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: git-tags
+spec:
+  trackRef:
+    name: git
+  unit: teamwork
+  order: 2
+  readingMinutes: 3
+  title:
+    en: Tags and releases
+    pt-BR: Tags e releases
+  summary:
+    en: Mark the commits you ship with versions that tell users what changed.
+    pt-BR: Marcar os commits que você entrega com versões que dizem aos usuários o que mudou.
+  related: [git-workflows, git-history]
+  body:
+    en: |
+      ## Tags
+
+      A **tag** is a name fixed to one commit. Unlike a branch, it never moves. Tags mark releases.
+
+      ```bash
+      git tag -a v1.3.0 -m "Release 1.3.0"   # annotated: author, date and message
+      git tag v1.3.0-rc1                      # lightweight: only a name
+      git tag -a v1.2.1 9f8e7d6 -m "..."      # tag an older commit
+      git tag                                 # list
+      git show v1.3.0                         # what it points to
+      git switch --detach v1.3.0              # look at the code as released
+      ```
+
+      Prefer **annotated** tags for releases: they record who tagged and when, and `git describe` uses them.
+
+      ## Tags are not pushed by default
+
+      ```bash
+      git push origin v1.3.0       # one tag
+      git push --follow-tags       # commits plus the annotated tags that point to them
+      git push origin --delete v1.3.0   # delete a remote tag
+      ```
+
+      Do not move a published tag: people and CI systems already built from it.
+
+      ## Semantic versioning
+
+      `MAJOR.MINOR.PATCH`, such as `2.4.1`:
+
+      | Bump | When | Example |
+      |---|---|---|
+      | **PATCH** | bug fixes only | 2.4.1 -> 2.4.2 |
+      | **MINOR** | new features, still compatible | 2.4.2 -> 2.5.0 |
+      | **MAJOR** | breaking changes | 2.5.0 -> 3.0.0 |
+
+      Bumping one resets the ones to its right. Versions before `1.0.0` promise no stability.
+
+      ## Releases
+
+      GitHub and GitLab turn a tag into a **release** page with notes and downloadable files. With Conventional Commits, the notes and the next version can be generated: `feat` means minor, `fix` patch, `!` major.
+    pt-BR: |
+      ## Tags
+
+      Uma **tag** é um nome fixo num commit. Ao contrário de um branch, ela nunca anda. Tags marcam releases.
+
+      ```bash
+      git tag -a v1.3.0 -m "Release 1.3.0"   # anotada: autor, data e mensagem
+      git tag v1.3.0-rc1                      # leve: só um nome
+      git tag -a v1.2.1 9f8e7d6 -m "..."      # marcar um commit antigo
+      git tag                                 # listar
+      git show v1.3.0                         # para onde ela aponta
+      git switch --detach v1.3.0              # ver o código como foi entregue
+      ```
+
+      Prefira tags **anotadas** para releases: elas registram quem marcou e quando, e o `git describe` usa elas.
+
+      ## Tags não vão no push por padrão
+
+      ```bash
+      git push origin v1.3.0       # uma tag
+      git push --follow-tags       # os commits mais as tags anotadas que apontam para eles
+      git push origin --delete v1.3.0   # apagar uma tag remota
+      ```
+
+      Não mova uma tag publicada: pessoas e sistemas de CI já fizeram build a partir dela.
+
+      ## Versionamento semântico
+
+      `MAJOR.MINOR.PATCH`, como `2.4.1`:
+
+      | Aumento | Quando | Exemplo |
+      |---|---|---|
+      | **PATCH** | só correções de bugs | 2.4.1 -> 2.4.2 |
+      | **MINOR** | features novas, ainda compatível | 2.4.2 -> 2.5.0 |
+      | **MAJOR** | mudanças incompatíveis | 2.5.0 -> 3.0.0 |
+
+      Aumentar um zera os que estão à direita. Versões antes da `1.0.0` não prometem estabilidade.
+
+      ## Releases
+
+      GitHub e GitLab transformam uma tag numa página de **release** com notas e arquivos para baixar. Com Conventional Commits, as notas e a próxima versão podem ser geradas: `feat` significa minor, `fix` patch, `!` major.

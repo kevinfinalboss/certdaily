@@ -1,0 +1,112 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: git-workflows
+spec:
+  trackRef:
+    name: git
+  unit: teamwork
+  order: 1
+  readingMinutes: 5
+  title:
+    en: Pull requests and branching workflows
+    pt-BR: Pull requests e fluxos de branches
+  summary:
+    en: How teams get changes into main, and the conventions that keep history readable.
+    pt-BR: Como os times levam mudanças para o main, e as convenções que mantêm o histórico legível.
+  related: [git-branches, git-tags, git-rebase]
+  body:
+    en: |
+      ## Pull requests
+
+      A **pull request** (GitHub, Bitbucket) or **merge request** (GitLab) asks to merge a branch into another, usually `main`. It is where code is reviewed and CI runs before anything lands.
+
+      ```bash
+      git switch -c feat/search
+      # commits...
+      git push -u origin feat/search
+      # open the PR in the browser, or: gh pr create
+      ```
+
+      A good PR is small (a few hundred lines at most), does one thing, and explains **why** in its description. `main` is usually **protected**: no direct pushes, PRs need an approving review and green CI.
+
+      ## How the PR is merged
+
+      | Option | Result on main |
+      |---|---|
+      | merge commit | all branch commits plus a merge commit |
+      | squash and merge | the branch becomes **one** commit |
+      | rebase and merge | branch commits replayed in a line, no merge commit |
+
+      ## Workflows
+
+      - **Trunk-based**: short branches (hours to a couple of days) off `main`, merged often. `main` is always deployable; unfinished features hide behind feature flags. The common choice with continuous delivery.
+      - **GitHub flow**: the same idea, named: branch, PR, review, merge, deploy.
+      - **Git flow**: long-lived `develop` and `main`, plus `release/*` and `hotfix/*` branches. Heavier; fits software shipped in versions rather than deployed continuously.
+
+      ## Conventional Commits
+
+      A common message format that tools can read:
+
+      ```text
+      feat(cart): add coupon field
+      fix(api): retry on 503 from payments
+      docs: explain local setup
+      chore(deps): bump express to 4.21
+      feat!: drop support for v1 tokens     <- ! means a breaking change
+      ```
+
+      From it, tools generate changelogs and decide the next version number.
+
+      ## Before opening the PR
+
+      - Rebase on the latest `main` and run the tests.
+      - Squash "fix typo" commits with `git rebase -i`.
+      - Read your own diff once, in the PR page, as a reviewer would.
+    pt-BR: |
+      ## Pull requests
+
+      Um **pull request** (GitHub, Bitbucket) ou **merge request** (GitLab) pede para juntar um branch em outro, normalmente o `main`. É onde o código é revisado e o CI roda antes de qualquer coisa entrar.
+
+      ```bash
+      git switch -c feat/search
+      # commits...
+      git push -u origin feat/search
+      # abra o PR no navegador, ou: gh pr create
+      ```
+
+      Um bom PR é pequeno (no máximo algumas centenas de linhas), faz uma coisa só e explica o **porquê** na descrição. O `main` costuma ser **protegido**: nada de push direto, PRs precisam de uma revisão aprovada e do CI verde.
+
+      ## Como o PR é mergeado
+
+      | Opção | Resultado no main |
+      |---|---|
+      | merge commit | todos os commits do branch mais um commit de merge |
+      | squash and merge | o branch vira **um** commit |
+      | rebase and merge | commits do branch reaplicados em linha, sem commit de merge |
+
+      ## Fluxos
+
+      - **Trunk-based**: branches curtos (horas a uns dois dias) saindo do `main`, mergeados com frequência. O `main` está sempre pronto para deploy; features inacabadas ficam escondidas atrás de feature flags. A escolha comum com entrega contínua.
+      - **GitHub flow**: a mesma ideia, com nome: branch, PR, revisão, merge, deploy.
+      - **Git flow**: `develop` e `main` de longa duração, mais branches `release/*` e `hotfix/*`. Mais pesado; serve para software entregue em versões em vez de deploy contínuo.
+
+      ## Conventional Commits
+
+      Um formato de mensagem comum que as ferramentas conseguem ler:
+
+      ```text
+      feat(cart): add coupon field
+      fix(api): retry on 503 from payments
+      docs: explain local setup
+      chore(deps): bump express to 4.21
+      feat!: drop support for v1 tokens     <- ! indica uma mudança incompatível
+      ```
+
+      A partir dele, ferramentas geram changelogs e decidem o próximo número de versão.
+
+      ## Antes de abrir o PR
+
+      - Faça rebase no `main` mais recente e rode os testes.
+      - Junte os commits de "fix typo" com `git rebase -i`.
+      - Leia seu próprio diff uma vez, na página do PR, como um revisor leria.

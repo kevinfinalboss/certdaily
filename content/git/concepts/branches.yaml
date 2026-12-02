@@ -1,0 +1,98 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: git-branches
+spec:
+  trackRef:
+    name: git
+  unit: branches
+  order: 1
+  readingMinutes: 4
+  title:
+    en: Branches and HEAD
+    pt-BR: Branches e HEAD
+  summary:
+    en: A branch is a movable name for a commit. Create, switch, list and delete them.
+    pt-BR: Um branch é um nome móvel para um commit. Criar, trocar, listar e apagar.
+  related: [git-merge, git-remotes, git-workflows]
+  body:
+    en: |
+      ## A branch is a pointer
+
+      A **branch** is just a name that points to a commit. When you commit on a branch, the name moves forward to the new commit. Creating a branch is instant and costs nothing: no files are copied.
+
+      **HEAD** points to the branch you are on, so Git knows which name to move on the next commit.
+
+      ```text
+                  feature
+                     |
+      A --- B --- C --- D
+                  |
+                main  <- HEAD
+      ```
+
+      ## Commands
+
+      ```bash
+      git branch                  # list local branches, * marks the current one
+      git branch -a               # include remote branches
+      git switch -c fix/login     # create a branch here and switch to it
+      git switch main             # switch to an existing branch
+      git branch -d fix/login     # delete a merged branch
+      git branch -D spike         # delete it even if not merged
+      git branch -m old new       # rename
+      ```
+
+      `git checkout` does the same jobs (`git checkout -b fix/login`), but newer Git splits it into `switch` for branches and `restore` for files, which is harder to misuse.
+
+      ## Switching with changes
+
+      When you switch, Git rewrites your working tree to match the other branch. Uncommitted changes come along if they do not conflict; if they would be overwritten, Git refuses. Commit or `git stash` them first.
+
+      ## Detached HEAD
+
+      `git switch --detach 3f9a1c2` (or `git checkout 3f9a1c2`) puts HEAD on a commit instead of a branch. Looking around is fine, but commits made there belong to no branch. Before leaving, give them a name: `git switch -c rescue`.
+
+      ## Naming
+
+      Teams usually prefix branches by kind: `feat/checkout-v2`, `fix/login-timeout`, `chore/bump-deps`. Short-lived branches, merged within a day or two, conflict far less than long-lived ones.
+    pt-BR: |
+      ## Um branch é um ponteiro
+
+      Um **branch** é só um nome que aponta para um commit. Quando você commita num branch, o nome avança para o commit novo. Criar um branch é instantâneo e não custa nada: nenhum arquivo é copiado.
+
+      O **HEAD** aponta para o branch em que você está, para o Git saber qual nome avançar no próximo commit.
+
+      ```text
+                  feature
+                     |
+      A --- B --- C --- D
+                  |
+                main  <- HEAD
+      ```
+
+      ## Comandos
+
+      ```bash
+      git branch                  # lista os branches locais, * marca o atual
+      git branch -a               # inclui os branches remotos
+      git switch -c fix/login     # cria um branch aqui e troca para ele
+      git switch main             # troca para um branch existente
+      git branch -d fix/login     # apaga um branch já mergeado
+      git branch -D spike         # apaga mesmo sem merge
+      git branch -m antigo novo   # renomeia
+      ```
+
+      O `git checkout` faz os mesmos trabalhos (`git checkout -b fix/login`), mas o Git mais novo separa em `switch` para branches e `restore` para arquivos, que é mais difícil de usar errado.
+
+      ## Trocando com mudanças
+
+      Ao trocar, o Git reescreve a área de trabalho para ficar igual ao outro branch. Mudanças não commitadas vão junto se não conflitarem; se fossem sobrescritas, o Git se recusa. Commite ou faça `git stash` antes.
+
+      ## HEAD destacado (detached)
+
+      `git switch --detach 3f9a1c2` (ou `git checkout 3f9a1c2`) coloca o HEAD num commit em vez de num branch. Olhar em volta é tranquilo, mas commits feitos ali não pertencem a nenhum branch. Antes de sair, dê um nome a eles: `git switch -c resgate`.
+
+      ## Nomes
+
+      Os times costumam prefixar os branches pelo tipo: `feat/checkout-v2`, `fix/login-timeout`, `chore/bump-deps`. Branches curtos, mergeados em um ou dois dias, conflitam muito menos que os longos.

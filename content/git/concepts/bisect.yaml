@@ -1,0 +1,98 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: git-bisect
+spec:
+  trackRef:
+    name: git
+  unit: rescue
+  order: 3
+  readingMinutes: 4
+  title:
+    en: Bisect and cherry-pick
+    pt-BR: Bisect e cherry-pick
+  summary:
+    en: Find the commit that broke something with a binary search, and copy single commits between branches.
+    pt-BR: Achar o commit que quebrou algo com uma busca binária, e copiar commits avulsos entre branches.
+  related: [git-history, git-reflog]
+  body:
+    en: |
+      ## The question
+
+      It worked in `v1.4.0`, it is broken now, and there are 200 commits in between. Reading them all takes hours. **Bisect** halves the range on every step, so 200 commits take about 8 tests.
+
+      ## By hand
+
+      ```bash
+      git bisect start
+      git bisect bad              # the current commit is broken
+      git bisect good v1.4.0      # this one worked
+      # Git checks out a commit in the middle. Test it, then:
+      git bisect good             # or: git bisect bad
+      # ...repeat until Git prints "<hash> is the first bad commit"
+      git bisect reset            # go back to where you started
+      ```
+
+      Cannot test a commit (it does not build)? `git bisect skip`.
+
+      ## Automatic
+
+      If a command can tell good from bad by its exit code, let Git run it:
+
+      ```bash
+      git bisect start HEAD v1.4.0
+      git bisect run ./test.sh    # exit 0 = good, 1 to 127 = bad, 125 = skip
+      git bisect reset
+      ```
+
+      ## cherry-pick
+
+      `git cherry-pick <commit>` copies one commit onto the current branch as a new commit. Typical use: a fix landed on `main` and must also go to the `release/1.4` branch.
+
+      ```bash
+      git switch release/1.4
+      git cherry-pick 3f9a1c2
+      git cherry-pick -x 3f9a1c2    # also notes the original hash in the message
+      ```
+
+      Conflicts are resolved as in a merge, then `git cherry-pick --continue`.
+    pt-BR: |
+      ## A pergunta
+
+      Funcionava na `v1.4.0`, está quebrado agora, e há 200 commits entre os dois. Ler todos leva horas. O **bisect** corta o intervalo pela metade a cada passo, então 200 commits levam uns 8 testes.
+
+      ## Na mão
+
+      ```bash
+      git bisect start
+      git bisect bad              # o commit atual está quebrado
+      git bisect good v1.4.0      # este funcionava
+      # O Git faz checkout de um commit no meio. Teste e depois:
+      git bisect good             # ou: git bisect bad
+      # ...repita até o Git imprimir "<hash> is the first bad commit"
+      git bisect reset            # volta para onde você começou
+      ```
+
+      Não dá para testar um commit (não compila)? `git bisect skip`.
+
+      ## Automático
+
+      Se um comando sabe distinguir bom de ruim pelo código de saída, deixe o Git rodar:
+
+      ```bash
+      git bisect start HEAD v1.4.0
+      git bisect run ./test.sh    # saída 0 = bom, 1 a 127 = ruim, 125 = pular
+      git bisect reset
+      ```
+
+      ## cherry-pick
+
+      `git cherry-pick <commit>` copia um commit para o branch atual como um commit novo. Uso típico: uma correção entrou no `main` e precisa ir também para o branch `release/1.4`.
+
+      ```bash
+      git switch release/1.4
+      git cherry-pick 3f9a1c2
+      git cherry-pick -x 3f9a1c2    # anota também o hash original na mensagem
+      ```
+
+      Conflitos se resolvem como num merge, depois `git cherry-pick --continue`.

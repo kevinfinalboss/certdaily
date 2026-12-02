@@ -1,0 +1,120 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: git-merge
+spec:
+  trackRef:
+    name: git
+  unit: branches
+  order: 2
+  readingMinutes: 5
+  title:
+    en: Merging and conflicts
+    pt-BR: Merge e conflitos
+  summary:
+    en: Fast-forward and merge commits, and how to resolve a conflict calmly.
+    pt-BR: Fast-forward e commits de merge, e como resolver um conflito com calma.
+  related: [git-branches, git-rebase, git-remotes]
+  body:
+    en: |
+      ## Merging
+
+      `git merge <branch>` brings the commits of `<branch>` into the branch you are on:
+
+      ```bash
+      git switch main
+      git merge feat/search
+      ```
+
+      ## Fast-forward
+
+      If `main` has not moved since the branch started, there is nothing to combine: Git just slides `main` forward to the branch's last commit. No new commit is created.
+
+      ```text
+      before:  A --- B (main)            after:  A --- B --- C --- D (main, feat)
+                      \
+                       C --- D (feat)
+      ```
+
+      ## Merge commit
+
+      If both branches have new commits, Git creates a **merge commit** with two parents that combines them. `git merge --no-ff` forces a merge commit even when a fast-forward is possible, which keeps the branch visible in the graph.
+
+      ## Conflicts
+
+      A conflict happens when both branches changed the **same lines** of a file. Git stops and marks them:
+
+      ```text
+      <<<<<<< HEAD
+      timeout: 30
+      =======
+      timeout: 60
+      >>>>>>> feat/slow-clients
+      ```
+
+      Between `<<<<<<<` and `=======` is your side (HEAD), between `=======` and `>>>>>>>` is theirs. To resolve:
+
+      1. `git status` lists the files under "both modified".
+      2. Edit each file to the result you want and **delete all three marker lines**.
+      3. `git add` each resolved file.
+      4. `git commit` (or `git merge --continue`) to finish.
+
+      Changed your mind? `git merge --abort` puts everything back as before the merge.
+
+      ## Tips
+
+      - The right answer is often neither side, but a combination. Read both and think about what the code should do.
+      - `git diff` during a conflict shows only the conflicting parts.
+      - Search for leftovers before committing: `grep -rn '<<<<<<<' .`.
+      - Merge `main` into your branch often to resolve small conflicts early instead of a big one at the end.
+    pt-BR: |
+      ## Merge
+
+      `git merge <branch>` traz os commits de `<branch>` para o branch em que você está:
+
+      ```bash
+      git switch main
+      git merge feat/search
+      ```
+
+      ## Fast-forward
+
+      Se o `main` não andou desde que o branch começou, não há o que combinar: o Git só desliza o `main` para o último commit do branch. Nenhum commit novo é criado.
+
+      ```text
+      antes:  A --- B (main)            depois:  A --- B --- C --- D (main, feat)
+                     \
+                      C --- D (feat)
+      ```
+
+      ## Commit de merge
+
+      Se os dois branches têm commits novos, o Git cria um **commit de merge** com dois pais, que junta os dois. `git merge --no-ff` força um commit de merge mesmo quando daria fast-forward, o que mantém o branch visível no grafo.
+
+      ## Conflitos
+
+      Um conflito acontece quando os dois branches mudaram as **mesmas linhas** de um arquivo. O Git para e marca:
+
+      ```text
+      <<<<<<< HEAD
+      timeout: 30
+      =======
+      timeout: 60
+      >>>>>>> feat/slow-clients
+      ```
+
+      Entre `<<<<<<<` e `=======` está o seu lado (HEAD), entre `=======` e `>>>>>>>` o deles. Para resolver:
+
+      1. `git status` lista os arquivos em "both modified".
+      2. Edite cada arquivo até o resultado que você quer e **apague as três linhas de marcação**.
+      3. `git add` em cada arquivo resolvido.
+      4. `git commit` (ou `git merge --continue`) para terminar.
+
+      Mudou de ideia? `git merge --abort` deixa tudo como antes do merge.
+
+      ## Dicas
+
+      - A resposta certa muitas vezes não é nenhum dos lados, e sim uma combinação. Leia os dois e pense no que o código deve fazer.
+      - O `git diff` durante um conflito mostra só as partes em conflito.
+      - Procure sobras antes de commitar: `grep -rn '<<<<<<<' .`.
+      - Faça merge do `main` no seu branch com frequência, para resolver conflitos pequenos cedo em vez de um grande no fim.

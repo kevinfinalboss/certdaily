@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { LabSession, Reward } from "@/lib/api";
+import { ApiError, type LabSession, type Reward } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { sfx } from "@/lib/sound";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -45,6 +45,7 @@ export function LabRun({ sessionId }: { sessionId: string }) {
   const [busy, setBusy] = useState<"check" | "end" | null>(null);
   const [terminalKey, setTerminalKey] = useState(0);
   const [pollNonce, setPollNonce] = useState(0);
+  const [checkFailed, setCheckFailed] = useState(false);
   const lastPhase = useRef<string>("");
 
   const apply = useCallback((s: LabSession) => {
@@ -68,8 +69,12 @@ export function LabRun({ sessionId }: { sessionId: string }) {
           const fast = s.phase === "Pending" || s.phase === "Provisioning" || s.checking;
           timer = window.setTimeout(tick, fast ? FAST : SLOW);
         })
-        .catch(() => {
-          if (alive) setNotFound(true);
+        .catch((e) => {
+          if (!alive) return;
+          // Only a 404 means the session is gone. A restarting API or a network
+          // blip must not end the lab: keep asking, a little slower.
+          if (e instanceof ApiError && (e.status === 404 || e.status === 403)) setNotFound(true);
+          else timer = window.setTimeout(tick, SLOW);
         });
     };
     tick();
@@ -87,10 +92,13 @@ export function LabRun({ sessionId }: { sessionId: string }) {
   const check = async () => {
     if (!session || busy) return;
     setBusy("check");
+    setCheckFailed(false);
     sfx.tap();
     try {
       apply(await api.checkLab(session.id));
       setPollNonce((n) => n + 1);
+    } catch {
+      setCheckFailed(true);
     } finally {
       setBusy(null);
     }
@@ -225,6 +233,11 @@ export function LabRun({ sessionId }: { sessionId: string }) {
             <button className="btn" onClick={check} disabled={!usable || !!checking || busy !== null}>
               <span>{checking ? t.lab.checking : t.lab.check}</span>
             </button>
+            {checkFailed && (
+              <span className="lab-error" role="alert">
+                {t.lab.checkFailed}
+              </span>
+            )}
             {session?.previewUrl && usable && (
               <a className="btn ghost" href={session.previewUrl} target="_blank" rel="noreferrer">
                 {t.lab.preview} ↗

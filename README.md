@@ -107,6 +107,14 @@ Shell labs (Linux, Git) work on files in the workspace instead of Kubernetes obj
 
 Traffic labs write their own HTTPRoutes. The workspace, setup and checks get `$LAB_HOST`, the session's hostname (`<session>.labs.certdaily.localhost`), and `$GATEWAY_URL`, so `curl -H "Host: $LAB_HOST" $GATEWAY_URL/` goes through the real Gateway. The admission policy `certdaily-lab-route-hostnames` (`deploy/dev/labs.yaml`) only lets a lab's routes claim its own hostname or subdomains of it. `make dev-cluster` also installs the Argo CD CRDs, without the controller, so labs can write and check `Application` resources; `edit` and `view` are extended to HTTPRoutes and Argo CD objects by aggregated ClusterRoles.
 
+Kubernetes labs run against the platform's own cluster, so a few things are worth knowing when writing one:
+
+- Setup and checks run in `certdaily-labs`, not in the lab namespace: reach a lab Service as `http://<service>.$NS.svc.cluster.local`, where `$NS` is the lab namespace. The workspace sits inside it, so learners and solutions use `http://<service>`.
+- `$LAB_TOOLBOX_IMAGE` is the workspace image, with `kubectl`, `curl` and `jq`. Use it for an app in the lab that calls the API, such as the RBAC lab's reporter, in an unquoted heredoc so the variable expands.
+- The quota is tight on purpose (500m CPU requested, 12 pods, 3 claims). A Deployment that fills it cannot roll out with the default `maxSurge`: give it `maxSurge: 0` or `Recreate` in the setup, or the solution deadlocks.
+- `make dev-cluster` installs metrics-server, for autoscaling labs, and the `standard` StorageClass (local-path, `WaitForFirstConsumer`), for claims and StatefulSets. local-path does not enforce a claim's size.
+- To check permissions, create a `LocalSubjectAccessReview` with `kubectl create --validate=false -o jsonpath='{.status.allowed}'`: the checker may not read CRDs, which client-side validation needs.
+
 To add a lab, write a `LabTemplate` in `content/labs/` with `setup`, `checks` and a `solution`, then run:
 
 ```sh
@@ -171,6 +179,15 @@ The first shift of the day pays like a lesson; another one the same day pays not
 The interface borrows from the tools its audience already uses: lessons run in terminal windows, a track is a CI pipeline of jobs, the streak is **uptime**, mistakes spend **error budget** and the daily goal is an **SLO**. Tokens live in `web/src/styles/tokens.css`; shared pieces (keycap buttons, terminals, panels) in `ui.css`.
 
 ## Writing content
+
+| Track | Units | Concepts | Lessons | Labs |
+|---|---|---|---|---|
+| Linux | shell, text, permissions, processes, networking, storage | 14 | 17 | 7 |
+| Git | basics, branches, remotes, history, rescue, teamwork | 13 | 17 | 7 |
+| Docker | basics, images, storage, networking, compose, production | 11 | 15 | 0 |
+| Kubernetes | basics, workloads, networking, storage, resources, security, troubleshooting, traffic, packaging, gitops, cluster | 32 | 29 | 18 |
+
+The Kubernetes track covers the CKA and CKAD curricula, plus Ingress, Gateway API, Kustomize, Helm and GitOps with Argo CD. Its labs run against real objects in the learner's namespace: sidecars, CronJobs, claims, StatefulSets, quotas, autoscaling, PodDisruptionBudgets, RBAC, Pod Security, NetworkPolicies, routes, overlays, Argo CD Applications and a troubleshooting incident.
 
 Each lesson is a file in `content/<track>/`. Learner-facing text is a map of locale to text. English is required:
 

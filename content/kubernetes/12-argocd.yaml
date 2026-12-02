@@ -1,0 +1,118 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: k8s-argocd
+spec:
+  trackRef:
+    name: kubernetes
+  unit: gitops
+  order: 2
+  title:
+    en: Argo CD
+    pt-BR: Argo CD
+  concepts: [k8s-argocd]
+  exercises:
+    - id: source-path
+      type: choice
+      manual: k8s-argocd
+      prompt:
+        en: The Application must deploy the Kustomize overlay `apps/shop/overlays/prod` of the repo. Which field is missing?
+        pt-BR: A Application precisa implantar o overlay de Kustomize `apps/shop/overlays/prod` do repositório. Qual campo falta?
+      code: |-
+        source:
+          repoURL: https://github.com/acme/platform-config.git
+          targetRevision: main
+          ????: apps/shop/overlays/prod
+      options:
+        - en: path
+        - en: chart
+        - en: namespace
+        - en: kustomize
+      answer: 0
+      explanation:
+        en: "`path` is a folder in the repo. Argo CD detects whether it holds a kustomization, a Helm chart or plain YAML."
+        pt-BR: "O `path` é uma pasta do repositório. O Argo CD detecta se ela tem uma kustomization, um chart Helm ou YAML puro."
+    - id: prune
+      type: choice
+      manual: k8s-argocd
+      prompt:
+        en: You deleted `cronjob.yaml` from Git, the Application synced automatically, but the CronJob still runs in the cluster. What is missing?
+        pt-BR: Você apagou o `cronjob.yaml` do Git, a Application sincronizou automaticamente, mas o CronJob continua rodando no cluster. O que falta?
+      options:
+        - en: "prune: true in the automated sync policy"
+          pt-BR: "prune: true na política de sync automático"
+        - en: "selfHeal: true"
+        - en: A new targetRevision
+          pt-BR: Um targetRevision novo
+        - en: The CreateNamespace option
+          pt-BR: A opção CreateNamespace
+      answer: 0
+      explanation:
+        en: "Without prune, Argo CD never deletes objects; it only marks them as extra. selfHeal is about undoing manual changes."
+        pt-BR: "Sem prune, o Argo CD nunca apaga objetos; só marca como sobrando. O selfHeal é sobre desfazer mudanças manuais."
+    - id: synced-degraded
+      type: choice
+      manual: k8s-argocd
+      prompt:
+        en: "The Application shows `Synced` and `Degraded`. What does that tell you?"
+        pt-BR: "A Application mostra `Synced` e `Degraded`. O que isso diz?"
+      options:
+        - en: The cluster matches Git, and what Git describes is failing
+          pt-BR: O cluster está igual ao Git, e o que o Git descreve está falhando
+        - en: Argo CD could not reach Git
+          pt-BR: O Argo CD não conseguiu acessar o Git
+        - en: Someone changed the cluster by hand
+          pt-BR: Alguém mudou o cluster na mão
+        - en: The sync is still running
+          pt-BR: O sync ainda está rodando
+      answer: 0
+      explanation:
+        en: "Sync status compares with Git; health looks at the objects. A bad image tag committed to Git gives exactly this."
+        pt-BR: "O status de sync compara com o Git; a saúde olha os objetos. Uma tag de imagem errada commitada no Git dá exatamente isso."
+    - id: diff
+      type: command
+      manual: k8s-argocd
+      prompt:
+        en: The Application `shop-prod` is OutOfSync. Show the differences between Git and the cluster.
+        pt-BR: A Application `shop-prod` está OutOfSync. Mostre as diferenças entre o Git e o cluster.
+      accept:
+        - argocd app diff shop-prod
+      explanation:
+        en: "`argocd app diff` shows what a sync would change. `argocd app sync shop-prod` would apply it."
+        pt-BR: "O `argocd app diff` mostra o que um sync mudaria. O `argocd app sync shop-prod` aplicaria."
+    - id: destination
+      type: bug
+      manual: k8s-argocd
+      prompt:
+        en: Argo CD runs in the same cluster it deploys to, but this Application fails with `cluster not found`. Tap the broken line.
+        pt-BR: O Argo CD roda no mesmo cluster em que implanta, mas esta Application falha com `cluster not found`. Toque na linha com problema.
+      file: shop-prod.yaml
+      lines:
+        - "spec:"
+        - "  project: default"
+        - "  destination:"
+        - "    server: https://kubernetes.default"
+        - "    namespace: shop-prod"
+      answer: 3
+      explanation:
+        en: "The in-cluster address Argo CD knows is `https://kubernetes.default.svc`. You can also use `name: in-cluster` instead of server."
+        pt-BR: "O endereço do próprio cluster que o Argo CD conhece é `https://kubernetes.default.svc`. Também dá para usar `name: in-cluster` em vez de server."
+    - id: appset
+      type: choice
+      manual: k8s-argocd
+      prompt:
+        en: You have 40 services, each with a folder in `apps/`, and want one Application per folder, created automatically when a folder is added. What do you use?
+        pt-BR: Você tem 40 serviços, cada um com uma pasta em `apps/`, e quer uma Application por pasta, criada automaticamente quando uma pasta nova aparece. O que você usa?
+      options:
+        - en: An ApplicationSet with a Git directory generator
+          pt-BR: Um ApplicationSet com um gerador de diretórios do Git
+        - en: 40 Application files written by hand
+          pt-BR: 40 arquivos de Application escritos na mão
+        - en: One Application pointing at apps/
+          pt-BR: Uma Application apontando para apps/
+        - en: An AppProject
+          pt-BR: Um AppProject
+      answer: 0
+      explanation:
+        en: "The Git generator lists folders and the template turns each into an Application. An AppProject only sets limits."
+        pt-BR: "O gerador Git lista as pastas e o template transforma cada uma numa Application. Um AppProject só define limites."

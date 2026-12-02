@@ -1,0 +1,114 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: k8s-kustomize
+spec:
+  trackRef:
+    name: kubernetes
+  unit: packaging
+  order: 1
+  title:
+    en: Kustomize
+    pt-BR: Kustomize
+  concepts: [k8s-kustomize]
+  exercises:
+    - id: render
+      type: command
+      manual: k8s-kustomize
+      prompt:
+        en: Print the final manifests of `overlays/prod` without applying anything.
+        pt-BR: Imprima os manifests finais do `overlays/prod` sem aplicar nada.
+      accept:
+        - kubectl kustomize overlays/prod
+        - kubectl kustomize overlays/prod/
+        - kubectl kustomize ./overlays/prod
+        - kustomize build overlays/prod
+        - kustomize build overlays/prod/
+        - k kustomize overlays/prod
+      explanation:
+        en: "`kubectl kustomize` builds and prints. `kubectl apply -k overlays/prod` would apply the same result."
+        pt-BR: "O `kubectl kustomize` monta e imprime. O `kubectl apply -k overlays/prod` aplicaria o mesmo resultado."
+    - id: apply
+      type: fill
+      manual: k8s-kustomize
+      prompt:
+        en: Apply the staging overlay to the cluster.
+        pt-BR: Aplique o overlay de staging no cluster.
+      before: kubectl apply
+      after: overlays/staging
+      options:
+        - en: -k
+        - en: -f
+        - en: -R
+        - en: --kustomize-only
+      answer: 0
+      explanation:
+        en: "`-k` builds the kustomization first. `-f` on the folder would apply the raw files, kustomization.yaml included, and fail."
+        pt-BR: "O `-k` monta a kustomization antes. O `-f` na pasta aplicaria os arquivos crus, inclusive o kustomization.yaml, e falharia."
+    - id: image-tag
+      type: choice
+      manual: k8s-kustomize
+      prompt:
+        en: Production must run image tag 1.4.2 while the base says 1.4.0. What is the cleanest way?
+        pt-BR: Produção precisa rodar a tag 1.4.2 enquanto a base diz 1.4.0. Qual é o jeito mais limpo?
+      options:
+        - en: An images entry with newTag in the prod overlay
+          pt-BR: Uma entrada em images com newTag no overlay de prod
+        - en: Edit the tag in the base deployment.yaml
+          pt-BR: Editar a tag no deployment.yaml da base
+        - en: Copy deployment.yaml into the overlay and change it
+          pt-BR: Copiar o deployment.yaml para o overlay e mudar
+        - en: kubectl set image after applying
+          pt-BR: kubectl set image depois de aplicar
+      answer: 0
+      explanation:
+        en: "`images` changes the tag only where the overlay applies. Editing the base would change staging too, and `set image` is lost on the next apply."
+        pt-BR: "O `images` muda a tag só onde o overlay vale. Editar a base mudaria staging também, e o `set image` se perde no próximo apply."
+    - id: base-ref
+      type: bug
+      manual: k8s-kustomize
+      prompt:
+        en: "`kubectl kustomize overlays/prod` fails with `must build at directory: not a valid directory`. The base is at `shop/base` and this file is `shop/overlays/prod/kustomization.yaml`. Tap the broken line."
+        pt-BR: "O `kubectl kustomize overlays/prod` falha com `must build at directory: not a valid directory`. A base está em `shop/base` e este arquivo é o `shop/overlays/prod/kustomization.yaml`. Toque na linha com problema."
+      file: overlays/prod/kustomization.yaml
+      lines:
+        - "apiVersion: kustomize.config.k8s.io/v1beta1"
+        - "kind: Kustomization"
+        - "namespace: shop-prod"
+        - "resources:"
+        - "  - ../base"
+        - "replicas: [{name: shop, count: 3}]"
+      answer: 4
+      explanation:
+        en: "Paths are relative to the kustomization file. From `overlays/prod`, the base is two levels up: `../../base`."
+        pt-BR: "Os caminhos são relativos ao arquivo da kustomization. A partir de `overlays/prod`, a base está dois níveis acima: `../../base`."
+    - id: generator-hash
+      type: choice
+      manual: k8s-kustomize
+      prompt:
+        en: Why does configMapGenerator add a hash to the ConfigMap name?
+        pt-BR: Por que o configMapGenerator coloca um hash no nome do ConfigMap?
+      options:
+        - en: A config change creates a new name, which changes the Deployment and rolls the pods
+          pt-BR: Uma mudança de config cria um nome novo, que muda o Deployment e recria os pods
+        - en: To avoid name collisions between namespaces
+          pt-BR: Para evitar colisão de nomes entre namespaces
+        - en: To encrypt the values
+          pt-BR: Para criptografar os valores
+        - en: Kubernetes requires it
+          pt-BR: O Kubernetes exige
+      answer: 0
+      explanation:
+        en: "Pods do not notice a changed ConfigMap on their own. A new name in the pod template triggers a rollout with the new config."
+        pt-BR: "Os pods não percebem sozinhos que o ConfigMap mudou. Um nome novo no template do pod dispara um rollout com a config nova."
+    - id: compare
+      type: build
+      manual: k8s-kustomize
+      prompt:
+        en: Before applying, compare the overlay with what runs in the cluster.
+        pt-BR: Antes de aplicar, compare o overlay com o que roda no cluster.
+      tokens: ["kubectl", "diff", "-k", "overlays/prod", "apply", "-f", "get"]
+      answerTokens: ["kubectl", "diff", "-k", "overlays/prod"]
+      explanation:
+        en: "`kubectl diff -k` builds the overlay and shows what would change, like a dry run with a diff."
+        pt-BR: "O `kubectl diff -k` monta o overlay e mostra o que mudaria, como um dry run com diff."

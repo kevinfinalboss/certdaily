@@ -9,3 +9,9 @@ resources:
   - 04-services.yaml
   - 05-config-and-secrets.yaml
   - 06-debugging-pods.yaml
+  - 07-ingress.yaml
+  - 08-gateway-api.yaml
+  - 09-kustomize.yaml
+  - 10-helm.yaml
+  - 11-gitops.yaml
+  - 12-argocd.yaml

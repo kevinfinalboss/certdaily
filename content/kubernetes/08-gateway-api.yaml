@@ -1,0 +1,123 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: k8s-gateway-api
+spec:
+  trackRef:
+    name: kubernetes
+  unit: traffic
+  order: 2
+  title:
+    en: Gateway API
+    pt-BR: Gateway API
+  concepts: [k8s-gateway-api]
+  exercises:
+    - id: roles
+      type: choice
+      manual: k8s-gateway-api
+      prompt:
+        en: In a company with a platform team and many app teams, who usually writes the HTTPRoutes?
+        pt-BR: Numa empresa com um time de plataforma e vários times de app, quem normalmente escreve os HTTPRoutes?
+      options:
+        - en: Each app team, in its own namespace
+          pt-BR: Cada time de app, no próprio namespace
+        - en: The cloud provider
+          pt-BR: O provedor de nuvem
+        - en: The platform team, in the Gateway's namespace
+          pt-BR: O time de plataforma, no namespace do Gateway
+        - en: Nobody, routes are generated from Services
+          pt-BR: Ninguém, as rotas são geradas a partir dos Services
+      answer: 0
+      explanation:
+        en: "The provider offers a GatewayClass, the platform team runs the Gateway, and app teams attach HTTPRoutes from their namespaces."
+        pt-BR: "O provedor oferece uma GatewayClass, o time de plataforma cuida do Gateway, e os times de app penduram HTTPRoutes a partir dos seus namespaces."
+    - id: parent
+      type: choice
+      manual: k8s-gateway-api
+      prompt:
+        en: Which field attaches the route to the Gateway `public` in the namespace `infra`?
+        pt-BR: Qual campo pendura a rota no Gateway `public` do namespace `infra`?
+      code: |-
+        spec:
+          ????:
+            - name: public
+              namespace: infra
+      options:
+        - en: parentRefs
+        - en: backendRefs
+        - en: gatewayClassName
+        - en: hostnames
+      answer: 0
+      explanation:
+        en: "`parentRefs` says which Gateway (and optionally which listener, with `sectionName`) the route attaches to. `backendRefs` says where traffic goes."
+        pt-BR: "O `parentRefs` diz em qual Gateway (e opcionalmente em qual listener, com `sectionName`) a rota se pendura. O `backendRefs` diz para onde vai o tráfego."
+    - id: canary
+      type: choice
+      manual: k8s-gateway-api
+      prompt:
+        en: What share of the requests goes to checkout-v2?
+        pt-BR: Que fatia das requisições vai para o checkout-v2?
+      code: |-
+        backendRefs:
+          - {name: checkout-v1, port: 80, weight: 9}
+          - {name: checkout-v2, port: 80, weight: 1}
+      options:
+        - en: 10%
+        - en: 1%
+        - en: 50%
+        - en: 90%
+      answer: 0
+      explanation:
+        en: "Weights are relative: 1 out of a total of 10, so 10%. Raise it step by step while you watch the errors."
+        pt-BR: "Os pesos são relativos: 1 de um total de 10, ou seja, 10%. Aumente aos poucos enquanto observa os erros."
+    - id: not-accepted
+      type: choice
+      manual: k8s-gateway-api
+      prompt:
+        en: "The listener has `hostname: \"*.shop.com\"`. Your route sets `hostnames: [api.acme.com]` and its status shows `Accepted: False`. Why?"
+        pt-BR: "O listener tem `hostname: \"*.shop.com\"`. Sua rota define `hostnames: [api.acme.com]` e o status mostra `Accepted: False`. Por quê?"
+      options:
+        - en: The route's hostname does not fit the listener's hostname
+          pt-BR: O hostname da rota não cabe no hostname do listener
+        - en: The Service does not exist
+          pt-BR: O Service não existe
+        - en: HTTPRoutes cannot use hostnames
+          pt-BR: HTTPRoutes não podem usar hostnames
+        - en: The Gateway needs a restart
+          pt-BR: O Gateway precisa ser reiniciado
+      answer: 0
+      explanation:
+        en: "A route is only accepted where its hostnames intersect the listener's. A missing Service shows as `ResolvedRefs: False` instead."
+        pt-BR: "Uma rota só é aceita onde os hostnames dela cruzam com os do listener. Um Service que não existe aparece como `ResolvedRefs: False`."
+    - id: status
+      type: command
+      manual: k8s-gateway-api
+      prompt:
+        en: Show the HTTPRoute `shop` with its status, as YAML.
+        pt-BR: Mostre o HTTPRoute `shop` com o status, em YAML.
+      accept:
+        - kubectl get httproute shop -o yaml
+        - kubectl get httproutes shop -o yaml
+        - kubectl get httproute/shop -o yaml
+        - kubectl get httproute shop -oyaml
+        - k get httproute shop -o yaml
+      explanation:
+        en: "Look at `status.parents[].conditions`: Accepted and ResolvedRefs tell you whether the Gateway took the route and found its backends."
+        pt-BR: "Olhe o `status.parents[].conditions`: Accepted e ResolvedRefs dizem se o Gateway aceitou a rota e achou os backends."
+    - id: redirect
+      type: fill
+      manual: k8s-gateway-api
+      prompt:
+        en: Send requests for /old to /new with a 301, using a filter in the rule.
+        pt-BR: Mande as requisições de /old para /new com um 301, usando um filtro na regra.
+      before: "filters: [{type:"
+      after: ", requestRedirect: {path: {type: ReplaceFullPath, replaceFullPath: /new}, statusCode: 301}}]"
+      options:
+        - en: RequestRedirect
+        - en: URLRewrite
+        - en: RequestMirror
+        - en: RequestHeaderModifier
+      answer: 0
+      explanation:
+        en: "`RequestRedirect` answers the client with a redirect. `URLRewrite` would change the path silently on the way to the backend."
+        pt-BR: "O `RequestRedirect` responde ao cliente com um redirect. O `URLRewrite` mudaria o caminho em silêncio a caminho do backend."

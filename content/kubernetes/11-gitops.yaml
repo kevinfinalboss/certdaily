@@ -1,0 +1,113 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: k8s-gitops
+spec:
+  trackRef:
+    name: kubernetes
+  unit: gitops
+  order: 1
+  title:
+    en: GitOps
+    pt-BR: GitOps
+  concepts: [k8s-gitops]
+  exercises:
+    - id: source-of-truth
+      type: choice
+      manual: k8s-gitops
+      prompt:
+        en: In a GitOps setup, where is the desired state of production?
+        pt-BR: Num setup de GitOps, onde está o estado desejado de produção?
+      options:
+        - en: In a Git repository
+          pt-BR: Num repositório Git
+        - en: In the cluster's etcd
+          pt-BR: No etcd do cluster
+        - en: In the CI pipeline's variables
+          pt-BR: Nas variáveis do pipeline de CI
+        - en: On the laptop of whoever deployed last
+          pt-BR: No laptop de quem fez o último deploy
+      answer: 0
+      explanation:
+        en: "Git holds the desired state; the cluster is made to match it. That is what makes history, review and rollback work."
+        pt-BR: "O Git guarda o estado desejado; o cluster é levado a ficar igual. É isso que faz histórico, revisão e rollback funcionarem."
+    - id: pull
+      type: choice
+      manual: k8s-gitops
+      prompt:
+        en: What is an advantage of pull-based GitOps over a CI job that runs kubectl apply?
+        pt-BR: Qual é uma vantagem do GitOps por pull sobre um job de CI que roda kubectl apply?
+      options:
+        - en: Cluster credentials never leave the cluster
+          pt-BR: As credenciais do cluster nunca saem do cluster
+        - en: Images build faster
+          pt-BR: As imagens fazem build mais rápido
+        - en: Tests are no longer needed
+          pt-BR: Testes deixam de ser necessários
+        - en: There is no need for a Git repository
+          pt-BR: Não precisa de repositório Git
+      answer: 0
+      explanation:
+        en: "The agent runs inside the cluster and pulls from Git, so CI does not need cluster admin credentials."
+        pt-BR: "O agente roda dentro do cluster e puxa do Git, então o CI não precisa de credenciais de admin do cluster."
+    - id: drift
+      type: choice
+      manual: k8s-gitops
+      prompt:
+        en: During an incident someone ran `kubectl scale deploy/shop --replicas=10`. Self-heal is on. What happens?
+        pt-BR: Durante um incidente alguém rodou `kubectl scale deploy/shop --replicas=10`. O self-heal está ligado. O que acontece?
+      options:
+        - en: The agent puts back the replica count from Git
+          pt-BR: O agente coloca de volta o número de réplicas do Git
+        - en: Git is updated to 10 replicas automatically
+          pt-BR: O Git é atualizado para 10 réplicas automaticamente
+        - en: The Deployment is deleted
+          pt-BR: O Deployment é apagado
+        - en: Nothing, manual changes always win
+          pt-BR: Nada, mudanças manuais sempre vencem
+      answer: 0
+      explanation:
+        en: "That manual change is drift, and self-heal reverts it. To keep 10 replicas, commit them to Git."
+        pt-BR: "Essa mudança manual é drift, e o self-heal reverte. Para manter 10 réplicas, commite no Git."
+    - id: rollback
+      type: command
+      manual: k8s-gitops
+      prompt:
+        en: The commit `4f2a9c1` deployed a broken version to production. Roll it back the GitOps way, keeping history.
+        pt-BR: O commit `4f2a9c1` levou uma versão quebrada para produção. Volte atrás do jeito GitOps, mantendo o histórico.
+      accept:
+        - git revert 4f2a9c1
+        - git revert --no-edit 4f2a9c1
+      explanation:
+        en: "A revert is a new commit with the old state. The agent sees it and syncs the cluster back. Then push it."
+        pt-BR: "Um revert é um commit novo com o estado antigo. O agente vê e sincroniza o cluster de volta. Depois é só dar push."
+    - id: secrets
+      type: choice
+      manual: k8s-gitops
+      prompt:
+        en: How do database passwords get to the cluster in a GitOps setup?
+        pt-BR: Como as senhas do banco chegam ao cluster num setup de GitOps?
+      options:
+        - en: Encrypted in Git (Sealed Secrets, SOPS) or referenced from a vault (External Secrets)
+          pt-BR: Criptografadas no Git (Sealed Secrets, SOPS) ou referenciadas de um cofre (External Secrets)
+        - en: As plain Secret manifests in a private repository
+          pt-BR: Como manifests de Secret puros num repositório privado
+        - en: Base64-encoded in a ConfigMap
+          pt-BR: Em base64 num ConfigMap
+        - en: Typed by hand with kubectl after every sync
+          pt-BR: Digitadas na mão com kubectl depois de cada sync
+      answer: 0
+      explanation:
+        en: "Base64 is not encryption, and a private repo is still read by many people and tools. Encrypt, or keep only a reference."
+        pt-BR: "Base64 não é criptografia, e um repositório privado ainda é lido por muita gente e muitas ferramentas. Criptografe, ou guarde só uma referência."
+    - id: promotion
+      type: build
+      manual: k8s-gitops
+      prompt:
+        en: "Version 1.5.0 passed in staging. Promote it to production: change the tag in the prod overlay, then:"
+        pt-BR: "A versão 1.5.0 passou em staging. Promova para produção: troque a tag no overlay de prod, e depois:"
+      tokens: ["git commit -am \"prod: shop 1.5.0\"", "&&", "git push", "kubectl apply -k overlays/prod", "helm upgrade shop", "kubectl rollout restart deploy/shop"]
+      answerTokens: ["git commit -am \"prod: shop 1.5.0\"", "&&", "git push"]
+      explanation:
+        en: "In GitOps, deploying is committing. The agent applies it; nobody runs kubectl against production."
+        pt-BR: "No GitOps, fazer deploy é commitar. O agente aplica; ninguém roda kubectl contra produção."

@@ -1,0 +1,112 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: k8s-helm
+spec:
+  trackRef:
+    name: kubernetes
+  unit: packaging
+  order: 2
+  title:
+    en: Helm
+    pt-BR: Helm
+  concepts: [k8s-helm]
+  exercises:
+    - id: words
+      type: choice
+      manual: k8s-helm
+      prompt:
+        en: You installed the redis chart twice, as `cache` and as `queue`. How many releases are there?
+        pt-BR: Você instalou o chart do redis duas vezes, como `cache` e como `queue`. Quantas releases existem?
+      options:
+        - en: Two
+          pt-BR: Duas
+        - en: One
+          pt-BR: Uma
+        - en: None, releases are created by helm upgrade
+          pt-BR: Nenhuma, releases são criadas pelo helm upgrade
+        - en: It depends on the number of values files
+          pt-BR: Depende do número de arquivos de values
+      answer: 0
+      explanation:
+        en: "A chart is the package; each installation of it is a release, with its own name, values and history."
+        pt-BR: "O chart é o pacote; cada instalação dele é uma release, com nome, values e histórico próprios."
+    - id: upgrade-install
+      type: command
+      manual: k8s-helm
+      prompt:
+        en: In CI, install the chart `./charts/shop` as release `shop` if it is missing, or upgrade it if it exists, using `values-prod.yaml`.
+        pt-BR: No CI, instale o chart `./charts/shop` como release `shop` se não existir, ou atualize se existir, usando o `values-prod.yaml`.
+      accept:
+        - helm upgrade --install shop ./charts/shop -f values-prod.yaml
+        - helm upgrade -i shop ./charts/shop -f values-prod.yaml
+        - helm upgrade --install shop ./charts/shop --values values-prod.yaml
+        - helm upgrade --install -f values-prod.yaml shop ./charts/shop
+        - helm upgrade -i -f values-prod.yaml shop ./charts/shop
+        - helm upgrade --install shop charts/shop -f values-prod.yaml
+      explanation:
+        en: "`upgrade --install` works on the first run and on every run after it, which is what a pipeline needs."
+        pt-BR: "O `upgrade --install` funciona na primeira vez e em todas as seguintes, que é o que um pipeline precisa."
+    - id: precedence
+      type: choice
+      manual: k8s-helm
+      prompt:
+        en: "The chart default is `replicas: 1`, `prod.yaml` says 3, and you run `helm install shop ./chart -f prod.yaml --set replicas=5`. How many replicas?"
+        pt-BR: "O padrão do chart é `replicas: 1`, o `prod.yaml` diz 3, e você roda `helm install shop ./chart -f prod.yaml --set replicas=5`. Quantas réplicas?"
+      options:
+        - en: "5"
+        - en: "3"
+        - en: "1"
+        - en: The install fails because of the conflict
+          pt-BR: O install falha por causa do conflito
+      answer: 0
+      explanation:
+        en: "Defaults first, then `-f` files in order, then `--set`. The last one wins."
+        pt-BR: "Primeiro os padrões, depois os arquivos `-f` em ordem, depois o `--set`. O último vence."
+    - id: rollback
+      type: command
+      manual: k8s-helm
+      prompt:
+        en: Revision 3 of the release `shop` is broken. Go back to revision 2.
+        pt-BR: A revisão 3 da release `shop` está quebrada. Volte para a revisão 2.
+      accept:
+        - helm rollback shop 2
+      explanation:
+        en: "`helm history shop` lists the revisions. The rollback itself becomes revision 4."
+        pt-BR: "O `helm history shop` lista as revisões. O próprio rollback vira a revisão 4."
+    - id: template
+      type: fill
+      manual: k8s-helm
+      prompt:
+        en: Render the chart to plain YAML to review it, without touching the cluster.
+        pt-BR: Gere o chart como YAML puro para revisar, sem mexer no cluster.
+      before: helm
+      after: shop ./charts/shop -f values-prod.yaml
+      options:
+        - en: template
+        - en: install
+        - en: get
+        - en: package
+      answer: 0
+      explanation:
+        en: "`helm template` renders locally. GitOps tools such as Argo CD do the same, then apply the YAML."
+        pt-BR: "O `helm template` gera localmente. Ferramentas de GitOps como o Argo CD fazem o mesmo e depois aplicam o YAML."
+    - id: hand-edit
+      type: choice
+      manual: k8s-helm
+      prompt:
+        en: During an incident you ran `kubectl edit` on a Deployment created by Helm. What happens on the next `helm upgrade`?
+        pt-BR: Durante um incidente você rodou `kubectl edit` num Deployment criado pelo Helm. O que acontece no próximo `helm upgrade`?
+      options:
+        - en: The change can be overwritten by the chart's version
+          pt-BR: A mudança pode ser sobrescrita pela versão do chart
+        - en: Helm keeps your change forever
+          pt-BR: O Helm mantém sua mudança para sempre
+        - en: The upgrade refuses to run
+          pt-BR: O upgrade se recusa a rodar
+        - en: Helm deletes the Deployment
+          pt-BR: O Helm apaga o Deployment
+      answer: 0
+      explanation:
+        en: "The release, not the cluster, is the source of truth for Helm. Put the fix in the values file so it survives."
+        pt-BR: "Para o Helm, a fonte da verdade é a release, não o cluster. Coloque o conserto no arquivo de values para ele sobreviver."

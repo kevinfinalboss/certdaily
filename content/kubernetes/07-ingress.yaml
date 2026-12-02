@@ -1,0 +1,100 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: k8s-ingress
+spec:
+  trackRef:
+    name: kubernetes
+  unit: traffic
+  order: 1
+  title:
+    en: Ingress
+    pt-BR: Ingress
+  concepts: [k8s-ingress]
+  exercises:
+    - id: no-controller
+      type: choice
+      manual: k8s-ingress
+      prompt:
+        en: You created an Ingress, and `kubectl get ingress` shows it, but nothing answers on its host. `kubectl get ingressclass` returns nothing. Why?
+        pt-BR: Você criou um Ingress, e o `kubectl get ingress` mostra ele, mas nada responde no host. O `kubectl get ingressclass` não retorna nada. Por quê?
+      options:
+        - en: No Ingress controller runs in the cluster
+          pt-BR: Nenhum Ingress controller roda no cluster
+        - en: Ingresses take an hour to propagate
+          pt-BR: Ingresses levam uma hora para propagar
+        - en: The Service must be of type LoadBalancer
+          pt-BR: O Service precisa ser do tipo LoadBalancer
+        - en: Ingress only works with HTTPS
+          pt-BR: Ingress só funciona com HTTPS
+      answer: 0
+      explanation:
+        en: "An Ingress is only rules. A controller such as ingress-nginx or Traefik reads them and configures a proxy. With no IngressClass, nothing is listening."
+        pt-BR: "Um Ingress é só regra. Um controller como o ingress-nginx ou o Traefik lê as regras e configura um proxy. Sem IngressClass, ninguém está ouvindo."
+    - id: path-type
+      type: choice
+      manual: k8s-ingress
+      prompt:
+        en: "A rule has `path: /api` with `pathType: Prefix`. Which request does it NOT match?"
+        pt-BR: "Uma regra tem `path: /api` com `pathType: Prefix`. Qual requisição ela NÃO pega?"
+      options:
+        - en: /apiv2/users
+        - en: /api
+        - en: /api/orders
+        - en: /api/
+      answer: 0
+      explanation:
+        en: "Prefix matches whole path segments: `/api` and everything under `/api/`, but not `/apiv2`."
+        pt-BR: "O Prefix compara segmentos inteiros do caminho: `/api` e tudo abaixo de `/api/`, mas não `/apiv2`."
+    - id: backend-port
+      type: bug
+      manual: k8s-ingress
+      prompt:
+        en: "The Service `shop-api` exposes port 80 and sends it to the pods' port 8080. Requests to /api fail with 503. Tap the broken line."
+        pt-BR: "O Service `shop-api` expõe a porta 80 e manda para a porta 8080 dos pods. As requisições para /api falham com 503. Toque na linha com problema."
+      file: ingress.yaml
+      lines:
+        - "- path: /api"
+        - "  pathType: Prefix"
+        - "  backend:"
+        - "    service:"
+        - "      name: shop-api"
+        - "      port: {number: 8080}"
+      answer: 5
+      explanation:
+        en: "The backend names a **Service** port. The Service listens on 80; 8080 is the pod's port, behind it."
+        pt-BR: "O backend usa uma porta do **Service**. O Service escuta na 80; a 8080 é a porta do pod, atrás dele."
+    - id: list
+      type: command
+      manual: k8s-ingress
+      prompt:
+        en: List the Ingresses in the current namespace.
+        pt-BR: Liste os Ingresses do namespace atual.
+      accept:
+        - kubectl get ingress
+        - kubectl get ingresses
+        - kubectl get ing
+        - k get ingress
+        - k get ing
+      explanation:
+        en: "`ing` is the short name. `kubectl describe ingress <name>` then shows rules, backends and events."
+        pt-BR: "`ing` é o nome curto. Depois, `kubectl describe ingress <nome>` mostra regras, backends e eventos."
+    - id: frozen
+      type: choice
+      manual: k8s-ingress
+      prompt:
+        en: Your team needs a 10% canary and header-based routing in a portable way. What is the modern choice?
+        pt-BR: Seu time precisa de um canary de 10% e roteamento por header, de forma portável. Qual é a escolha moderna?
+      options:
+        - en: Gateway API HTTPRoutes
+          pt-BR: HTTPRoutes da Gateway API
+        - en: Ingress annotations of the current controller
+          pt-BR: Annotations de Ingress do controller atual
+        - en: One LoadBalancer Service per version
+          pt-BR: Um Service LoadBalancer por versão
+        - en: A NodePort Service
+          pt-BR: Um Service NodePort
+      answer: 0
+      explanation:
+        en: "The Ingress API is frozen, and those features only exist as controller-specific annotations. HTTPRoute has weights and header matches in its spec."
+        pt-BR: "A API de Ingress está congelada, e essas features só existem como annotations de cada controller. O HTTPRoute tem pesos e match por header no próprio spec."

@@ -1,0 +1,121 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: k8s-argocd-apps
+spec:
+  title:
+    en: Describe the shop as Argo CD Applications
+    pt-BR: Descreva a loja como Applications do Argo CD
+  summary:
+    en: Fix the broken staging Application and write the one for production, with automated sync, prune and self-heal.
+    pt-BR: Conserte a Application de staging quebrada e escreva a de produção, com sync automático, prune e self-heal.
+  track: kubernetes
+  unit: gitops
+  concepts: [k8s-argocd, k8s-gitops, k8s-kustomize]
+  durationMinutes: 25
+  xp: 60
+  instructions:
+    en: |-
+      The team is moving the shop to Argo CD. `~/platform-config` is a copy of the config repository, `https://github.com/acme/platform-config.git`: look at its folders with `find ~/platform-config -name kustomization.yaml`.
+
+      Argo CD itself does not run in this lab, but its Application resource does: the cluster validates what you write, and the checks read it as Argo CD would. Work in your lab namespace (in a real install, Applications live in `argocd`).
+
+      1. The Application `shop-staging` already exists and never synced. Find its two mistakes (compare its `source` with the repo) and fix them: `kubectl edit application shop-staging`.
+      2. Create the Application `shop-prod`, project `default`, that deploys the prod overlay from the `main` branch to the namespace `shop-prod` **in the same cluster** as Argo CD.
+      3. `shop-prod` syncs automatically, deletes what is removed from Git, undoes manual changes, and creates its namespace if missing.
+
+      Then press Check.
+    pt-BR: |-
+      O time está passando a loja para o Argo CD. O `~/platform-config` é uma cópia do repositório de config, `https://github.com/acme/platform-config.git`: veja as pastas com `find ~/platform-config -name kustomization.yaml`.
+
+      O Argo CD em si não roda neste lab, mas o recurso Application dele sim: o cluster valida o que você escreve, e os checks leem como o Argo CD leria. Trabalhe no namespace do seu lab (numa instalação de verdade, as Applications ficam no `argocd`).
+
+      1. A Application `shop-staging` já existe e nunca sincronizou. Ache os dois erros dela (compare a `source` com o repositório) e corrija: `kubectl edit application shop-staging`.
+      2. Crie a Application `shop-prod`, projeto `default`, que implanta o overlay de prod do branch `main` no namespace `shop-prod`, **no mesmo cluster** do Argo CD.
+      3. A `shop-prod` sincroniza sozinha, apaga o que sair do Git, desfaz mudanças manuais e cria o namespace se não existir.
+
+      Depois clique em Verificar.
+  setup: |-
+    kubectl apply -f - <<'YAML'
+    apiVersion: argoproj.io/v1alpha1
+    kind: Application
+    metadata:
+      name: shop-staging
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/acme/platform-config.git
+        targetRevision: mian
+        path: apps/shop/overlay/staging
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: shop-staging
+    YAML
+    ws <<'SH'
+    mkdir -p platform-config/apps/shop/base platform-config/apps/shop/overlays/staging platform-config/apps/shop/overlays/prod
+    cd platform-config
+    git init -q
+    printf 'apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources: [deployment.yaml]\n' > apps/shop/base/kustomization.yaml
+    printf 'apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: shop}\nspec:\n  selector: {matchLabels: {app: shop}}\n  template:\n    metadata: {labels: {app: shop}}\n    spec: {containers: [{name: shop, image: ghcr.io/acme/shop:1.4.0}]}\n' > apps/shop/base/deployment.yaml
+    for env in staging prod; do
+      printf 'apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nnamespace: shop-%s\nresources: [../../base]\n' "$env" > "apps/shop/overlays/$env/kustomization.yaml"
+    done
+    git add . && git commit -qm "Add shop base and overlays"
+    SH
+  checks:
+    - id: staging
+      title:
+        en: shop-staging points to the staging overlay on main
+        pt-BR: a shop-staging aponta para o overlay de staging no main
+      script: |-
+        got=$(kubectl get application shop-staging -o jsonpath='{.spec.source.targetRevision} {.spec.source.path}')
+        case "$got" in "main apps/shop/overlays/staging"|"main apps/shop/overlays/staging/"|"HEAD apps/shop/overlays/staging") ;; *) echo "$got"; exit 1;; esac
+    - id: prod-source
+      title:
+        en: shop-prod deploys the prod overlay of the repo from main
+        pt-BR: a shop-prod implanta o overlay de prod do repositório a partir do main
+      script: |-
+        a=$(kubectl get application shop-prod -o json) &&
+        jq -e '.spec.project == "default" and
+               (.spec.source.repoURL | rtrimstr("/") | rtrimstr(".git")) == "https://github.com/acme/platform-config" and
+               (.spec.source.targetRevision == "main") and
+               (.spec.source.path | rtrimstr("/")) == "apps/shop/overlays/prod"' <<<"$a" >/dev/null
+    - id: prod-destination
+      title:
+        en: shop-prod goes to the namespace shop-prod in Argo CD's own cluster
+        pt-BR: a shop-prod vai para o namespace shop-prod no próprio cluster do Argo CD
+      script: |-
+        kubectl get application shop-prod -o json | jq -e '.spec.destination.namespace == "shop-prod" and
+          (.spec.destination.server == "https://kubernetes.default.svc" or .spec.destination.name == "in-cluster")' >/dev/null
+    - id: prod-sync
+      title:
+        en: shop-prod syncs automatically with prune, self-heal and CreateNamespace
+        pt-BR: a shop-prod sincroniza sozinha com prune, self-heal e CreateNamespace
+      script: |-
+        kubectl get application shop-prod -o json | jq -e '.spec.syncPolicy.automated.prune == true and
+          .spec.syncPolicy.automated.selfHeal == true and
+          ((.spec.syncPolicy.automated.enabled // true) == true) and
+          ((.spec.syncPolicy.syncOptions // []) | index("CreateNamespace=true") != null)' >/dev/null
+  solution: |-
+    kubectl patch application shop-staging --type=merge -p '{"spec":{"source":{"targetRevision":"main","path":"apps/shop/overlays/staging"}}}'
+    kubectl apply -f - <<'YAML'
+    apiVersion: argoproj.io/v1alpha1
+    kind: Application
+    metadata:
+      name: shop-prod
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/acme/platform-config.git
+        targetRevision: main
+        path: apps/shop/overlays/prod
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: shop-prod
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+    YAML

@@ -1,0 +1,146 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: k8s-kustomize-overlay
+spec:
+  title:
+    en: A production overlay with Kustomize
+    pt-BR: Um overlay de produção com Kustomize
+  summary:
+    en: Add a prod overlay on top of a shared base, without copying YAML, and apply it.
+    pt-BR: Adicione um overlay de prod em cima de uma base compartilhada, sem copiar YAML, e aplique.
+  track: kubernetes
+  unit: packaging
+  concepts: [k8s-kustomize, k8s-configmap, k8s-deployment]
+  durationMinutes: 25
+  xp: 60
+  instructions:
+    en: |-
+      `~/shop` has a Kustomize **base** and a **staging** overlay. Look at them with `kubectl kustomize ~/shop/overlays/staging`. Production is missing.
+
+      Create `~/shop/overlays/prod` as an overlay of the base, without copying the base files and without changing them:
+
+      1. Every object is named with the prefix `prod-` (the Deployment becomes `prod-shop`).
+      2. The Deployment runs **3** replicas.
+      3. Every object has the label `env: prod`.
+      4. The ConfigMap `shop-config` gets `LOG_LEVEL=warn` instead of `info` (merge it with the base's generator).
+
+      Then apply it to your namespace with `kubectl apply -k` and wait until the 3 pods are Ready. Then press Check.
+    pt-BR: |-
+      O `~/shop` tem uma **base** de Kustomize e um overlay de **staging**. Olhe os dois com `kubectl kustomize ~/shop/overlays/staging`. Falta produção.
+
+      Crie o `~/shop/overlays/prod` como overlay da base, sem copiar os arquivos da base e sem mudar eles:
+
+      1. Todo objeto tem o prefixo `prod-` no nome (o Deployment vira `prod-shop`).
+      2. O Deployment roda **3** réplicas.
+      3. Todo objeto tem o label `env: prod`.
+      4. O ConfigMap `shop-config` recebe `LOG_LEVEL=warn` em vez de `info` (faça merge com o gerador da base).
+
+      Depois aplique no seu namespace com `kubectl apply -k` e espere os 3 pods ficarem Ready. Depois clique em Verificar.
+  setup: |-
+    ws <<'SH'
+    mkdir -p shop/base shop/overlays/staging
+    cd shop/base
+    cat > deployment.yaml <<'YAML'
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: shop
+    spec:
+      replicas: 1
+      selector: {matchLabels: {app: shop}}
+      template:
+        metadata: {labels: {app: shop}}
+        spec:
+          containers:
+            - name: nginx
+              image: nginx:1.27-alpine
+              envFrom: [{configMapRef: {name: shop-config}}]
+              ports: [{containerPort: 80}]
+    YAML
+    cat > service.yaml <<'YAML'
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: shop
+    spec:
+      selector: {app: shop}
+      ports: [{port: 80}]
+    YAML
+    cat > kustomization.yaml <<'YAML'
+    apiVersion: kustomize.config.k8s.io/v1beta1
+    kind: Kustomization
+    resources:
+      - deployment.yaml
+      - service.yaml
+    configMapGenerator:
+      - name: shop-config
+        literals: [LOG_LEVEL=info]
+    YAML
+    cd ../overlays/staging
+    cat > kustomization.yaml <<'YAML'
+    apiVersion: kustomize.config.k8s.io/v1beta1
+    kind: Kustomization
+    namePrefix: staging-
+    labels:
+      - pairs: {env: staging}
+    resources:
+      - ../../base
+    configMapGenerator:
+      - name: shop-config
+        behavior: merge
+        literals: [LOG_LEVEL=debug]
+    YAML
+    SH
+  checks:
+    - id: overlay
+      title:
+        en: overlays/prod builds on top of the base, which is unchanged
+        pt-BR: o overlay de prod é montado em cima da base, que não mudou
+      script: |-
+        ws 'grep -Eq "^\s*-\s*\.\./\.\./base/?\s*$" shop/overlays/prod/kustomization.yaml &&
+            kubectl kustomize shop/overlays/prod > /dev/null &&
+            base=$(kubectl kustomize shop/base) &&
+            grep -q "^  replicas: 1$" <<<"$base" && grep -q "LOG_LEVEL: info" <<<"$base" && ! grep -q "env:" <<<"$base"'
+    - id: deployment
+      title:
+        en: prod-shop runs 3 Ready replicas labeled env=prod
+        pt-BR: o prod-shop roda 3 réplicas Ready com o label env=prod
+      script: |-
+        [ "$(kubectl get deployment prod-shop -o jsonpath='{.spec.replicas} {.status.readyReplicas} {.metadata.labels.env}')" = "3 3 prod" ]
+    - id: config
+      title:
+        en: prod-shop reads LOG_LEVEL=warn from its prod- ConfigMap
+        pt-BR: o prod-shop lê LOG_LEVEL=warn do ConfigMap prod-
+      script: |-
+        cm=$(kubectl get deployment prod-shop -o jsonpath='{.spec.template.spec.containers[0].envFrom[0].configMapRef.name}') &&
+        case "$cm" in prod-shop-config-*) ;; *) echo "uses ConfigMap $cm"; exit 1;; esac &&
+        [ "$(kubectl get configmap "$cm" -o jsonpath='{.data.LOG_LEVEL}')" = warn ]
+    - id: service
+      title:
+        en: the Service prod-shop has the 3 pods behind it
+        pt-BR: o Service prod-shop tem os 3 pods atrás dele
+      script: |-
+        n=$(kubectl get endpointslices -l kubernetes.io/service-name=prod-shop -o jsonpath='{range .items[*].endpoints[*]}{.addresses[0]}{"\n"}{end}' | grep -c .)
+        [ "$n" -eq 3 ]
+  solution: |-
+    mkdir -p ~/shop/overlays/prod
+    cat > ~/shop/overlays/prod/kustomization.yaml <<'YAML'
+    apiVersion: kustomize.config.k8s.io/v1beta1
+    kind: Kustomization
+    namePrefix: prod-
+    labels:
+      - pairs: {env: prod}
+    resources:
+      - ../../base
+    replicas:
+      - name: shop
+        count: 3
+    configMapGenerator:
+      - name: shop-config
+        behavior: merge
+        literals: [LOG_LEVEL=warn]
+    YAML
+    kubectl apply -k ~/shop/overlays/prod
+    kubectl rollout status deployment prod-shop --timeout=180s
+    for _ in $(seq 30); do [ "$(kubectl get endpointslices -l kubernetes.io/service-name=prod-shop -o jsonpath='{range .items[*].endpoints[*]}{.addresses[0]}{"\n"}{end}' | grep -c .)" -eq 3 ] && break; sleep 2; done

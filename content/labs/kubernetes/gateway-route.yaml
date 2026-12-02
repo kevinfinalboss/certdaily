@@ -1,0 +1,168 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: k8s-gateway-route
+spec:
+  title:
+    en: From Ingress to Gateway API
+    pt-BR: Do Ingress para a Gateway API
+  summary:
+    en: Replace an old Ingress with an HTTPRoute on a real Gateway, and send traffic through it.
+    pt-BR: Troque um Ingress antigo por um HTTPRoute num Gateway de verdade, e mande tráfego por ele.
+  track: kubernetes
+  unit: traffic
+  concepts: [k8s-gateway-api, k8s-ingress, k8s-service]
+  durationMinutes: 25
+  xp: 60
+  instructions:
+    en: |-
+      The shop runs two Services in your namespace, `shop-web` and `shop-api`. They used to be exposed by the Ingress in `~/ingress.yaml`, but this cluster has no Ingress controller anymore: it runs the **Gateway API**, with the Gateway `certdaily` in the namespace `certdaily`.
+
+      Write an **HTTPRoute** named `shop` with the same routing as the Ingress:
+
+      1. It attaches to the Gateway `certdaily` (namespace `certdaily`), on its listener `labs`.
+      2. It serves only your lab's hostname, which is in `$LAB_HOST` (`echo $LAB_HOST`).
+      3. Requests under `/api` go to `shop-api`, everything else to `shop-web`.
+
+      Test it from the terminal: `curl -H "Host: $LAB_HOST" $GATEWAY_URL/` and `.../api/health`. If nothing answers, read the route's status with `kubectl describe httproute shop`. Then press Check.
+    pt-BR: |-
+      A loja roda dois Services no seu namespace, `shop-web` e `shop-api`. Eles eram expostos pelo Ingress do `~/ingress.yaml`, mas este cluster não tem mais Ingress controller: ele roda a **Gateway API**, com o Gateway `certdaily` no namespace `certdaily`.
+
+      Escreva um **HTTPRoute** chamado `shop` com o mesmo roteamento do Ingress:
+
+      1. Ele se pendura no Gateway `certdaily` (namespace `certdaily`), no listener `labs`.
+      2. Ele atende só o hostname do seu lab, que está em `$LAB_HOST` (`echo $LAB_HOST`).
+      3. Requisições abaixo de `/api` vão para o `shop-api`, todo o resto para o `shop-web`.
+
+      Teste pelo terminal: `curl -H "Host: $LAB_HOST" $GATEWAY_URL/` e `.../api/health`. Se nada responder, leia o status da rota com `kubectl describe httproute shop`. Depois clique em Verificar.
+  setup: |-
+    kubectl apply -f - <<'YAML'
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: shop-web-html
+    data:
+      index.html: "shop web\n"
+    ---
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: shop-api-html
+    data:
+      health: "api ok\n"
+    ---
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: shop-web
+    spec:
+      selector: {matchLabels: {app: shop-web}}
+      template:
+        metadata: {labels: {app: shop-web}}
+        spec:
+          containers:
+            - name: nginx
+              image: nginx:1.27-alpine
+              ports: [{containerPort: 80}]
+              volumeMounts: [{name: html, mountPath: /usr/share/nginx/html}]
+          volumes: [{name: html, configMap: {name: shop-web-html}}]
+    ---
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: shop-api
+    spec:
+      selector: {matchLabels: {app: shop-api}}
+      template:
+        metadata: {labels: {app: shop-api}}
+        spec:
+          containers:
+            - name: nginx
+              image: nginx:1.27-alpine
+              ports: [{containerPort: 80}]
+              volumeMounts: [{name: html, mountPath: /usr/share/nginx/html/api}]
+          volumes: [{name: html, configMap: {name: shop-api-html}}]
+    ---
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: shop-web
+    spec:
+      selector: {app: shop-web}
+      ports: [{port: 80, targetPort: 80}]
+    ---
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: shop-api
+    spec:
+      selector: {app: shop-api}
+      ports: [{port: 80, targetPort: 80}]
+    YAML
+    ws <<'SH'
+    cat > ingress.yaml <<YAML
+    # The old way. Kept for reference: no controller serves Ingresses here.
+    apiVersion: networking.k8s.io/v1
+    kind: Ingress
+    metadata:
+      name: shop
+    spec:
+      ingressClassName: nginx
+      rules:
+        - host: $LAB_HOST
+          http:
+            paths:
+              - path: /api
+                pathType: Prefix
+                backend:
+                  service: {name: shop-api, port: {number: 80}}
+              - path: /
+                pathType: Prefix
+                backend:
+                  service: {name: shop-web, port: {number: 80}}
+    YAML
+    SH
+    kubectl rollout status deployment shop-web --timeout=180s
+    kubectl rollout status deployment shop-api --timeout=180s
+  checks:
+    - id: accepted
+      title:
+        en: the HTTPRoute shop is accepted by the Gateway and its backends resolve
+        pt-BR: o HTTPRoute shop foi aceito pelo Gateway e os backends existem
+      script: |-
+        cond() { kubectl get httproute shop -o jsonpath="{.status.parents[?(@.parentRef.name==\"certdaily\")].conditions[?(@.type==\"$1\")].status}"; }
+        [ "$(cond Accepted)" = True ] || { kubectl get httproute shop -o jsonpath='{.status.parents[*].conditions[?(@.type=="Accepted")].message}'; exit 1; }
+        [ "$(cond ResolvedRefs)" = True ] || { kubectl get httproute shop -o jsonpath='{.status.parents[*].conditions[?(@.type=="ResolvedRefs")].message}'; exit 1; }
+    - id: web
+      title:
+        en: your hostname serves shop-web on /
+        pt-BR: o seu hostname serve o shop-web em /
+      script: |-
+        curl -fsS --max-time 5 -H "Host: $LAB_HOST" "$GATEWAY_URL/" | grep -qx "shop web"
+    - id: api
+      title:
+        en: your hostname serves shop-api under /api
+        pt-BR: o seu hostname serve o shop-api abaixo de /api
+      script: |-
+        curl -fsS --max-time 5 -H "Host: $LAB_HOST" "$GATEWAY_URL/api/health" | grep -qx "api ok"
+  solution: |-
+    kubectl apply -f - <<YAML
+    apiVersion: gateway.networking.k8s.io/v1
+    kind: HTTPRoute
+    metadata:
+      name: shop
+    spec:
+      parentRefs:
+        - name: certdaily
+          namespace: certdaily
+          sectionName: labs
+      hostnames: ["$LAB_HOST"]
+      rules:
+        - matches:
+            - path: {type: PathPrefix, value: /api}
+          backendRefs:
+            - {name: shop-api, port: 80}
+        - backendRefs:
+            - {name: shop-web, port: 80}
+    YAML
+    for _ in $(seq 30); do curl -fsS --max-time 3 -H "Host: $LAB_HOST" "$GATEWAY_URL/api/health" > /dev/null 2>&1 && break; sleep 2; done

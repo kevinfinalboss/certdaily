@@ -1,0 +1,85 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: k8s-gitops-promote
+spec:
+  title:
+    en: Promote and roll back through Git
+    pt-BR: Promova e reverta pelo Git
+  summary:
+    en: Ship a version from staging to production with a commit, then undo it the GitOps way when it misbehaves.
+    pt-BR: Leve uma versão de staging para produção com um commit, e depois desfaça do jeito GitOps quando ela der problema.
+  track: kubernetes
+  unit: gitops
+  concepts: [k8s-gitops, k8s-kustomize, k8s-argocd]
+  durationMinutes: 20
+  xp: 60
+  instructions:
+    en: |-
+      `~/platform-config` is your clone of the config repository that Argo CD watches. Its `origin` is `~/remote/platform-config.git`. Staging already runs `ghcr.io/acme/shop:1.5.0`; production runs `1.4.0`. See them with `kubectl kustomize apps/shop/overlays/prod`.
+
+      1. **Promote** 1.5.0 to production: change only the prod overlay, commit and push to `main`. Do not touch the base or staging.
+      2. Minutes later, checkout errors spike in production. **Roll back** with `git revert` of your promotion commit, then push. In GitOps the fix is a new commit, not a `kubectl` command and not a rewritten history.
+
+      In the end `origin/main` has your promotion, its revert on top, production on `1.4.0` again and staging still on `1.5.0`. Then press Check.
+    pt-BR: |-
+      O `~/platform-config` é o seu clone do repositório de config que o Argo CD observa. O `origin` dele é o `~/remote/platform-config.git`. Staging já roda `ghcr.io/acme/shop:1.5.0`; produção roda `1.4.0`. Veja com `kubectl kustomize apps/shop/overlays/prod`.
+
+      1. **Promova** a 1.5.0 para produção: mude só o overlay de prod, commite e envie para o `main`. Não mexa na base nem em staging.
+      2. Minutos depois, os erros de checkout disparam em produção. **Volte atrás** com `git revert` do seu commit de promoção, e envie. No GitOps o conserto é um commit novo, não um comando `kubectl` nem um histórico reescrito.
+
+      No fim, o `origin/main` tem a sua promoção, o revert dela em cima, produção de novo na `1.4.0` e staging ainda na `1.5.0`. Depois clique em Verificar.
+  setup: |-
+    ws <<'SH'
+    mkdir -p remote seed
+    git init -q --bare remote/platform-config.git
+    cd seed && git init -q
+    mkdir -p apps/shop/base apps/shop/overlays/staging apps/shop/overlays/prod
+    printf 'apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources: [deployment.yaml]\n' > apps/shop/base/kustomization.yaml
+    printf 'apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: shop}\nspec:\n  replicas: 1\n  selector: {matchLabels: {app: shop}}\n  template:\n    metadata: {labels: {app: shop}}\n    spec: {containers: [{name: shop, image: ghcr.io/acme/shop:1.3.0}]}\n' > apps/shop/base/deployment.yaml
+    ov() { printf 'apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nnamespace: shop-%s\nresources: [../../base]\nimages:\n  - name: ghcr.io/acme/shop\n    newTag: "%s"\n' "$1" "$2" > "apps/shop/overlays/$1/kustomization.yaml"; }
+    ov staging 1.4.0; ov prod 1.4.0
+    printf 'replicas:\n  - name: shop\n    count: 3\n' >> apps/shop/overlays/prod/kustomization.yaml
+    git add . && git commit -qm "shop: base with staging and prod on 1.4.0"
+    ov staging 1.5.0 && git commit -qam "staging: shop 1.5.0"
+    git remote add origin ~/remote/platform-config.git && git push -q -u origin main
+    cd ~ && rm -rf seed && git clone -q remote/platform-config.git platform-config
+    SH
+  checks:
+    - id: promoted
+      title:
+        en: a commit on origin/main promoted prod to 1.5.0
+        pt-BR: um commit no origin/main promoveu prod para a 1.5.0
+      script: |-
+        ws 'r=remote/platform-config.git; for c in $(git --git-dir=$r rev-list main); do
+              git --git-dir=$r show "$c:apps/shop/overlays/prod/kustomization.yaml" 2>/dev/null | grep -Eq "newTag: \"?1\.5\.0\"?$" && exit 0
+            done; exit 1'
+    - id: reverted
+      title:
+        en: the last commit on origin/main is a revert, and prod is back on 1.4.0 with 3 replicas
+        pt-BR: o último commit do origin/main é um revert, e prod voltou para a 1.4.0 com 3 réplicas
+      script: |-
+        ws 'r=remote/platform-config.git; git --git-dir=$r log -1 --format=%s main | grep -q "^Revert " &&
+            d=$(mktemp -d) && git --git-dir=$r archive main | tar -x -C "$d" &&
+            out=$(kubectl kustomize "$d/apps/shop/overlays/prod") && rm -rf "$d" &&
+            grep -q "image: ghcr.io/acme/shop:1.4.0" <<<"$out" && grep -q "replicas: 3" <<<"$out"'
+    - id: others
+      title:
+        en: staging still runs 1.5.0 and the base was not changed
+        pt-BR: staging continua na 1.5.0 e a base não mudou
+      script: |-
+        ws 'r=remote/platform-config.git;
+            git --git-dir=$r show main:apps/shop/overlays/staging/kustomization.yaml | grep -Eq "newTag: \"?1\.5\.0\"?$" &&
+            [ -z "$(git --git-dir=$r log --format=%h main -- apps/shop/base | sed 1d)" ]'
+    - id: in-sync
+      title:
+        en: your main and origin/main point to the same commit
+        pt-BR: o seu main e o origin/main apontam para o mesmo commit
+      script: ws '[ "$(git -C platform-config rev-parse main)" = "$(git --git-dir=remote/platform-config.git rev-parse main)" ]'
+  solution: |-
+    cd ~/platform-config
+    sed -i 's/newTag: "1.4.0"/newTag: "1.5.0"/' apps/shop/overlays/prod/kustomization.yaml
+    git commit -qam "prod: shop 1.5.0"
+    git push -q
+    git revert --no-edit HEAD >/dev/null
+    git push -q

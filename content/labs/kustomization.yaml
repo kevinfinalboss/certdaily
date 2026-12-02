@@ -6,3 +6,4 @@ resources:
   - fix-service.yaml
   - linux
   - git
+  - kubernetes

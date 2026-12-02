@@ -1,0 +1,118 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: k8s-persistent-volumes
+spec:
+  trackRef:
+    name: kubernetes
+  unit: storage
+  order: 2
+  title:
+    en: PersistentVolumes and claims
+    pt-BR: PersistentVolumes e claims
+  concepts: [k8s-persistent-volumes]
+  exercises:
+    - id: who-writes
+      type: choice
+      manual: k8s-persistent-volumes
+      prompt:
+        en: In a cluster with dynamic provisioning, what does the app team write to get a disk?
+        pt-BR: Num cluster com provisionamento dinâmico, o que o time do app escreve para ganhar um disco?
+      options:
+        - en: A PersistentVolumeClaim
+          pt-BR: Um PersistentVolumeClaim
+        - en: A PersistentVolume
+          pt-BR: Um PersistentVolume
+        - en: A StorageClass
+          pt-BR: Uma StorageClass
+        - en: A hostPath volume
+          pt-BR: Um volume hostPath
+      answer: 0
+      explanation:
+        en: "The claim asks; the StorageClass's provisioner creates the PV and the disk. PVs and classes are cluster-wide, usually managed by the platform team."
+        pt-BR: "O claim pede; o provisioner da StorageClass cria o PV e o disco. PVs e classes são do cluster todo, normalmente cuidados pelo time de plataforma."
+    - id: pending
+      type: choice
+      manual: k8s-persistent-volumes
+      prompt:
+        en: "A new PVC is `Pending`. `kubectl describe pvc` says `waiting for first consumer to be created before binding`. What now?"
+        pt-BR: "Um PVC novo está `Pending`. O `kubectl describe pvc` diz `waiting for first consumer to be created before binding`. E agora?"
+      options:
+        - en: Nothing is wrong; create the pod that uses it
+          pt-BR: Nada está errado; crie o pod que usa ele
+        - en: Create a PV by hand
+          pt-BR: Criar um PV na mão
+        - en: Change the access mode to ReadWriteMany
+          pt-BR: Mudar o modo de acesso para ReadWriteMany
+        - en: Delete and recreate the claim
+          pt-BR: Apagar e recriar o claim
+      answer: 0
+      explanation:
+        en: "With `WaitForFirstConsumer`, the disk is created only when a pod needs it, in that pod's zone. Pending until then is expected."
+        pt-BR: "Com `WaitForFirstConsumer`, o disco só é criado quando um pod precisa dele, na zona desse pod. Ficar Pending até lá é o esperado."
+    - id: wrong-class
+      type: bug
+      manual: k8s-persistent-volumes
+      prompt:
+        en: "`kubectl get storageclass` shows only `standard (default)`. This claim stays Pending forever, with `storageclass.storage.k8s.io \"ssd\" not found`. Tap the broken line."
+        pt-BR: "O `kubectl get storageclass` mostra só `standard (default)`. Este claim fica Pending para sempre, com `storageclass.storage.k8s.io \"ssd\" not found`. Toque na linha com problema."
+      file: data-pvc.yaml
+      lines:
+        - "kind: PersistentVolumeClaim"
+        - "metadata: {name: data}"
+        - "spec:"
+        - "  accessModes: [ReadWriteOnce]"
+        - "  storageClassName: ssd"
+        - "  resources: {requests: {storage: 1Gi}}"
+      answer: 4
+      explanation:
+        en: "The class does not exist. Use `standard`, or leave the field out to get the default class."
+        pt-BR: "A classe não existe. Use `standard`, ou deixe o campo de fora para usar a classe padrão."
+    - id: access-mode
+      type: choice
+      manual: k8s-persistent-volumes
+      prompt:
+        en: Three replicas on three different nodes must write to the same shared folder. Which access mode?
+        pt-BR: Três réplicas em três nós diferentes precisam gravar na mesma pasta compartilhada. Qual modo de acesso?
+      options:
+        - en: ReadWriteMany
+        - en: ReadWriteOnce
+        - en: ReadOnlyMany
+        - en: ReadWriteOncePod
+      answer: 0
+      explanation:
+        en: "Only RWX allows writes from many nodes, and it needs storage that supports it, such as NFS or CephFS. Cloud block disks are RWO."
+        pt-BR: "Só o RWX permite escrita de vários nós, e precisa de um storage que suporte, como NFS ou CephFS. Discos de bloco de nuvem são RWO."
+    - id: reclaim
+      type: choice
+      manual: k8s-persistent-volumes
+      prompt:
+        en: "Someone deleted a PVC by mistake. Its class has `reclaimPolicy: Delete`. What happened to the data?"
+        pt-BR: "Alguém apagou um PVC por engano. A classe dele tem `reclaimPolicy: Delete`. O que aconteceu com os dados?"
+      options:
+        - en: The PV and the disk were deleted with it
+          pt-BR: O PV e o disco foram apagados junto
+        - en: The PV is Released and the data can be reattached
+          pt-BR: O PV ficou Released e os dados podem ser religados
+        - en: Kubernetes keeps a snapshot for 7 days
+          pt-BR: O Kubernetes guarda um snapshot por 7 dias
+        - en: Nothing, PVCs cannot be deleted while a pod exists
+          pt-BR: Nada, PVCs não podem ser apagados enquanto um pod existe
+      answer: 0
+      explanation:
+        en: "With Delete, the disk goes too. With Retain, the PV stays Released with the data. Back up what matters either way."
+        pt-BR: "Com Delete, o disco vai junto. Com Retain, o PV fica Released com os dados. Faça backup do que importa de qualquer jeito."
+    - id: list
+      type: command
+      manual: k8s-persistent-volumes
+      prompt:
+        en: List the claims in the current namespace, to see whether they are Bound.
+        pt-BR: Liste os claims do namespace atual, para ver se estão Bound.
+      accept:
+        - kubectl get pvc
+        - kubectl get persistentvolumeclaims
+        - kubectl get persistentvolumeclaim
+        - k get pvc
+      explanation:
+        en: "`kubectl get pv` lists the volumes of the whole cluster, with the claim each one is bound to."
+        pt-BR: "O `kubectl get pv` lista os volumes do cluster todo, com o claim a que cada um está ligado."

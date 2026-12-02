@@ -1,0 +1,128 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: k8s-scheduling
+spec:
+  trackRef:
+    name: kubernetes
+  unit: resources
+  order: 3
+  title:
+    en: Scheduling
+    pt-BR: Agendamento
+  concepts: [k8s-scheduling]
+  exercises:
+    - id: pending-message
+      type: choice
+      manual: k8s-scheduling
+      prompt:
+        en: "A pod is Pending with `0/4 nodes are available: 4 node(s) didn't match Pod's node affinity/selector`. What do you check first?"
+        pt-BR: "Um pod está Pending com `0/4 nodes are available: 4 node(s) didn't match Pod's node affinity/selector`. O que você confere primeiro?"
+      options:
+        - en: The pod's nodeSelector or affinity against the nodes' labels
+          pt-BR: O nodeSelector ou a affinity do pod contra os labels dos nós
+        - en: The nodes' free memory
+          pt-BR: A memória livre dos nós
+        - en: The image name
+          pt-BR: O nome da imagem
+        - en: The Service selector
+          pt-BR: O selector do Service
+      answer: 0
+      explanation:
+        en: "The message names the filter that failed. Compare with `kubectl get nodes --show-labels`."
+        pt-BR: "A mensagem diz qual filtro falhou. Compare com o `kubectl get nodes --show-labels`."
+    - id: taint
+      type: command
+      manual: k8s-scheduling
+      prompt:
+        en: "Reserve the node `gpu-1`: new pods without a toleration for `dedicated=gpu` must not be placed there."
+        pt-BR: "Reserve o nó `gpu-1`: pods novos sem uma toleration para `dedicated=gpu` não podem ser colocados lá."
+      accept:
+        - kubectl taint nodes gpu-1 dedicated=gpu:NoSchedule
+        - kubectl taint node gpu-1 dedicated=gpu:NoSchedule
+        - kubectl taint no gpu-1 dedicated=gpu:NoSchedule
+        - k taint nodes gpu-1 dedicated=gpu:NoSchedule
+      explanation:
+        en: "`NoSchedule` affects only new pods. `NoExecute` would also evict running pods without the toleration."
+        pt-BR: "O `NoSchedule` afeta só pods novos. O `NoExecute` também despejaria os pods rodando sem a toleration."
+    - id: toleration-alone
+      type: choice
+      manual: k8s-scheduling
+      prompt:
+        en: The training pods tolerate `dedicated=gpu:NoSchedule`, but many of them land on normal nodes. Why?
+        pt-BR: Os pods de treino toleram `dedicated=gpu:NoSchedule`, mas muitos caem em nós normais. Por quê?
+      options:
+        - en: A toleration allows the GPU nodes, it does not require them; add a nodeSelector or affinity
+          pt-BR: Uma toleration permite os nós de GPU, não exige; adicione um nodeSelector ou affinity
+        - en: The taint is on the wrong nodes
+          pt-BR: O taint está nos nós errados
+        - en: Tolerations only work with DaemonSets
+          pt-BR: Tolerations só funcionam com DaemonSets
+        - en: The scheduler ignores tolerations under load
+          pt-BR: O scheduler ignora tolerations sob carga
+      answer: 0
+      explanation:
+        en: "Taints repel, affinity attracts. Dedicated nodes usually need both: a taint on the node, and toleration plus selector on the pod."
+        pt-BR: "Taints repelem, affinity atrai. Nós dedicados normalmente precisam dos dois: um taint no nó, e toleration mais selector no pod."
+    - id: anti-affinity
+      type: choice
+      manual: k8s-scheduling
+      prompt:
+        en: "4 replicas use **required** pod anti-affinity on `kubernetes.io/hostname`, and the cluster has 3 nodes. What happens?"
+        pt-BR: "4 réplicas usam pod anti-affinity **obrigatória** em `kubernetes.io/hostname`, e o cluster tem 3 nós. O que acontece?"
+      options:
+        - en: 3 run, one on each node, and 1 stays Pending
+          pt-BR: 3 rodam, uma em cada nó, e 1 fica Pending
+        - en: All 4 run, two of them on one node
+          pt-BR: As 4 rodam, duas num mesmo nó
+        - en: None runs
+          pt-BR: Nenhuma roda
+        - en: The Deployment is refused
+          pt-BR: O Deployment é recusado
+      answer: 0
+      explanation:
+        en: "Required means never two on one node. Use preferred anti-affinity, or topologySpreadConstraints with ScheduleAnyway, to spread without blocking."
+        pt-BR: "Obrigatória quer dizer nunca duas no mesmo nó. Use anti-affinity preferida, ou topologySpreadConstraints com ScheduleAnyway, para espalhar sem travar."
+    - id: spread
+      type: choice
+      manual: k8s-scheduling
+      prompt:
+        en: Which field keeps a Deployment's replicas evenly spread across zones?
+        pt-BR: Qual campo mantém as réplicas de um Deployment espalhadas por igual entre as zonas?
+      code: |-
+        spec:
+          template:
+            spec:
+              ????:
+                - maxSkew: 1
+                  topologyKey: topology.kubernetes.io/zone
+                  whenUnsatisfiable: ScheduleAnyway
+                  labelSelector: {matchLabels: {app: web}}
+      options:
+        - en: topologySpreadConstraints
+        - en: affinity
+        - en: tolerations
+        - en: nodeSelector
+      answer: 0
+      explanation:
+        en: "`maxSkew: 1` allows at most one pod of difference between zones."
+        pt-BR: "O `maxSkew: 1` permite no máximo um pod de diferença entre as zonas."
+    - id: noexecute
+      type: choice
+      manual: k8s-scheduling
+      prompt:
+        en: "A node stops responding. A few minutes later its pods are recreated elsewhere. Which mechanism did it?"
+        pt-BR: "Um nó para de responder. Alguns minutos depois os pods dele são recriados em outro lugar. Que mecanismo fez isso?"
+      options:
+        - en: A NoExecute taint added to the not-ready node
+          pt-BR: Um taint NoExecute colocado no nó que não está pronto
+        - en: The kubelet of that node
+          pt-BR: O kubelet daquele nó
+        - en: A PodDisruptionBudget
+          pt-BR: Um PodDisruptionBudget
+        - en: The HPA
+          pt-BR: O HPA
+      answer: 0
+      explanation:
+        en: "Kubernetes taints unreachable nodes with `NoExecute`; pods tolerate it for 300 seconds by default, then they are evicted and their controllers recreate them."
+        pt-BR: "O Kubernetes coloca taints `NoExecute` em nós inalcançáveis; os pods toleram por 300 segundos por padrão, depois são despejados e os controllers recriam."

@@ -1,0 +1,109 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: k8s-statefulsets
+spec:
+  trackRef:
+    name: kubernetes
+  unit: storage
+  order: 3
+  title:
+    en: StatefulSets
+    pt-BR: StatefulSets
+  concepts: [k8s-statefulset, k8s-persistent-volumes]
+  exercises:
+    - id: why
+      type: choice
+      manual: k8s-statefulset
+      prompt:
+        en: A 3-node Kafka cluster needs each broker to keep its own data and a fixed name the others can reach. Which workload?
+        pt-BR: Um cluster Kafka de 3 nós precisa que cada broker guarde os próprios dados e tenha um nome fixo que os outros consigam alcançar. Qual workload?
+      options:
+        - en: StatefulSet
+        - en: Deployment with one PVC
+          pt-BR: Deployment com um PVC
+        - en: DaemonSet
+        - en: Three bare pods
+          pt-BR: Três pods soltos
+      answer: 0
+      explanation:
+        en: "A StatefulSet gives each replica a stable name (kafka-0, kafka-1...), stable DNS and its own claim from volumeClaimTemplates."
+        pt-BR: "Um StatefulSet dá a cada réplica um nome estável (kafka-0, kafka-1...), DNS estável e um claim próprio a partir do volumeClaimTemplates."
+    - id: claim-name
+      type: choice
+      manual: k8s-statefulset
+      prompt:
+        en: "The StatefulSet `db` has a volumeClaimTemplate named `data`. What is the claim of the pod `db-2` called?"
+        pt-BR: "O StatefulSet `db` tem um volumeClaimTemplate chamado `data`. Como se chama o claim do pod `db-2`?"
+      options:
+        - en: data-db-2
+        - en: db-2-data
+        - en: data
+        - en: db-data-2
+      answer: 0
+      explanation:
+        en: "Claims are named `<template>-<pod>`. When `db-2` is recreated, it finds `data-db-2` again and gets its data back."
+        pt-BR: "Os claims se chamam `<template>-<pod>`. Quando o `db-2` é recriado, ele acha o `data-db-2` de novo e recupera os dados."
+    - id: dns
+      type: choice
+      manual: k8s-statefulset
+      prompt:
+        en: "With the headless Service `db` in namespace `shop`, which name reaches exactly the pod `db-0`?"
+        pt-BR: "Com o Service headless `db` no namespace `shop`, qual nome alcança exatamente o pod `db-0`?"
+      options:
+        - en: db-0.db.shop.svc.cluster.local
+        - en: db.shop.svc.cluster.local
+        - en: db-0.shop.svc.cluster.local
+        - en: db.db-0.shop.svc.cluster.local
+      answer: 0
+      explanation:
+        en: "`<pod>.<service>.<namespace>.svc.cluster.local`. The plain Service name returns the IPs of all ready pods."
+        pt-BR: "`<pod>.<service>.<namespace>.svc.cluster.local`. O nome do Service sozinho devolve os IPs de todos os pods prontos."
+    - id: headless
+      type: bug
+      manual: k8s-statefulset
+      prompt:
+        en: "`db-0.db` does not resolve, although the StatefulSet sets `serviceName: db`. Tap the line to change."
+        pt-BR: "O `db-0.db` não resolve, embora o StatefulSet defina `serviceName: db`. Toque na linha a mudar."
+      file: db-service.yaml
+      lines:
+        - "kind: Service"
+        - "metadata: {name: db}"
+        - "spec:"
+        - "  type: ClusterIP"
+        - "  selector: {app: db}"
+        - "  ports: [{port: 5432}]"
+      answer: 3
+      explanation:
+        en: "Per-pod DNS names come from a **headless** Service: `clusterIP: None`. A normal ClusterIP Service only has one name and one virtual IP."
+        pt-BR: "Os nomes DNS por pod vêm de um Service **headless**: `clusterIP: None`. Um Service ClusterIP normal só tem um nome e um IP virtual."
+    - id: scale-down
+      type: choice
+      manual: k8s-statefulset
+      prompt:
+        en: You scale the StatefulSet `db` from 3 to 2. What happens to `data-db-2`?
+        pt-BR: Você reduz o StatefulSet `db` de 3 para 2. O que acontece com o `data-db-2`?
+      options:
+        - en: It stays; scaling back to 3 reuses it
+          pt-BR: Fica; voltar para 3 reaproveita ele
+        - en: It is deleted with the pod
+          pt-BR: É apagado junto com o pod
+        - en: It is attached to db-1
+          pt-BR: É ligado ao db-1
+        - en: It becomes read-only
+          pt-BR: Vira só leitura
+      answer: 0
+      explanation:
+        en: "StatefulSets never delete claims on their own, to protect data. Delete them yourself when you are sure."
+        pt-BR: "StatefulSets nunca apagam claims sozinhos, para proteger os dados. Apague você mesmo quando tiver certeza."
+    - id: order
+      type: build
+      manual: k8s-statefulset
+      prompt:
+        en: In which order does the StatefulSet `db` with 3 replicas start its pods by default?
+        pt-BR: Em que ordem o StatefulSet `db` com 3 réplicas sobe os pods por padrão?
+      tokens: ["db-0", "db-1", "db-2"]
+      answerTokens: ["db-0", "db-1", "db-2"]
+      explanation:
+        en: "One at a time, each waiting for the previous to be Ready, and the reverse order when stopping. `podManagementPolicy: Parallel` turns that off."
+        pt-BR: "Um por vez, cada um esperando o anterior ficar Ready, e na ordem inversa ao parar. O `podManagementPolicy: Parallel` desliga isso."

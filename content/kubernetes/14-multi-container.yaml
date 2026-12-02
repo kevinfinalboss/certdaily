@@ -1,0 +1,124 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: k8s-multi-container
+spec:
+  trackRef:
+    name: kubernetes
+  unit: basics
+  order: 3
+  title:
+    en: Init containers and sidecars
+    pt-BR: Init containers e sidecars
+  concepts: [k8s-multi-container, k8s-volumes]
+  exercises:
+    - id: init-status
+      type: choice
+      manual: k8s-multi-container
+      prompt:
+        en: "A pod stays in `Init:0/2` for ten minutes, with no restarts. What is the most likely cause?"
+        pt-BR: "Um pod fica em `Init:0/2` por dez minutos, sem restarts. Qual é a causa mais provável?"
+      options:
+        - en: The first init container is still running, probably waiting for something
+          pt-BR: O primeiro init container ainda está rodando, provavelmente esperando algo
+        - en: The app container crashed
+          pt-BR: O container do app quebrou
+        - en: The image of the second init container is missing
+          pt-BR: A imagem do segundo init container não existe
+        - en: The pod has no node
+          pt-BR: O pod não tem nó
+      answer: 0
+      explanation:
+        en: "Init containers run in order. 0/2 with no errors means the first one has not finished, like a loop waiting for a database. Read its logs with `-c`."
+        pt-BR: "Init containers rodam em ordem. 0/2 sem erros quer dizer que o primeiro não terminou, como um loop esperando um banco. Leia os logs dele com `-c`."
+    - id: logs-container
+      type: command
+      manual: k8s-multi-container
+      prompt:
+        en: Show the logs of the container `wait-for-db` of the pod `shop-7d9`.
+        pt-BR: Mostre os logs do container `wait-for-db` do pod `shop-7d9`.
+      accept:
+        - kubectl logs shop-7d9 -c wait-for-db
+        - kubectl logs shop-7d9 --container wait-for-db
+        - kubectl logs shop-7d9 --container=wait-for-db
+        - kubectl logs -c wait-for-db shop-7d9
+        - k logs shop-7d9 -c wait-for-db
+      explanation:
+        en: "`-c` picks the container, init containers included. Without it kubectl uses the default container."
+        pt-BR: "O `-c` escolhe o container, inclusive init containers. Sem ele o kubectl usa o container padrão."
+    - id: native-sidecar
+      type: choice
+      manual: k8s-multi-container
+      prompt:
+        en: Make the log shipper a native sidecar that runs for the whole life of the pod.
+        pt-BR: Transforme o enviador de logs num sidecar nativo que roda a vida toda do pod.
+      code: |-
+        initContainers:
+          - name: log-shipper
+            image: fluent/fluent-bit:4.0
+            restartPolicy: ????
+      options:
+        - en: Always
+        - en: OnFailure
+        - en: Never
+        - en: Sidecar
+      answer: 0
+      explanation:
+        en: "An init container with `restartPolicy: Always` starts before the app, keeps running, and stops after it."
+        pt-BR: "Um init container com `restartPolicy: Always` sobe antes do app, continua rodando, e para depois dele."
+    - id: share-files
+      type: choice
+      manual: k8s-multi-container
+      prompt:
+        en: An init container renders `/config/app.yaml` and the app must read it. What do both containers need?
+        pt-BR: Um init container gera o `/config/app.yaml` e o app precisa ler. O que os dois containers precisam?
+      options:
+        - en: The same volume, such as an emptyDir, mounted in both
+          pt-BR: O mesmo volume, como um emptyDir, montado nos dois
+        - en: Nothing, containers of a pod share the filesystem
+          pt-BR: Nada, os containers de um pod compartilham o sistema de arquivos
+        - en: A ConfigMap that the init container updates
+          pt-BR: Um ConfigMap que o init container atualiza
+        - en: The same image
+          pt-BR: A mesma imagem
+      answer: 0
+      explanation:
+        en: "Containers of a pod share the network, not the filesystem. Files cross between them only through a shared volume."
+        pt-BR: "Os containers de um pod compartilham a rede, não o sistema de arquivos. Arquivos só passam de um para o outro por um volume compartilhado."
+    - id: localhost
+      type: choice
+      manual: k8s-multi-container
+      prompt:
+        en: A proxy sidecar must forward to the app, which listens on port 8080 in the same pod. Which address?
+        pt-BR: Um sidecar de proxy precisa repassar para o app, que escuta na porta 8080 no mesmo pod. Qual endereço?
+      options:
+        - en: localhost:8080
+        - en: the Service name, port 8080
+          pt-BR: o nome do Service, porta 8080
+        - en: the pod IP of the other container
+          pt-BR: o IP de pod do outro container
+        - en: app:8080, the container name
+          pt-BR: app:8080, o nome do container
+      answer: 0
+      explanation:
+        en: "Containers of a pod share one network namespace and one IP, so they reach each other on localhost."
+        pt-BR: "Os containers de um pod compartilham um namespace de rede e um IP, então se acessam pelo localhost."
+    - id: two-apps
+      type: choice
+      manual: k8s-multi-container
+      prompt:
+        en: The web frontend and the API are deployed and scaled separately. Should they share a pod?
+        pt-BR: O frontend web e a API são publicados e escalados separadamente. Devem dividir um pod?
+      options:
+        - en: No, two independent apps belong in two pods
+          pt-BR: Não, dois apps independentes vão em dois pods
+        - en: Yes, so they can use localhost
+          pt-BR: Sim, para poderem usar localhost
+        - en: Yes, it saves an IP address
+          pt-BR: Sim, economiza um endereço IP
+        - en: Only if they use the same image
+          pt-BR: Só se usarem a mesma imagem
+      answer: 0
+      explanation:
+        en: "A pod scales, restarts and is scheduled as one unit. Put containers together only when they must live and die together."
+        pt-BR: "Um pod escala, reinicia e é agendado como uma unidade. Junte containers só quando eles precisam viver e morrer juntos."

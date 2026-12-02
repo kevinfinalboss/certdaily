@@ -105,13 +105,17 @@ spec:
         en: "Look at `status.parents[].conditions`: Accepted and ResolvedRefs tell you whether the Gateway took the route and found its backends."
         pt-BR: "Olhe o `status.parents[].conditions`: Accepted e ResolvedRefs dizem se o Gateway aceitou a rota e achou os backends."
     - id: redirect
-      type: fill
+      type: choice
       manual: k8s-gateway-api
       prompt:
         en: Send requests for /old to /new with a 301, using a filter in the rule.
         pt-BR: Mande as requisições de /old para /new com um 301, usando um filtro na regra.
-      before: "filters: [{type:"
-      after: ", requestRedirect: {path: {type: ReplaceFullPath, replaceFullPath: /new}, statusCode: 301}}]"
+      code: |-
+        filters:
+          - type: ????
+            requestRedirect:
+              path: {type: ReplaceFullPath, replaceFullPath: /new}
+              statusCode: 301
       options:
         - en: RequestRedirect
         - en: URLRewrite

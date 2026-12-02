@@ -1,0 +1,120 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: k8s-security-context
+spec:
+  trackRef:
+    name: kubernetes
+  unit: security
+  order: 2
+  title:
+    en: securityContext and Pod Security
+    pt-BR: securityContext e Pod Security
+  concepts: [k8s-security-context]
+  exercises:
+    - id: non-root
+      type: choice
+      manual: k8s-security-context
+      prompt:
+        en: Which setting refuses to start the container if it would run as root?
+        pt-BR: Qual configuração recusa subir o container se ele fosse rodar como root?
+      code: |-
+        securityContext:
+          ????: true
+      options:
+        - en: runAsNonRoot
+        - en: privileged
+        - en: readOnlyRootFilesystem
+        - en: allowPrivilegeEscalation
+      answer: 0
+      explanation:
+        en: "The kubelet checks the user before starting the container. Combine it with `runAsUser` when the image's user is a name."
+        pt-BR: "O kubelet confere o usuário antes de subir o container. Combine com `runAsUser` quando o usuário da imagem é um nome."
+    - id: drop
+      type: bug
+      manual: k8s-security-context
+      prompt:
+        en: "The namespace enforces `restricted`, and this pod is refused. Tap the line that violates it."
+        pt-BR: "O namespace exige `restricted`, e este pod é recusado. Toque na linha que viola isso."
+      file: api.yaml
+      lines:
+        - "securityContext:"
+        - "  runAsNonRoot: true"
+        - "  allowPrivilegeEscalation: false"
+        - "  seccompProfile: {type: RuntimeDefault}"
+        - "  capabilities:"
+        - "    add: [\"NET_ADMIN\"]"
+      answer: 5
+      explanation:
+        en: "`restricted` requires `drop: [ALL]` and allows adding back only `NET_BIND_SERVICE`."
+        pt-BR: "O `restricted` exige `drop: [ALL]` e só permite adicionar de volta o `NET_BIND_SERVICE`."
+    - id: read-only
+      type: choice
+      manual: k8s-security-context
+      prompt:
+        en: "After `readOnlyRootFilesystem: true`, the app crashes with `cannot create /tmp/upload-1: Read-only file system`. The fix?"
+        pt-BR: "Depois do `readOnlyRootFilesystem: true`, o app quebra com `cannot create /tmp/upload-1: Read-only file system`. A correção?"
+      options:
+        - en: Mount an emptyDir at /tmp
+          pt-BR: Montar um emptyDir no /tmp
+        - en: Run the container as root
+          pt-BR: Rodar o container como root
+        - en: Add the capability DAC_OVERRIDE
+          pt-BR: Adicionar a capability DAC_OVERRIDE
+        - en: Turn readOnlyRootFilesystem off
+          pt-BR: Desligar o readOnlyRootFilesystem
+      answer: 0
+      explanation:
+        en: "Keep the image read-only and give the app writable volumes exactly where it needs them."
+        pt-BR: "Mantenha a imagem só leitura e dê ao app volumes graváveis exatamente onde ele precisa."
+    - id: label-ns
+      type: command
+      manual: k8s-security-context
+      prompt:
+        en: "Make the namespace `shop` refuse pods that violate the `baseline` level."
+        pt-BR: "Faça o namespace `shop` recusar pods que violam o nível `baseline`."
+      accept:
+        - kubectl label namespace shop pod-security.kubernetes.io/enforce=baseline
+        - kubectl label ns shop pod-security.kubernetes.io/enforce=baseline
+        - kubectl label namespace/shop pod-security.kubernetes.io/enforce=baseline
+        - kubectl label namespace shop pod-security.kubernetes.io/enforce=baseline --overwrite
+        - kubectl label ns shop pod-security.kubernetes.io/enforce=baseline --overwrite
+        - k label ns shop pod-security.kubernetes.io/enforce=baseline
+      explanation:
+        en: "Pod Security Admission reads these labels. `warn` and `audit` work the same way without refusing anything."
+        pt-BR: "O Pod Security Admission lê esses labels. O `warn` e o `audit` funcionam igual, sem recusar nada."
+    - id: modes
+      type: choice
+      manual: k8s-security-context
+      prompt:
+        en: You want to see which existing workloads would break under `restricted`, without breaking anything yet. Which mode?
+        pt-BR: Você quer ver quais workloads atuais quebrariam com `restricted`, sem quebrar nada ainda. Qual modo?
+      options:
+        - en: warn (and audit)
+          pt-BR: warn (e audit)
+        - en: enforce
+        - en: privileged
+        - en: dry-run
+      answer: 0
+      explanation:
+        en: "`warn=restricted` makes kubectl print the violations on every apply. Fix them, then switch to enforce."
+        pt-BR: "O `warn=restricted` faz o kubectl mostrar as violações a cada apply. Corrija, e depois troque para enforce."
+    - id: deployment-refused
+      type: choice
+      manual: k8s-security-context
+      prompt:
+        en: The namespace enforces `restricted`. You apply a Deployment that violates it, and kubectl says `created`. Where is the error?
+        pt-BR: O namespace exige `restricted`. Você aplica um Deployment que viola, e o kubectl diz `created`. Onde está o erro?
+      options:
+        - en: In the ReplicaSet's events; its pods are refused
+          pt-BR: Nos eventos do ReplicaSet; os pods dele são recusados
+        - en: Nowhere, Deployments are exempt
+          pt-BR: Em lugar nenhum, Deployments são isentos
+        - en: In the pod logs
+          pt-BR: Nos logs dos pods
+        - en: In the node's events
+          pt-BR: Nos eventos do nó
+      answer: 0
+      explanation:
+        en: "Pod Security checks pods. The Deployment is accepted, and the ReplicaSet fails to create each pod: `kubectl describe rs`."
+        pt-BR: "O Pod Security confere pods. O Deployment é aceito, e o ReplicaSet não consegue criar cada pod: `kubectl describe rs`."

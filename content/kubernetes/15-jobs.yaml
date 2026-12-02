@@ -1,0 +1,112 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: k8s-jobs
+spec:
+  trackRef:
+    name: kubernetes
+  unit: workloads
+  order: 3
+  title:
+    en: Jobs and CronJobs
+    pt-BR: Jobs e CronJobs
+  concepts: [k8s-jobs]
+  exercises:
+    - id: which-workload
+      type: choice
+      manual: k8s-jobs
+      prompt:
+        en: A database migration must run once before each release and then stop. Which workload?
+        pt-BR: Uma migration do banco precisa rodar uma vez antes de cada release e depois parar. Qual workload?
+      options:
+        - en: Job
+        - en: Deployment
+        - en: DaemonSet
+        - en: StatefulSet
+      answer: 0
+      explanation:
+        en: "A Job runs until it succeeds. A Deployment would restart the migration forever."
+        pt-BR: "Uma Job roda até ter sucesso. Um Deployment reiniciaria a migration para sempre."
+    - id: restart-policy
+      type: bug
+      manual: k8s-jobs
+      prompt:
+        en: "`kubectl apply` refuses this Job. Tap the broken line."
+        pt-BR: "O `kubectl apply` recusa esta Job. Toque na linha com problema."
+      file: migrate.yaml
+      lines:
+        - "kind: Job"
+        - "spec:"
+        - "  backoffLimit: 3"
+        - "  template:"
+        - "    spec:"
+        - "      restartPolicy: Always"
+        - "      containers: [{name: migrate, image: ghcr.io/acme/shop:1.4.2}]"
+      answer: 5
+      explanation:
+        en: "A Job's pods must end, so `restartPolicy` must be `Never` or `OnFailure`."
+        pt-BR: "Os pods de uma Job precisam terminar, então o `restartPolicy` tem que ser `Never` ou `OnFailure`."
+    - id: schedule
+      type: choice
+      manual: k8s-jobs
+      prompt:
+        en: "Which schedule runs a CronJob every weekday at 09:30?"
+        pt-BR: "Qual schedule roda uma CronJob todo dia útil às 09:30?"
+      options:
+        - en: "30 9 * * 1-5"
+        - en: "9 30 * * 1-5"
+        - en: "30 9 1-5 * *"
+        - en: "*/30 9 * * *"
+      answer: 0
+      explanation:
+        en: "The fields are minute, hour, day of month, month, day of week. 1-5 in the last field is Monday to Friday."
+        pt-BR: "Os campos são minuto, hora, dia do mês, mês, dia da semana. 1-5 no último campo é de segunda a sexta."
+    - id: concurrency
+      type: choice
+      manual: k8s-jobs
+      prompt:
+        en: A backup CronJob runs every hour, but sometimes takes 90 minutes. Two backups at once corrupt each other. What do you set?
+        pt-BR: Uma CronJob de backup roda de hora em hora, mas às vezes leva 90 minutos. Dois backups ao mesmo tempo se corrompem. O que você configura?
+      options:
+        - en: "concurrencyPolicy: Forbid"
+        - en: "concurrencyPolicy: Allow"
+        - en: "parallelism: 1"
+        - en: "backoffLimit: 0"
+      answer: 0
+      explanation:
+        en: "Forbid skips a run while the previous one is still going. `parallelism` is about pods inside one Job, not about overlapping Jobs."
+        pt-BR: "O Forbid pula uma execução enquanto a anterior ainda roda. O `parallelism` é sobre pods dentro de uma Job, não sobre Jobs sobrepostas."
+    - id: run-now
+      type: command
+      manual: k8s-jobs
+      prompt:
+        en: Run the CronJob `nightly-report` right now, as a Job named `report-manual`.
+        pt-BR: Rode a CronJob `nightly-report` agora mesmo, como uma Job chamada `report-manual`.
+      accept:
+        - kubectl create job report-manual --from=cronjob/nightly-report
+        - kubectl create job report-manual --from cronjob/nightly-report
+        - kubectl create job --from=cronjob/nightly-report report-manual
+        - k create job report-manual --from=cronjob/nightly-report
+      explanation:
+        en: "`--from=cronjob/...` copies the CronJob's jobTemplate, so you test exactly what will run at night."
+        pt-BR: "O `--from=cronjob/...` copia o jobTemplate da CronJob, então você testa exatamente o que vai rodar de noite."
+    - id: parallel
+      type: choice
+      manual: k8s-jobs
+      prompt:
+        en: The Job must process 10 files, each pod doing one, with 3 pods at a time.
+        pt-BR: A Job precisa processar 10 arquivos, cada pod fazendo um, com 3 pods por vez.
+      code: |-
+        spec:
+          completions: 10
+          ????: 3
+          completionMode: Indexed
+      options:
+        - en: parallelism
+        - en: backoffLimit
+        - en: replicas
+        - en: activeDeadlineSeconds
+      answer: 0
+      explanation:
+        en: "`completions` is how many succeed in total, `parallelism` how many run at once. Indexed mode gives each pod its number in `JOB_COMPLETION_INDEX`."
+        pt-BR: "O `completions` é quantos precisam ter sucesso no total, o `parallelism` quantos rodam ao mesmo tempo. O modo Indexed dá a cada pod o seu número em `JOB_COMPLETION_INDEX`."

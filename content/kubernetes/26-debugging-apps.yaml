@@ -1,0 +1,138 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: k8s-debugging-apps
+spec:
+  trackRef:
+    name: kubernetes
+  unit: troubleshooting
+  order: 2
+  title:
+    en: Debugging apps and the network
+    pt-BR: Depurando apps e a rede
+  concepts: [k8s-debugging, k8s-service]
+  exercises:
+    - id: events
+      type: command
+      manual: k8s-debugging
+      prompt:
+        en: List the events of the current namespace, oldest first and newest last.
+        pt-BR: Liste os eventos do namespace atual, dos mais antigos aos mais novos.
+      accept:
+        - kubectl get events --sort-by=.lastTimestamp
+        - kubectl get events --sort-by=.metadata.creationTimestamp
+        - kubectl get events --sort-by='.lastTimestamp'
+        - kubectl get ev --sort-by=.lastTimestamp
+        - kubectl events
+        - k get events --sort-by=.lastTimestamp
+      explanation:
+        en: "Without sorting, events come out in no useful order. `kubectl events` sorts them for you."
+        pt-BR: "Sem ordenar, os eventos saem numa ordem sem utilidade. O `kubectl events` já ordena para você."
+    - id: no-endpoints
+      type: choice
+      manual: k8s-debugging
+      prompt:
+        en: "The pods are Running and pass `wget localhost:8080` from inside, but the Service's EndpointSlice is empty. What do you check?"
+        pt-BR: "Os pods estão Running e respondem `wget localhost:8080` por dentro, mas o EndpointSlice do Service está vazio. O que você confere?"
+      options:
+        - en: The Service selector against the pod labels, and the readiness of the pods
+          pt-BR: O selector do Service contra os labels dos pods, e a readiness dos pods
+        - en: The Service's targetPort
+          pt-BR: O targetPort do Service
+        - en: The NetworkPolicies
+          pt-BR: As NetworkPolicies
+        - en: CoreDNS
+          pt-BR: O CoreDNS
+      answer: 0
+      explanation:
+        en: "Endpoints list the pods that match the selector **and** are Ready. A wrong targetPort still produces endpoints, just pointing at the wrong port."
+        pt-BR: "Os endpoints listam os pods que batem com o selector **e** estão Ready. Um targetPort errado ainda gera endpoints, só que apontando para a porta errada."
+    - id: other-namespace
+      type: choice
+      manual: k8s-debugging
+      prompt:
+        en: "A pod in namespace `web` gets `no such host` for `http://api`. The Service `api` exists in namespace `backend`. The fix?"
+        pt-BR: "Um pod no namespace `web` recebe `no such host` para `http://api`. O Service `api` existe no namespace `backend`. A correção?"
+      options:
+        - en: Call api.backend, or api.backend.svc.cluster.local
+          pt-BR: Chamar api.backend, ou api.backend.svc.cluster.local
+        - en: Restart CoreDNS
+          pt-BR: Reiniciar o CoreDNS
+        - en: Add a NetworkPolicy
+          pt-BR: Adicionar uma NetworkPolicy
+        - en: Use the pod IP
+          pt-BR: Usar o IP do pod
+      answer: 0
+      explanation:
+        en: "A short name only resolves in the caller's own namespace. Other namespaces need `<service>.<namespace>`."
+        pt-BR: "Um nome curto só resolve no namespace de quem chama. Outros namespaces precisam de `<service>.<namespace>`."
+    - id: debug-container
+      type: command
+      manual: k8s-debugging
+      prompt:
+        en: "The pod `api-7d9` uses a distroless image with no shell. Open an interactive `nicolaka/netshoot` container in it, targeting the container `api`."
+        pt-BR: "O pod `api-7d9` usa uma imagem distroless, sem shell. Abra nele um container interativo `nicolaka/netshoot`, mirando o container `api`."
+      accept:
+        - kubectl debug -it api-7d9 --image=nicolaka/netshoot --target=api
+        - kubectl debug api-7d9 -it --image=nicolaka/netshoot --target=api
+        - kubectl debug -it api-7d9 --image nicolaka/netshoot --target api
+        - kubectl debug -it --image=nicolaka/netshoot --target=api api-7d9
+        - kubectl debug -it api-7d9 --target=api --image=nicolaka/netshoot
+        - k debug -it api-7d9 --image=nicolaka/netshoot --target=api
+      explanation:
+        en: "An ephemeral container joins the pod's network and, with `--target`, sees the app's processes. It is removed when the pod is."
+        pt-BR: "Um container efêmero entra na rede do pod e, com `--target`, vê os processos do app. Ele some junto com o pod."
+    - id: port-forward
+      type: choice
+      manual: k8s-debugging
+      prompt:
+        en: "`kubectl port-forward svc/api 8080:80` works from your laptop, but other pods time out calling `api`. Where is the problem most likely?"
+        pt-BR: "O `kubectl port-forward svc/api 8080:80` funciona do seu laptop, mas outros pods levam timeout chamando `api`. Onde o problema mais provavelmente está?"
+      options:
+        - en: A NetworkPolicy between the callers and api
+          pt-BR: Uma NetworkPolicy entre quem chama e a api
+        - en: The app itself
+          pt-BR: O próprio app
+        - en: The Service's selector
+          pt-BR: O selector do Service
+        - en: The container image
+          pt-BR: A imagem do container
+      answer: 0
+      explanation:
+        en: "port-forward goes through the API server straight to a pod, skipping policies. Timeouts, not errors, are the sign of dropped packets."
+        pt-BR: "O port-forward passa pelo API server direto até um pod, pulando as policies. Timeouts, e não erros, são o sinal de pacotes descartados."
+    - id: node-pressure
+      type: choice
+      manual: k8s-debugging
+      prompt:
+        en: "Pods on one node keep getting evicted, and `kubectl describe node` shows `DiskPressure True`. What is happening?"
+        pt-BR: "Pods de um nó continuam sendo despejados, e o `kubectl describe node` mostra `DiskPressure True`. O que está acontecendo?"
+      options:
+        - en: The node's disk is nearly full, so the kubelet evicts pods to free space
+          pt-BR: O disco do nó está quase cheio, então o kubelet despeja pods para liberar espaço
+        - en: A PVC is full
+          pt-BR: Um PVC está cheio
+        - en: The scheduler is overloaded
+          pt-BR: O scheduler está sobrecarregado
+        - en: The pods have no memory limits
+          pt-BR: Os pods não têm limits de memória
+      answer: 0
+      explanation:
+        en: "Logs, images and emptyDir volumes fill the node's disk. Set ephemeral-storage limits and clean up images; `crictl rmi --prune` on the node helps."
+        pt-BR: "Logs, imagens e volumes emptyDir enchem o disco do nó. Defina limits de ephemeral-storage e limpe imagens; o `crictl rmi --prune` no nó ajuda."
+    - id: kubelet
+      type: command
+      manual: k8s-debugging
+      prompt:
+        en: A node is NotReady. On the node, read the kubelet's logs from the last 10 minutes.
+        pt-BR: Um nó está NotReady. No nó, leia os logs do kubelet dos últimos 10 minutos.
+      accept:
+        - journalctl -u kubelet --since "10 min ago"
+        - journalctl -u kubelet --since "10 minutes ago"
+        - journalctl -u kubelet --since=-10m
+        - sudo journalctl -u kubelet --since "10 min ago"
+        - sudo journalctl -u kubelet --since "10 minutes ago"
+        - journalctl --unit kubelet --since "10 min ago"
+      explanation:
+        en: "The kubelet is a systemd service, not a pod. Common causes: a full disk, an expired certificate, the container runtime down."
+        pt-BR: "O kubelet é um serviço do systemd, não um pod. Causas comuns: disco cheio, certificado vencido, container runtime fora do ar."

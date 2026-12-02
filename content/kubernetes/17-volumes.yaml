@@ -1,0 +1,131 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: k8s-volumes
+spec:
+  trackRef:
+    name: kubernetes
+  unit: storage
+  order: 1
+  title:
+    en: Volumes
+    pt-BR: Volumes
+  concepts: [k8s-volumes]
+  exercises:
+    - id: lifetime
+      type: choice
+      manual: k8s-volumes
+      prompt:
+        en: A container writes to an `emptyDir`, then crashes and restarts. What happens to the files?
+        pt-BR: Um container grava num `emptyDir`, depois quebra e reinicia. O que acontece com os arquivos?
+      options:
+        - en: They are still there; an emptyDir lives as long as the pod
+          pt-BR: Continuam lá; um emptyDir vive enquanto o pod existir
+        - en: They are gone; an emptyDir lives as long as the container
+          pt-BR: Somem; um emptyDir vive enquanto o container existir
+        - en: They move to a PersistentVolume
+          pt-BR: Vão para um PersistentVolume
+        - en: They are kept forever on the node
+          pt-BR: Ficam para sempre no nó
+      answer: 0
+      explanation:
+        en: "A container restart keeps the pod, and with it the emptyDir. Deleting or rescheduling the pod loses it."
+        pt-BR: "Um restart de container mantém o pod, e com ele o emptyDir. Apagar ou reagendar o pod perde ele."
+    - id: mount
+      type: bug
+      manual: k8s-volumes
+      prompt:
+        en: "The pod is refused with `volumeMounts[0].name: Not found: \"cache\"`. Tap the broken line."
+        pt-BR: "O pod é recusado com `volumeMounts[0].name: Not found: \"cache\"`. Toque na linha com problema."
+      file: pod.yaml
+      lines:
+        - "spec:"
+        - "  volumes:"
+        - "    - name: scratch"
+        - "      emptyDir: {}"
+        - "  containers:"
+        - "    - name: app"
+        - "      volumeMounts:"
+        - "        - {name: cache, mountPath: /var/cache/app}"
+      answer: 2
+      explanation:
+        en: "A mount refers to a volume of the pod by name. The volume is called `scratch`, the mount asks for `cache`: rename one so they match."
+        pt-BR: "Uma montagem aponta para um volume do pod pelo nome. O volume se chama `scratch`, a montagem pede `cache`: renomeie um para os dois baterem."
+    - id: config-update
+      type: choice
+      manual: k8s-volumes
+      prompt:
+        en: You change a ConfigMap. Which pods see the new values without a restart?
+        pt-BR: Você muda um ConfigMap. Quais pods veem os valores novos sem restart?
+      options:
+        - en: Pods that mount it as a volume, without subPath
+          pt-BR: Pods que montam ele como volume, sem subPath
+        - en: Pods that read it with envFrom
+          pt-BR: Pods que leem ele com envFrom
+        - en: Pods that mount one key with subPath
+          pt-BR: Pods que montam uma chave com subPath
+        - en: All of them
+          pt-BR: Todos
+      answer: 0
+      explanation:
+        en: "Volume files are refreshed after a short delay. Environment variables and subPath mounts are fixed when the container starts."
+        pt-BR: "Os arquivos do volume são atualizados depois de um pequeno atraso. Variáveis de ambiente e montagens com subPath ficam fixas quando o container sobe."
+    - id: database
+      type: choice
+      manual: k8s-volumes
+      prompt:
+        en: Where should a single PostgreSQL pod keep its data?
+        pt-BR: Onde um pod único de PostgreSQL deve guardar os dados?
+      options:
+        - en: On a PersistentVolumeClaim
+          pt-BR: Num PersistentVolumeClaim
+        - en: On an emptyDir
+          pt-BR: Num emptyDir
+        - en: On a hostPath
+          pt-BR: Num hostPath
+        - en: On an emptyDir with medium Memory
+          pt-BR: Num emptyDir com medium Memory
+      answer: 0
+      explanation:
+        en: "Only a claim outlives the pod and can follow it to another node. hostPath ties the pod to one node and exposes the node's files."
+        pt-BR: "Só um claim sobrevive ao pod e pode acompanhar ele para outro nó. O hostPath prende o pod a um nó e expõe os arquivos do nó."
+    - id: read-only-key
+      type: choice
+      manual: k8s-volumes
+      prompt:
+        en: Mount the Secret `shop-tls` as files, readable only by the owner.
+        pt-BR: Monte o Secret `shop-tls` como arquivos, legíveis só pelo dono.
+      code: |-
+        volumes:
+          - name: tls
+            secret:
+              secretName: shop-tls
+              ????: 0400
+      options:
+        - en: defaultMode
+        - en: fsGroup
+        - en: readOnly
+        - en: mode
+      answer: 0
+      explanation:
+        en: "`defaultMode` sets the permission bits of every file of the volume. `readOnly` goes on the mount and only stops writes."
+        pt-BR: "O `defaultMode` define as permissões de todos os arquivos do volume. O `readOnly` vai na montagem e só impede escrita."
+    - id: hidden-files
+      type: choice
+      manual: k8s-volumes
+      prompt:
+        en: The image ships themes in `/usr/share/app/themes`. After you mount an emptyDir there, the app finds no themes. Why?
+        pt-BR: A imagem traz temas em `/usr/share/app/themes`. Depois que você monta um emptyDir ali, o app não acha nenhum tema. Por quê?
+      options:
+        - en: The mount hides the image's files in that folder
+          pt-BR: A montagem esconde os arquivos da imagem naquela pasta
+        - en: emptyDir deletes files on start
+          pt-BR: O emptyDir apaga os arquivos ao subir
+        - en: The app needs a restart
+          pt-BR: O app precisa de restart
+        - en: The volume is read-only
+          pt-BR: O volume é só leitura
+      answer: 0
+      explanation:
+        en: "A volume is mounted over the folder, like on Linux: the files underneath are still in the image but not visible. Mount on a subfolder, or copy them in with an init container."
+        pt-BR: "Um volume é montado por cima da pasta, como no Linux: os arquivos de baixo continuam na imagem mas não ficam visíveis. Monte numa subpasta, ou copie com um init container."

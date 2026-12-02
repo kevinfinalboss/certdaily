@@ -1,0 +1,134 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: k8s-network-policies
+spec:
+  trackRef:
+    name: kubernetes
+  unit: security
+  order: 3
+  title:
+    en: NetworkPolicies
+    pt-BR: NetworkPolicies
+  concepts: [k8s-network-policy]
+  exercises:
+    - id: default
+      type: choice
+      manual: k8s-network-policy
+      prompt:
+        en: A namespace has no NetworkPolicies. Which pods can reach its database pod?
+        pt-BR: Um namespace não tem NetworkPolicies. Quais pods conseguem acessar o pod do banco dele?
+      options:
+        - en: Every pod in the cluster
+          pt-BR: Todos os pods do cluster
+        - en: Only pods in the same namespace
+          pt-BR: Só pods do mesmo namespace
+        - en: Only pods behind a Service
+          pt-BR: Só pods atrás de um Service
+        - en: None
+          pt-BR: Nenhum
+      answer: 0
+      explanation:
+        en: "Pod networking is open by default, across namespaces. Policies are how you close it."
+        pt-BR: "A rede de pods é aberta por padrão, entre namespaces. As policies são como você fecha."
+    - id: deny-all
+      type: choice
+      manual: k8s-network-policy
+      prompt:
+        en: What does this policy do?
+        pt-BR: O que esta policy faz?
+      code: |-
+        kind: NetworkPolicy
+        metadata: {name: default-deny}
+        spec:
+          podSelector: {}
+          policyTypes: [Ingress]
+      options:
+        - en: Blocks all incoming traffic to every pod of the namespace
+          pt-BR: Bloqueia todo tráfego de entrada para todos os pods do namespace
+        - en: Allows all incoming traffic
+          pt-BR: Permite todo tráfego de entrada
+        - en: Nothing, it selects no pods
+          pt-BR: Nada, ela não seleciona pods
+        - en: Blocks traffic leaving the namespace
+          pt-BR: Bloqueia o tráfego saindo do namespace
+      answer: 0
+      explanation:
+        en: "An empty podSelector selects every pod. With Ingress in policyTypes and no ingress rules, nothing is allowed in."
+        pt-BR: "Um podSelector vazio seleciona todos os pods. Com Ingress no policyTypes e sem regras de ingress, nada é permitido entrar."
+    - id: and-or
+      type: choice
+      manual: k8s-network-policy
+      prompt:
+        en: Which pods may reach the api pods with this rule?
+        pt-BR: Quais pods podem acessar os pods api com esta regra?
+      code: |-
+        ingress:
+          - from:
+              - namespaceSelector: {matchLabels: {team: shop}}
+              - podSelector: {matchLabels: {app: web}}
+      options:
+        - en: Any pod in namespaces labeled team=shop, or web pods in this namespace
+          pt-BR: Qualquer pod dos namespaces com team=shop, ou pods web deste namespace
+        - en: Only web pods in namespaces labeled team=shop
+          pt-BR: Só pods web dos namespaces com team=shop
+        - en: Only web pods in this namespace
+          pt-BR: Só pods web deste namespace
+        - en: Nobody, the selectors conflict
+          pt-BR: Ninguém, os selectors conflitam
+      answer: 0
+      explanation:
+        en: "Two list items are OR. To mean web pods inside team=shop namespaces, put both selectors in the same item, without the second dash."
+        pt-BR: "Dois itens de lista são OU. Para dizer pods web dentro dos namespaces team=shop, coloque os dois selectors no mesmo item, sem o segundo traço."
+    - id: port
+      type: bug
+      manual: k8s-network-policy
+      prompt:
+        en: "The Service `api` maps port 80 to the pods' port 8080. With this policy, web gets timeouts. Tap the broken line."
+        pt-BR: "O Service `api` mapeia a porta 80 para a porta 8080 dos pods. Com esta policy, o web leva timeout. Toque na linha com problema."
+      file: api-from-web.yaml
+      lines:
+        - "spec:"
+        - "  podSelector: {matchLabels: {app: api}}"
+        - "  ingress:"
+        - "    - from: [{podSelector: {matchLabels: {app: web}}}]"
+        - "      ports: [{protocol: TCP, port: 80}]"
+      answer: 4
+      explanation:
+        en: "Policies see traffic after the Service translates it, so they use the pod's port: 8080."
+        pt-BR: "As policies veem o tráfego depois que o Service traduz, então usam a porta do pod: 8080."
+    - id: dns
+      type: choice
+      manual: k8s-network-policy
+      prompt:
+        en: "After adding an **egress** default deny, the app fails with `could not resolve host: api`. What is missing?"
+        pt-BR: "Depois de adicionar um default deny de **egress**, o app falha com `could not resolve host: api`. O que falta?"
+      options:
+        - en: An egress rule to kube-dns on port 53, UDP and TCP
+          pt-BR: Uma regra de egress para o kube-dns na porta 53, UDP e TCP
+        - en: An ingress rule on the api pods
+          pt-BR: Uma regra de ingress nos pods api
+        - en: A ClusterIP for the Service
+          pt-BR: Um ClusterIP para o Service
+        - en: A restart of CoreDNS
+          pt-BR: Um restart do CoreDNS
+      answer: 0
+      explanation:
+        en: "Name lookups are egress traffic to kube-dns. Without that rule, even allowed destinations cannot be found by name."
+        pt-BR: "Consultas de nome são tráfego de egress para o kube-dns. Sem essa regra, nem os destinos permitidos são achados pelo nome."
+    - id: test
+      type: command
+      manual: k8s-network-policy
+      prompt:
+        en: "From the Deployment `web`, call `http://api/health` with curl, giving up after 3 seconds."
+        pt-BR: "A partir do Deployment `web`, chame `http://api/health` com curl, desistindo depois de 3 segundos."
+      accept:
+        - kubectl exec deploy/web -- curl -s --max-time 3 http://api/health
+        - kubectl exec deploy/web -- curl --max-time 3 http://api/health
+        - kubectl exec deploy/web -- curl -s -m 3 http://api/health
+        - kubectl exec deploy/web -- curl -m 3 http://api/health
+        - kubectl exec deployment/web -- curl -s --max-time 3 http://api/health
+        - kubectl exec deploy/web -- curl -sS --max-time 3 http://api/health
+      explanation:
+        en: "Blocked traffic is dropped, not refused, so without a timeout curl waits for minutes."
+        pt-BR: "Tráfego bloqueado é descartado, não recusado, então sem timeout o curl espera minutos."

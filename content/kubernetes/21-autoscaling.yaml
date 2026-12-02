@@ -1,0 +1,117 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: k8s-autoscaling
+spec:
+  trackRef:
+    name: kubernetes
+  unit: resources
+  order: 2
+  title:
+    en: Autoscaling
+    pt-BR: Autoscaling
+  concepts: [k8s-autoscaling, k8s-resources]
+  exercises:
+    - id: create
+      type: command
+      manual: k8s-autoscaling
+      prompt:
+        en: Autoscale the Deployment `api` between 2 and 10 replicas, aiming at 70% CPU.
+        pt-BR: Faça o autoscale do Deployment `api` entre 2 e 10 réplicas, mirando 70% de CPU.
+      accept:
+        - kubectl autoscale deployment api --cpu-percent=70 --min=2 --max=10
+        - kubectl autoscale deploy api --cpu-percent=70 --min=2 --max=10
+        - kubectl autoscale deployment/api --cpu-percent=70 --min=2 --max=10
+        - kubectl autoscale deployment api --min=2 --max=10 --cpu-percent=70
+        - kubectl autoscale deploy/api --min=2 --max=10 --cpu-percent=70
+        - kubectl autoscale deployment api --cpu=70% --min=2 --max=10
+        - k autoscale deployment api --cpu-percent=70 --min=2 --max=10
+      explanation:
+        en: "This creates a HorizontalPodAutoscaler. Recent kubectl versions also accept `--cpu=70%`."
+        pt-BR: "Isso cria um HorizontalPodAutoscaler. Versões recentes do kubectl também aceitam `--cpu=70%`."
+    - id: unknown
+      type: choice
+      manual: k8s-autoscaling
+      prompt:
+        en: "`kubectl get hpa` shows `TARGETS cpu: <unknown>/70%`, and metrics-server is running. What is missing?"
+        pt-BR: "O `kubectl get hpa` mostra `TARGETS cpu: <unknown>/70%`, e o metrics-server está rodando. O que falta?"
+      options:
+        - en: CPU requests on the pods
+          pt-BR: Requests de CPU nos pods
+        - en: CPU limits on the pods
+          pt-BR: Limits de CPU nos pods
+        - en: A Service in front of the Deployment
+          pt-BR: Um Service na frente do Deployment
+        - en: More replicas
+          pt-BR: Mais réplicas
+      answer: 0
+      explanation:
+        en: "Utilization is a percentage of the request. With no request, there is nothing to compare to."
+        pt-BR: "A utilização é uma porcentagem do request. Sem request, não tem com o que comparar."
+    - id: math
+      type: choice
+      manual: k8s-autoscaling
+      prompt:
+        en: 3 replicas run at 120% of their CPU request; the target is 60%. How many replicas does the HPA ask for?
+        pt-BR: 3 réplicas rodam a 120% do request de CPU; o alvo é 60%. Quantas réplicas o HPA pede?
+      options:
+        - en: "6"
+        - en: "4"
+        - en: "5"
+        - en: "9"
+      answer: 0
+      explanation:
+        en: "ceil(3 × 120 / 60) = 6, within `maxReplicas`."
+        pt-BR: "teto(3 × 120 / 60) = 6, dentro do `maxReplicas`."
+    - id: fight
+      type: choice
+      manual: k8s-autoscaling
+      prompt:
+        en: "The HPA scales `api` to 8, then every deploy brings it back to 3 for a minute. What causes it?"
+        pt-BR: "O HPA escala o `api` para 8, e cada deploy volta para 3 por um minuto. O que causa isso?"
+      options:
+        - en: The applied manifest still sets replicas 3
+          pt-BR: O manifest aplicado ainda define replicas 3
+        - en: The HPA restarts on each deploy
+          pt-BR: O HPA reinicia a cada deploy
+        - en: minReplicas is 3
+          pt-BR: O minReplicas é 3
+        - en: The rollout strategy
+          pt-BR: A estratégia de rollout
+      answer: 0
+      explanation:
+        en: "Two writers fight over `spec.replicas`. Remove `replicas` from the manifest (or from Git) and let the HPA own it."
+        pt-BR: "Dois escritores brigam pelo `spec.replicas`. Tire o `replicas` do manifest (ou do Git) e deixe o HPA cuidar dele."
+    - id: which-tool
+      type: choice
+      manual: k8s-autoscaling
+      prompt:
+        en: The HPA wants 12 pods, but 4 are Pending with `Insufficient cpu` on every node. What adds capacity?
+        pt-BR: O HPA quer 12 pods, mas 4 estão Pending com `Insufficient cpu` em todos os nós. O que adiciona capacidade?
+      options:
+        - en: A node autoscaler such as Cluster Autoscaler or Karpenter
+          pt-BR: Um autoscaler de nós como o Cluster Autoscaler ou o Karpenter
+        - en: A VerticalPodAutoscaler
+          pt-BR: Um VerticalPodAutoscaler
+        - en: A higher maxReplicas
+          pt-BR: Um maxReplicas maior
+        - en: A PodDisruptionBudget
+          pt-BR: Um PodDisruptionBudget
+      answer: 0
+      explanation:
+        en: "The HPA adds pods; when they do not fit, a node autoscaler sees the Pending pods and adds nodes."
+        pt-BR: "O HPA adiciona pods; quando eles não cabem, um autoscaler de nós vê os pods Pending e adiciona nós."
+    - id: describe
+      type: command
+      manual: k8s-autoscaling
+      prompt:
+        en: Show the conditions and scaling events of the HPA `api`.
+        pt-BR: Mostre as condições e os eventos de escala do HPA `api`.
+      accept:
+        - kubectl describe hpa api
+        - kubectl describe horizontalpodautoscaler api
+        - kubectl describe hpa/api
+        - k describe hpa api
+      explanation:
+        en: "`ScalingActive: False` means no metrics; `ScalingLimited: True` means min or max is in the way."
+        pt-BR: "`ScalingActive: False` quer dizer sem métricas; `ScalingLimited: True` quer dizer que o min ou o max está no caminho."

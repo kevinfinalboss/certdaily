@@ -1,0 +1,117 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: k8s-labels
+spec:
+  trackRef:
+    name: kubernetes
+  unit: basics
+  order: 2
+  title:
+    en: Labels and selectors
+    pt-BR: Labels e selectors
+  concepts: [k8s-labels]
+  exercises:
+    - id: select
+      type: command
+      manual: k8s-labels
+      prompt:
+        en: List only the pods with the label `app=web`.
+        pt-BR: Liste só os pods com o label `app=web`.
+      accept:
+        - kubectl get pods -l app=web
+        - kubectl get pods --selector app=web
+        - kubectl get pods --selector=app=web
+        - kubectl get pod -l app=web
+        - kubectl get po -l app=web
+        - k get pods -l app=web
+      explanation:
+        en: "`-l` (or `--selector`) filters by labels. Several are combined with commas: `-l app=web,env=prod`."
+        pt-BR: "O `-l` (ou `--selector`) filtra por labels. Vários se combinam com vírgula: `-l app=web,env=prod`."
+    - id: set-based
+      type: choice
+      manual: k8s-labels
+      prompt:
+        en: "Which pods does `-l 'env in (staging, prod),!canary'` select?"
+        pt-BR: "Quais pods o `-l 'env in (staging, prod),!canary'` seleciona?"
+      options:
+        - en: env is staging or prod, and there is no canary label
+          pt-BR: env é staging ou prod, e não existe o label canary
+        - en: env is staging or prod, or canary is false
+          pt-BR: env é staging ou prod, ou canary é false
+        - en: every pod except canaries
+          pt-BR: todos os pods menos os canaries
+        - en: pods with both env=staging and env=prod
+          pt-BR: pods com env=staging e env=prod ao mesmo tempo
+      answer: 0
+      explanation:
+        en: "Commas mean AND. `!canary` means the key is absent, whatever its value would be."
+        pt-BR: "Vírgula significa E. O `!canary` significa que a chave não existe, seja qual for o valor."
+    - id: add-label
+      type: fill
+      manual: k8s-labels
+      prompt:
+        en: Change the label `tier` of the pod `web-0`, which is already `frontend`, to `backend`.
+        pt-BR: Mude o label `tier` do pod `web-0`, que já é `frontend`, para `backend`.
+      before: kubectl label pod web-0 tier=backend
+      after: ""
+      options:
+        - en: --overwrite
+        - en: --force
+        - en: --replace
+        - en: -f
+      answer: 0
+      explanation:
+        en: "Without `--overwrite`, kubectl refuses to change an existing label. `tier-` would remove it."
+        pt-BR: "Sem `--overwrite`, o kubectl recusa mudar um label que já existe. O `tier-` removeria."
+    - id: selector-mismatch
+      type: bug
+      manual: k8s-labels
+      prompt:
+        en: The Service has no endpoints, although the pods are Running and Ready. Tap the line that causes it.
+        pt-BR: O Service não tem endpoints, embora os pods estejam Running e Ready. Toque na linha que causa isso.
+      file: shop.yaml
+      lines:
+        - "kind: Service"
+        - "spec:"
+        - "  selector: {app: shop-api}"
+        - "---"
+        - "kind: Deployment"
+        - "spec:"
+        - "  selector: {matchLabels: {app: api}}"
+        - "  template:"
+        - "    metadata: {labels: {app: api}}"
+      answer: 2
+      explanation:
+        en: "The Service looks for `app=shop-api`, the pods are labeled `app=api`. Nothing errors: the Service just selects nothing."
+        pt-BR: "O Service procura `app=shop-api`, os pods têm `app=api`. Nada dá erro: o Service só não seleciona nada."
+    - id: annotation
+      type: choice
+      manual: k8s-labels
+      prompt:
+        en: You want to record the Git commit that built each Deployment. Label or annotation?
+        pt-BR: Você quer registrar o commit do Git que gerou cada Deployment. Label ou annotation?
+      options:
+        - en: Annotation, because nothing selects by it
+          pt-BR: Annotation, porque nada seleciona por ele
+        - en: Label, because labels are for metadata
+          pt-BR: Label, porque labels são para metadados
+        - en: Either, they are the same
+          pt-BR: Tanto faz, são a mesma coisa
+        - en: Neither, use a ConfigMap
+          pt-BR: Nenhum, use um ConfigMap
+      answer: 0
+      explanation:
+        en: "Labels are for selecting and grouping. Information for people and tools goes in annotations."
+        pt-BR: "Labels são para selecionar e agrupar. Informação para pessoas e ferramentas vai em annotations."
+    - id: show
+      type: build
+      manual: k8s-labels
+      prompt:
+        en: List the pods with the values of the labels `app` and `env` as columns.
+        pt-BR: Liste os pods com os valores dos labels `app` e `env` como colunas.
+      tokens: ["kubectl", "get", "pods", "-L", "app,env", "-l", "--show-labels"]
+      answerTokens: ["kubectl", "get", "pods", "-L", "app,env"]
+      explanation:
+        en: "Capital `-L` adds columns; lowercase `-l` filters. `--show-labels` prints all labels in one column."
+        pt-BR: "O `-L` maiúsculo adiciona colunas; o `-l` minúsculo filtra. O `--show-labels` imprime todos os labels numa coluna."

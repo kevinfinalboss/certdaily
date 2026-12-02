@@ -1,0 +1,125 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: k8s-architecture
+spec:
+  trackRef:
+    name: kubernetes
+  unit: cluster
+  order: 1
+  title:
+    en: Cluster architecture
+    pt-BR: Arquitetura do cluster
+  concepts: [k8s-architecture]
+  exercises:
+    - id: etcd
+      type: choice
+      manual: k8s-architecture
+      prompt:
+        en: Which component stores the state of every object in the cluster?
+        pt-BR: Qual componente guarda o estado de todos os objetos do cluster?
+      options:
+        - en: etcd
+        - en: kube-apiserver
+        - en: kubelet
+        - en: kube-controller-manager
+      answer: 0
+      explanation:
+        en: "etcd is the database; the API server is the only component that talks to it."
+        pt-BR: "O etcd é o banco; o API server é o único componente que fala com ele."
+    - id: who-places
+      type: choice
+      manual: k8s-architecture
+      prompt:
+        en: Which component decides on which node a new pod runs?
+        pt-BR: Qual componente decide em que nó um pod novo roda?
+      options:
+        - en: kube-scheduler
+        - en: kubelet
+        - en: kube-proxy
+        - en: kube-controller-manager
+      answer: 0
+      explanation:
+        en: "The scheduler writes the node name into the pod; the kubelet of that node then starts it."
+        pt-BR: "O scheduler grava o nome do nó no pod; o kubelet daquele nó então sobe ele."
+    - id: flow
+      type: build
+      manual: k8s-architecture
+      prompt:
+        en: After `kubectl create deployment web`, put in order the components that act, until the container runs.
+        pt-BR: Depois de um `kubectl create deployment web`, coloque em ordem os componentes que agem, até o container rodar.
+      tokens: ["kube-apiserver", "controller-manager", "scheduler", "kubelet", "container runtime"]
+      answerTokens: ["kube-apiserver", "controller-manager", "scheduler", "kubelet", "container runtime"]
+      explanation:
+        en: "The API server stores the Deployment, controllers create the ReplicaSet and Pods, the scheduler assigns nodes, the kubelet asks the runtime to start containers."
+        pt-BR: "O API server grava o Deployment, os controllers criam o ReplicaSet e os Pods, o scheduler escolhe os nós, o kubelet pede ao runtime para subir os containers."
+    - id: controller-down
+      type: choice
+      manual: k8s-architecture
+      prompt:
+        en: "The kube-controller-manager is down. You delete a pod of a Deployment. What happens?"
+        pt-BR: "O kube-controller-manager está fora do ar. Você apaga um pod de um Deployment. O que acontece?"
+      options:
+        - en: No replacement is created until the controller-manager is back
+          pt-BR: Nenhum substituto é criado até o controller-manager voltar
+        - en: The kubelet recreates it
+          pt-BR: O kubelet recria
+        - en: The scheduler recreates it
+          pt-BR: O scheduler recria
+        - en: The deletion is refused
+          pt-BR: A exclusão é recusada
+      answer: 0
+      explanation:
+        en: "The ReplicaSet controller, inside the controller-manager, is what notices the missing pod. Running pods keep running meanwhile."
+        pt-BR: "O controller do ReplicaSet, dentro do controller-manager, é quem percebe o pod faltando. Os pods que estão rodando continuam rodando enquanto isso."
+    - id: static-pods
+      type: choice
+      manual: k8s-architecture
+      prompt:
+        en: On a kubeadm cluster, where do you edit the flags of the kube-apiserver?
+        pt-BR: Num cluster kubeadm, onde você edita as flags do kube-apiserver?
+      options:
+        - en: /etc/kubernetes/manifests/kube-apiserver.yaml on the control plane node
+          pt-BR: /etc/kubernetes/manifests/kube-apiserver.yaml no nó de control plane
+        - en: kubectl edit deployment kube-apiserver -n kube-system
+        - en: /var/lib/kubelet/config.yaml
+        - en: A ConfigMap in kube-system
+          pt-BR: Um ConfigMap no kube-system
+      answer: 0
+      explanation:
+        en: "The control plane runs as static pods. The kubelet watches that folder and restarts the pod when the file changes."
+        pt-BR: "O control plane roda como static pods. O kubelet observa aquela pasta e reinicia o pod quando o arquivo muda."
+    - id: node-agent
+      type: choice
+      manual: k8s-architecture
+      prompt:
+        en: Which component runs on every node, starts the pods assigned to it and runs their probes?
+        pt-BR: Qual componente roda em todo nó, sobe os pods atribuídos a ele e roda as probes deles?
+      options:
+        - en: kubelet
+        - en: kube-proxy
+        - en: CoreDNS
+        - en: etcd
+      answer: 0
+      explanation:
+        en: "kube-proxy only programs Service rules; CoreDNS answers DNS. The kubelet is the node's agent."
+        pt-BR: "O kube-proxy só programa as regras de Service; o CoreDNS responde DNS. O kubelet é o agente do nó."
+    - id: quorum
+      type: choice
+      manual: k8s-architecture
+      prompt:
+        en: Why do production control planes run 3 etcd members rather than 2?
+        pt-BR: Por que control planes de produção rodam 3 membros de etcd em vez de 2?
+      options:
+        - en: etcd needs a majority; with 3, one can fail and 2 still form a majority
+          pt-BR: O etcd precisa de maioria; com 3, um pode cair e 2 ainda formam maioria
+        - en: Each member stores a third of the data
+          pt-BR: Cada membro guarda um terço dos dados
+        - en: Kubernetes requires an odd number of nodes
+          pt-BR: O Kubernetes exige um número ímpar de nós
+        - en: For faster reads
+          pt-BR: Para leituras mais rápidas
+      answer: 0
+      explanation:
+        en: "With 2 members, losing one leaves 1 of 2, not a majority, and writes stop. 3 tolerate one failure, 5 tolerate two."
+        pt-BR: "Com 2 membros, perder um deixa 1 de 2, que não é maioria, e as escritas param. 3 aguentam uma falha, 5 aguentam duas."

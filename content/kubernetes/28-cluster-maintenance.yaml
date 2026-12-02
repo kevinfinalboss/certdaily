@@ -1,0 +1,129 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: k8s-cluster-maintenance
+spec:
+  trackRef:
+    name: kubernetes
+  unit: cluster
+  order: 2
+  title:
+    en: Maintenance, upgrades and backups
+    pt-BR: Manutenção, upgrades e backups
+  concepts: [k8s-cluster-maintenance]
+  exercises:
+    - id: drain
+      type: command
+      manual: k8s-cluster-maintenance
+      prompt:
+        en: Empty the node `worker-1` for maintenance. It runs DaemonSet pods, which should be left alone.
+        pt-BR: Esvazie o nó `worker-1` para manutenção. Ele roda pods de DaemonSet, que devem ser deixados em paz.
+      accept:
+        - kubectl drain worker-1 --ignore-daemonsets
+        - kubectl drain worker-1 --ignore-daemonsets --delete-emptydir-data
+        - kubectl drain worker-1 --delete-emptydir-data --ignore-daemonsets
+        - kubectl drain --ignore-daemonsets worker-1
+        - k drain worker-1 --ignore-daemonsets
+      explanation:
+        en: "Drain cordons the node and evicts its pods, respecting PodDisruptionBudgets. `kubectl uncordon worker-1` brings it back."
+        pt-BR: "O drain faz cordon no nó e despeja os pods, respeitando os PodDisruptionBudgets. O `kubectl uncordon worker-1` traz ele de volta."
+    - id: cordon
+      type: choice
+      manual: k8s-cluster-maintenance
+      prompt:
+        en: What does `kubectl cordon worker-1` do to the pods already running there?
+        pt-BR: O que o `kubectl cordon worker-1` faz com os pods que já rodam ali?
+      options:
+        - en: Nothing; it only stops new pods from being scheduled there
+          pt-BR: Nada; só impede que pods novos sejam agendados ali
+        - en: It evicts them
+          pt-BR: Despeja eles
+        - en: It pauses them
+          pt-BR: Pausa eles
+        - en: It restarts them
+          pt-BR: Reinicia eles
+      answer: 0
+      explanation:
+        en: "Cordon marks the node unschedulable. Drain is cordon plus evicting the pods."
+        pt-BR: "O cordon marca o nó como não agendável. O drain é cordon mais despejar os pods."
+    - id: pdb-block
+      type: choice
+      manual: k8s-cluster-maintenance
+      prompt:
+        en: "A drain hangs on `Cannot evict pod as it would violate the pod's disruption budget`. The PDB has `minAvailable: 3` and the Deployment has 3 replicas. Why?"
+        pt-BR: "Um drain trava em `Cannot evict pod as it would violate the pod's disruption budget`. O PDB tem `minAvailable: 3` e o Deployment tem 3 réplicas. Por quê?"
+      options:
+        - en: No pod can ever be evicted without dropping below 3
+          pt-BR: Nenhum pod pode ser despejado sem cair abaixo de 3
+        - en: The node has no free memory
+          pt-BR: O nó não tem memória livre
+        - en: PDBs block every drain
+          pt-BR: PDBs bloqueiam todo drain
+        - en: The Deployment is paused
+          pt-BR: O Deployment está pausado
+      answer: 0
+      explanation:
+        en: "`ALLOWED DISRUPTIONS 0`. Use `maxUnavailable: 1`, or `minAvailable` below the replica count."
+        pt-BR: "`ALLOWED DISRUPTIONS 0`. Use `maxUnavailable: 1`, ou um `minAvailable` abaixo do número de réplicas."
+    - id: pdb-yaml
+      type: choice
+      manual: k8s-cluster-maintenance
+      prompt:
+        en: The api runs 4 replicas. Which PDB lets drains take down one pod at a time?
+        pt-BR: A api roda 4 réplicas. Qual PDB deixa os drains derrubarem um pod por vez?
+      options:
+        - en: "maxUnavailable: 1"
+        - en: "minAvailable: 4"
+        - en: "maxUnavailable: 0"
+        - en: "minAvailable: 0"
+      answer: 0
+      explanation:
+        en: "`maxUnavailable: 1` keeps working when you scale. `minAvailable: 0` protects nothing; `maxUnavailable: 0` blocks every drain."
+        pt-BR: "O `maxUnavailable: 1` continua valendo quando você escala. O `minAvailable: 0` não protege nada; o `maxUnavailable: 0` trava todo drain."
+    - id: upgrade-order
+      type: build
+      manual: k8s-cluster-maintenance
+      prompt:
+        en: "On the first control plane node, the new kubeadm 1.37 is installed. Put the rest of its upgrade in order."
+        pt-BR: "No primeiro nó de control plane, o kubeadm 1.37 novo já está instalado. Coloque o resto do upgrade dele em ordem."
+      tokens: ["kubeadm upgrade plan", "kubeadm upgrade apply v1.37.x", "kubectl drain cp-1 --ignore-daemonsets", "apt-get install -y kubelet=1.37.x-*", "kubectl uncordon cp-1"]
+      answerTokens: ["kubeadm upgrade plan", "kubeadm upgrade apply v1.37.x", "kubectl drain cp-1 --ignore-daemonsets", "apt-get install -y kubelet=1.37.x-*", "kubectl uncordon cp-1"]
+      explanation:
+        en: "Plan, upgrade the control plane components, then drain the node to upgrade its kubelet, and uncordon it. Workers follow, with kubeadm upgrade node. A kubelet must never be newer than the API server."
+        pt-BR: "Planejar, atualizar os componentes do control plane, depois drenar o nó para atualizar o kubelet, e fazer uncordon. Os workers vêm depois, com kubeadm upgrade node. Um kubelet nunca pode ser mais novo que o API server."
+    - id: skip
+      type: choice
+      manual: k8s-cluster-maintenance
+      prompt:
+        en: The cluster runs 1.35 and the target is 1.37. What is the supported path?
+        pt-BR: O cluster roda 1.35 e o alvo é 1.37. Qual é o caminho suportado?
+      options:
+        - en: Upgrade to 1.36, then to 1.37
+          pt-BR: Atualizar para 1.36, depois para 1.37
+        - en: Upgrade straight to 1.37
+          pt-BR: Atualizar direto para 1.37
+        - en: Upgrade the nodes first, then the control plane
+          pt-BR: Atualizar os nós primeiro, depois o control plane
+        - en: Rebuild the cluster
+          pt-BR: Reconstruir o cluster
+      answer: 0
+      explanation:
+        en: "kubeadm and the API only support moving one minor version at a time."
+        pt-BR: "O kubeadm e a API só suportam avançar uma versão minor por vez."
+    - id: etcd-backup
+      type: fill
+      manual: k8s-cluster-maintenance
+      prompt:
+        en: Take a snapshot of etcd (the TLS flags are set in the environment).
+        pt-BR: Tire um snapshot do etcd (as flags de TLS estão no ambiente).
+      before: etcdctl snapshot
+      after: /backup/etcd.db
+      options:
+        - en: save
+        - en: create
+        - en: restore
+        - en: backup
+      answer: 0
+      explanation:
+        en: "`snapshot save` writes the file; `etcdutl snapshot restore` builds a new data directory from it. A snapshot does not include PersistentVolume data."
+        pt-BR: "O `snapshot save` grava o arquivo; o `etcdutl snapshot restore` monta um diretório de dados novo a partir dele. Um snapshot não inclui os dados dos PersistentVolumes."

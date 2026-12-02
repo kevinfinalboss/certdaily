@@ -1,0 +1,133 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: k8s-resources
+spec:
+  trackRef:
+    name: kubernetes
+  unit: resources
+  order: 1
+  title:
+    en: Requests, limits and quotas
+    pt-BR: Requests, limits e quotas
+  concepts: [k8s-resources]
+  exercises:
+    - id: request-vs-limit
+      type: choice
+      manual: k8s-resources
+      prompt:
+        en: Which value does the scheduler use to decide whether a pod fits on a node?
+        pt-BR: Qual valor o scheduler usa para decidir se um pod cabe num nó?
+      options:
+        - en: The requests
+          pt-BR: Os requests
+        - en: The limits
+          pt-BR: Os limits
+        - en: The current usage from kubectl top
+          pt-BR: O uso atual do kubectl top
+        - en: The size of the image
+          pt-BR: O tamanho da imagem
+      answer: 0
+      explanation:
+        en: "Requests are reservations: a node takes the pod only if the sum of requests still fits. Limits are enforced later, while the container runs."
+        pt-BR: "Requests são reservas: um nó só aceita o pod se a soma dos requests ainda couber. Os limits são aplicados depois, enquanto o container roda."
+    - id: over-limit
+      type: choice
+      manual: k8s-resources
+      prompt:
+        en: A container goes over its **CPU** limit during a spike. What happens?
+        pt-BR: Um container passa do limit de **CPU** durante um pico. O que acontece?
+      options:
+        - en: It is throttled and gets slower
+          pt-BR: Sofre throttling e fica mais lento
+        - en: It is OOMKilled
+          pt-BR: É OOMKilled
+        - en: The pod is evicted
+          pt-BR: O pod é despejado
+        - en: Nothing, CPU limits are advisory
+          pt-BR: Nada, limits de CPU são só sugestões
+      answer: 0
+      explanation:
+        en: "CPU is compressible: the kernel just gives it less time. Memory is not: over its memory limit, the container is killed."
+        pt-BR: "CPU é comprimível: o kernel só dá menos tempo. Memória não: passando do limit de memória, o container é morto."
+    - id: units
+      type: bug
+      manual: k8s-resources
+      prompt:
+        en: The app needs about 400 MiB, but the container is OOMKilled right after start. Tap the broken line.
+        pt-BR: O app precisa de uns 400 MiB, mas o container é OOMKilled logo depois de subir. Toque na linha com problema.
+      file: deployment.yaml
+      lines:
+        - "resources:"
+        - "  requests:"
+        - "    cpu: 250m"
+        - "    memory: 400Mi"
+        - "  limits:"
+        - "    memory: 512m"
+      answer: 5
+      explanation:
+        en: "`512m` is 512 **milli**bytes, about half a byte. It should be `512Mi`."
+        pt-BR: "`512m` são 512 **mili**bytes, mais ou menos meio byte. O certo é `512Mi`."
+    - id: qos
+      type: choice
+      manual: k8s-resources
+      prompt:
+        en: "Each container of a pod sets `requests` equal to `limits`, for both CPU and memory. Which QoS class does it get?"
+        pt-BR: "Cada container de um pod define `requests` iguais aos `limits`, de CPU e memória. Que classe de QoS ele recebe?"
+      options:
+        - en: Guaranteed
+        - en: Burstable
+        - en: BestEffort
+        - en: Critical
+      answer: 0
+      explanation:
+        en: "Guaranteed pods are the last to be evicted when a node runs short of memory. Pods with nothing set are BestEffort, the first."
+        pt-BR: "Pods Guaranteed são os últimos a serem despejados quando falta memória no nó. Pods sem nada definido são BestEffort, os primeiros."
+    - id: quota-where
+      type: choice
+      manual: k8s-resources
+      prompt:
+        en: A Deployment shows `READY 2/4` and no pods are Pending. The namespace has a ResourceQuota. Where do you find the reason?
+        pt-BR: Um Deployment mostra `READY 2/4` e nenhum pod está Pending. O namespace tem uma ResourceQuota. Onde você acha o motivo?
+      options:
+        - en: In the events of its ReplicaSet, such as `exceeded quota`
+          pt-BR: Nos eventos do ReplicaSet dele, como `exceeded quota`
+        - en: In the logs of the running pods
+          pt-BR: Nos logs dos pods que estão rodando
+        - en: In the node's conditions
+          pt-BR: Nas conditions do nó
+        - en: In the Deployment's YAML
+          pt-BR: No YAML do Deployment
+      answer: 0
+      explanation:
+        en: "The quota refuses the pods at creation, so they never exist. The ReplicaSet, which tries to create them, records the error."
+        pt-BR: "A quota recusa os pods na criação, então eles nunca existem. O ReplicaSet, que tenta criar eles, registra o erro."
+    - id: top
+      type: command
+      manual: k8s-resources
+      prompt:
+        en: Show the CPU and memory used by each container of the pods in the current namespace.
+        pt-BR: Mostre a CPU e a memória usadas por cada container dos pods do namespace atual.
+      accept:
+        - kubectl top pods --containers
+        - kubectl top pod --containers
+        - kubectl top po --containers
+        - k top pods --containers
+      explanation:
+        en: "`kubectl top` reads metrics-server. Compare it with the requests to size them."
+        pt-BR: "O `kubectl top` lê o metrics-server. Compare com os requests para dimensionar."
+    - id: quota-usage
+      type: command
+      manual: k8s-resources
+      prompt:
+        en: See how much of the namespace's quotas is used.
+        pt-BR: Veja quanto das quotas do namespace está em uso.
+      accept:
+        - kubectl describe resourcequota
+        - kubectl describe resourcequotas
+        - kubectl describe quota
+        - k describe resourcequota
+        - k describe quota
+      explanation:
+        en: "It shows `Used` next to `Hard` for each resource."
+        pt-BR: "Ele mostra o `Used` ao lado do `Hard` de cada recurso."

@@ -1,0 +1,102 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: k8s-daemonsets
+spec:
+  trackRef:
+    name: kubernetes
+  unit: workloads
+  order: 4
+  title:
+    en: DaemonSets
+    pt-BR: DaemonSets
+  concepts: [k8s-daemonset]
+  exercises:
+    - id: when
+      type: choice
+      manual: k8s-daemonset
+      prompt:
+        en: Every node needs one log collector that reads the node's container logs. Which workload?
+        pt-BR: Todo nó precisa de um coletor de logs que lê os logs dos containers do nó. Qual workload?
+      options:
+        - en: DaemonSet
+        - en: Deployment with as many replicas as nodes
+          pt-BR: Deployment com tantas réplicas quanto nós
+        - en: StatefulSet
+        - en: CronJob
+      answer: 0
+      explanation:
+        en: "A DaemonSet runs exactly one pod per node and follows nodes as they join and leave. A Deployment could put two on one node and none on another."
+        pt-BR: "Um DaemonSet roda exatamente um pod por nó e acompanha os nós que entram e saem. Um Deployment poderia colocar dois num nó e nenhum em outro."
+    - id: list
+      type: command
+      manual: k8s-daemonset
+      prompt:
+        en: List the DaemonSets of every namespace.
+        pt-BR: Liste os DaemonSets de todos os namespaces.
+      accept:
+        - kubectl get daemonsets -A
+        - kubectl get daemonsets --all-namespaces
+        - kubectl get ds -A
+        - kubectl get ds --all-namespaces
+        - kubectl get daemonset -A
+        - k get ds -A
+      explanation:
+        en: "`ds` is the short name. In most clusters you will find the network plugin and kube-proxy in kube-system."
+        pt-BR: "`ds` é o nome curto. Na maioria dos clusters você vai achar o plugin de rede e o kube-proxy no kube-system."
+    - id: desired
+      type: choice
+      manual: k8s-daemonset
+      prompt:
+        en: The cluster has 5 nodes, 2 of them control plane nodes, but the DaemonSet shows `DESIRED 3`. Why?
+        pt-BR: O cluster tem 5 nós, 2 deles de control plane, mas o DaemonSet mostra `DESIRED 3`. Por quê?
+      options:
+        - en: The control plane nodes have a taint the pods do not tolerate
+          pt-BR: Os nós de control plane têm um taint que os pods não toleram
+        - en: DaemonSets skip nodes with fewer than 2 CPUs
+          pt-BR: DaemonSets pulam nós com menos de 2 CPUs
+        - en: Two pods are still being created
+          pt-BR: Dois pods ainda estão sendo criados
+        - en: The maximum is 3 per DaemonSet
+          pt-BR: O máximo é 3 por DaemonSet
+      answer: 0
+      explanation:
+        en: "`DESIRED` counts the nodes that qualify. Control plane nodes carry `NoSchedule`; add a toleration to cover them."
+        pt-BR: "O `DESIRED` conta os nós que se qualificam. Os nós de control plane têm `NoSchedule`; adicione uma toleration para cobrir eles."
+    - id: only-gpu
+      type: choice
+      manual: k8s-daemonset
+      prompt:
+        en: Run the GPU monitoring agent only on nodes labeled `gpu=true`.
+        pt-BR: Rode o agente de monitoramento de GPU só nos nós com o label `gpu=true`.
+      code: |-
+        spec:
+          template:
+            spec:
+              ????:
+                gpu: "true"
+              containers: [...]
+      options:
+        - en: nodeSelector
+        - en: tolerations
+        - en: selector
+        - en: nodeName
+      answer: 0
+      explanation:
+        en: "`nodeSelector` in the pod template limits which nodes count. The DaemonSet's own `selector` is about its pods, not nodes."
+        pt-BR: "O `nodeSelector` no template do pod limita quais nós contam. O `selector` do próprio DaemonSet é sobre os pods dele, não sobre nós."
+    - id: rollout
+      type: command
+      manual: k8s-daemonset
+      prompt:
+        en: Watch the rollout of the DaemonSet `node-exporter` until it finishes.
+        pt-BR: Acompanhe o rollout do DaemonSet `node-exporter` até ele terminar.
+      accept:
+        - kubectl rollout status ds/node-exporter
+        - kubectl rollout status daemonset/node-exporter
+        - kubectl rollout status daemonset node-exporter
+        - kubectl rollout status ds node-exporter
+        - k rollout status ds/node-exporter
+      explanation:
+        en: "DaemonSets roll out node by node, like Deployments, and `rollout undo` works too."
+        pt-BR: "DaemonSets fazem rollout nó por nó, como Deployments, e o `rollout undo` também funciona."

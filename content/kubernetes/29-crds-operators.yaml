@@ -1,0 +1,116 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: k8s-crds-operators
+spec:
+  trackRef:
+    name: kubernetes
+  unit: cluster
+  order: 3
+  title:
+    en: CRDs and operators
+    pt-BR: CRDs e operators
+  concepts: [k8s-crds-operators]
+  exercises:
+    - id: crd-alone
+      type: choice
+      manual: k8s-crds-operators
+      prompt:
+        en: You install the CRD `backups.example.com` and create a Backup object. Nothing happens. Why?
+        pt-BR: Você instala a CRD `backups.example.com` e cria um objeto Backup. Nada acontece. Por quê?
+      options:
+        - en: No controller watches Backups yet
+          pt-BR: Nenhum controller observa Backups ainda
+        - en: CRDs need a restart of the API server
+          pt-BR: CRDs precisam de um restart do API server
+        - en: Custom objects are stored but not validated
+          pt-BR: Objetos customizados são guardados mas não validados
+        - en: The object must be in kube-system
+          pt-BR: O objeto precisa estar no kube-system
+      answer: 0
+      explanation:
+        en: "A CRD only adds the kind to the API. The operator, a controller, is what turns objects into actions."
+        pt-BR: "Uma CRD só adiciona o tipo à API. O operator, um controller, é quem transforma objetos em ações."
+    - id: explain
+      type: command
+      manual: k8s-crds-operators
+      prompt:
+        en: Read the documentation of the fields under `spec` of cert-manager's Certificate.
+        pt-BR: Leia a documentação dos campos dentro do `spec` do Certificate do cert-manager.
+      accept:
+        - kubectl explain certificate.spec
+        - kubectl explain certificates.spec
+        - kubectl explain certificate.spec --recursive
+        - kubectl explain certificates.cert-manager.io.spec
+        - k explain certificate.spec
+      explanation:
+        en: "`kubectl explain` reads the CRD's schema, exactly as for built-in kinds."
+        pt-BR: "O `kubectl explain` lê o schema da CRD, exatamente como nos tipos prontos."
+    - id: list-crds
+      type: command
+      manual: k8s-crds-operators
+      prompt:
+        en: List the CustomResourceDefinitions installed in the cluster.
+        pt-BR: Liste as CustomResourceDefinitions instaladas no cluster.
+      accept:
+        - kubectl get crds
+        - kubectl get crd
+        - kubectl get customresourcedefinitions
+        - kubectl get customresourcedefinition
+        - k get crds
+      explanation:
+        en: "Each name is `<plural>.<group>`. `kubectl api-resources --api-group=<group>` shows the kinds of one group."
+        pt-BR: "Cada nome é `<plural>.<grupo>`. O `kubectl api-resources --api-group=<grupo>` mostra os tipos de um grupo."
+    - id: delete-crd
+      type: choice
+      manual: k8s-crds-operators
+      prompt:
+        en: What happens to the 200 Certificate objects in the cluster if someone deletes the Certificate CRD?
+        pt-BR: O que acontece com os 200 objetos Certificate do cluster se alguém apagar a CRD de Certificate?
+      options:
+        - en: They are all deleted
+          pt-BR: Todos são apagados
+        - en: They stay, hidden until the CRD returns
+          pt-BR: Ficam, escondidos até a CRD voltar
+        - en: The deletion is refused while objects exist
+          pt-BR: A exclusão é recusada enquanto existirem objetos
+        - en: They become ConfigMaps
+          pt-BR: Viram ConfigMaps
+      answer: 0
+      explanation:
+        en: "Deleting a CRD deletes every object of its kind. Treat CRDs as part of the cluster, not of an app."
+        pt-BR: "Apagar uma CRD apaga todos os objetos do tipo dela. Trate CRDs como parte do cluster, não de um app."
+    - id: finalizer
+      type: choice
+      manual: k8s-crds-operators
+      prompt:
+        en: "After uninstalling an operator, its custom objects are stuck in `Terminating`. What holds them?"
+        pt-BR: "Depois de desinstalar um operator, os objetos customizados dele ficam presos em `Terminating`. O que segura eles?"
+      options:
+        - en: A finalizer that only the removed operator would clear
+          pt-BR: Um finalizer que só o operator removido limparia
+        - en: A PodDisruptionBudget
+          pt-BR: Um PodDisruptionBudget
+        - en: The garbage collector is disabled
+          pt-BR: O garbage collector está desligado
+        - en: The namespace is protected
+          pt-BR: O namespace está protegido
+      answer: 0
+      explanation:
+        en: "Finalizers let a controller clean up before deletion. Uninstall operators after their objects are gone, or reinstall the operator to finish cleanly."
+        pt-BR: "Finalizers deixam um controller limpar antes da exclusão. Desinstale operators depois que os objetos deles sumirem, ou reinstale o operator para terminar direito."
+    - id: which-operator
+      type: choice
+      manual: k8s-crds-operators
+      prompt:
+        en: You need TLS certificates from Let's Encrypt, renewed automatically for your Gateways. Which operator?
+        pt-BR: Você precisa de certificados TLS do Let's Encrypt, renovados automaticamente para os seus Gateways. Qual operator?
+      options:
+        - en: cert-manager
+        - en: Argo CD
+        - en: Prometheus Operator
+        - en: External Secrets
+      answer: 0
+      explanation:
+        en: "cert-manager watches Certificate objects, requests them from an Issuer such as Let's Encrypt, and renews them before they expire."
+        pt-BR: "O cert-manager observa objetos Certificate, pede eles a um Issuer como o Let's Encrypt, e renova antes de vencer."

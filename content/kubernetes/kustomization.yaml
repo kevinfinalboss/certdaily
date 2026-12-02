@@ -15,3 +15,20 @@ resources:
   - 10-helm.yaml
   - 11-gitops.yaml
   - 12-argocd.yaml
+  - 13-labels.yaml
+  - 14-multi-container.yaml
+  - 15-jobs.yaml
+  - 16-daemonsets.yaml
+  - 17-volumes.yaml
+  - 18-persistent-volumes.yaml
+  - 19-statefulsets.yaml
+  - 20-resources.yaml
+  - 21-autoscaling.yaml
+  - 22-scheduling.yaml
+  - 23-rbac.yaml
+  - 24-security-context.yaml
+  - 25-network-policies.yaml
+  - 26-debugging-apps.yaml
+  - 27-architecture.yaml
+  - 28-cluster-maintenance.yaml
+  - 29-crds-operators.yaml

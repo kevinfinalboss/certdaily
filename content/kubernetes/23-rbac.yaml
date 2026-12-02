@@ -1,0 +1,133 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: k8s-rbac
+spec:
+  trackRef:
+    name: kubernetes
+  unit: security
+  order: 1
+  title:
+    en: ServiceAccounts and RBAC
+    pt-BR: ServiceAccounts e RBAC
+  concepts: [k8s-rbac]
+  exercises:
+    - id: read-error
+      type: choice
+      manual: k8s-rbac
+      prompt:
+        en: "A pod logs `deployments.apps is forbidden: User \"system:serviceaccount:shop:deployer\" cannot patch resource \"deployments\"`. What does it need?"
+        pt-BR: "Um pod registra `deployments.apps is forbidden: User \"system:serviceaccount:shop:deployer\" cannot patch resource \"deployments\"`. Do que ele precisa?"
+      options:
+        - en: A Role allowing patch on deployments in the apps group, bound to the ServiceAccount deployer
+          pt-BR: Uma Role que permita patch em deployments do grupo apps, ligada à ServiceAccount deployer
+        - en: A new token for the ServiceAccount
+          pt-BR: Um token novo para a ServiceAccount
+        - en: cluster-admin
+        - en: A ClusterRoleBinding to view
+          pt-BR: Um ClusterRoleBinding para view
+      answer: 0
+      explanation:
+        en: "The error names subject, verb, resource and group. Grant exactly that, in that namespace."
+        pt-BR: "O erro diz o sujeito, o verbo, o recurso e o grupo. Dê exatamente isso, naquele namespace."
+    - id: create-role
+      type: command
+      manual: k8s-rbac
+      prompt:
+        en: Create a Role `pod-reader` that can get, list and watch pods.
+        pt-BR: Crie uma Role `pod-reader` que pode dar get, list e watch em pods.
+      accept:
+        - kubectl create role pod-reader --verb=get,list,watch --resource=pods
+        - kubectl create role pod-reader --verb=get --verb=list --verb=watch --resource=pods
+        - kubectl create role pod-reader --resource=pods --verb=get,list,watch
+        - kubectl create role pod-reader --verb=get,list,watch --resource=pod
+        - k create role pod-reader --verb=get,list,watch --resource=pods
+      explanation:
+        en: "Then bind it with `kubectl create rolebinding`. Add `--dry-run=client -o yaml` to get the manifest instead."
+        pt-BR: "Depois ligue com `kubectl create rolebinding`. Adicione `--dry-run=client -o yaml` para ter o manifest em vez disso."
+    - id: bind
+      type: fill
+      manual: k8s-rbac
+      prompt:
+        en: Give the ServiceAccount `reporter` of namespace `shop` the Role `pod-reader`.
+        pt-BR: Dê à ServiceAccount `reporter` do namespace `shop` a Role `pod-reader`.
+      before: kubectl create rolebinding reporter-pods --role=pod-reader
+      after: ""
+      options:
+        - en: --serviceaccount=shop:reporter
+        - en: --serviceaccount=reporter
+        - en: --user=reporter
+        - en: --group=shop:reporter
+      answer: 0
+      explanation:
+        en: "ServiceAccount subjects are written `<namespace>:<name>`. Without the namespace, kubectl refuses."
+        pt-BR: "Sujeitos ServiceAccount são escritos `<namespace>:<nome>`. Sem o namespace, o kubectl recusa."
+    - id: can-i
+      type: command
+      manual: k8s-rbac
+      prompt:
+        en: Check whether the ServiceAccount `reporter` of namespace `shop` may list secrets in `shop`.
+        pt-BR: Confira se a ServiceAccount `reporter` do namespace `shop` pode listar secrets no `shop`.
+      accept:
+        - kubectl auth can-i list secrets --as=system:serviceaccount:shop:reporter -n shop
+        - kubectl auth can-i list secrets -n shop --as=system:serviceaccount:shop:reporter
+        - kubectl auth can-i list secrets --as system:serviceaccount:shop:reporter -n shop
+        - kubectl auth can-i list secrets --as=system:serviceaccount:shop:reporter --namespace=shop
+        - kubectl auth can-i list secrets --as=system:serviceaccount:shop:reporter --namespace shop
+        - kubectl -n shop auth can-i list secrets --as=system:serviceaccount:shop:reporter
+      explanation:
+        en: "`--as` impersonates; ServiceAccounts are users named `system:serviceaccount:<ns>:<name>`. The answer is a plain yes or no."
+        pt-BR: "O `--as` personifica; ServiceAccounts são usuários chamados `system:serviceaccount:<ns>:<nome>`. A resposta é um simples yes ou no."
+    - id: clusterrole-in-ns
+      type: choice
+      manual: k8s-rbac
+      prompt:
+        en: "A **RoleBinding** in namespace `shop` points to the **ClusterRole** `edit`. Where can the subject edit objects?"
+        pt-BR: "Um **RoleBinding** no namespace `shop` aponta para a **ClusterRole** `edit`. Onde o sujeito pode editar objetos?"
+      options:
+        - en: Only in shop
+          pt-BR: Só no shop
+        - en: In every namespace
+          pt-BR: Em todos os namespaces
+        - en: Nowhere, a RoleBinding cannot use a ClusterRole
+          pt-BR: Em lugar nenhum, um RoleBinding não pode usar uma ClusterRole
+        - en: In shop and in kube-system
+          pt-BR: No shop e no kube-system
+      answer: 0
+      explanation:
+        en: "The binding decides the scope. That is how the built-in view, edit and admin roles are reused per namespace."
+        pt-BR: "O binding decide o escopo. É assim que os papéis prontos view, edit e admin são reaproveitados por namespace."
+    - id: api-group
+      type: bug
+      manual: k8s-rbac
+      prompt:
+        en: "With this Role, `kubectl scale deployment web` is still forbidden. Tap the broken line."
+        pt-BR: "Com esta Role, o `kubectl scale deployment web` continua proibido. Toque na linha com problema."
+      file: scaler-role.yaml
+      lines:
+        - "kind: Role"
+        - "rules:"
+        - "  - apiGroups: [\"\"]"
+        - "    resources: [\"deployments\", \"deployments/scale\"]"
+        - "    verbs: [\"get\", \"patch\", \"update\"]"
+      answer: 2
+      explanation:
+        en: "Deployments live in the `apps` group, not the core group `\"\"`. `kubectl api-resources` shows the group of each resource."
+        pt-BR: "Deployments ficam no grupo `apps`, não no grupo core `\"\"`. O `kubectl api-resources` mostra o grupo de cada recurso."
+    - id: automount
+      type: choice
+      manual: k8s-rbac
+      prompt:
+        en: An nginx pod never calls the Kubernetes API. What is the safest setting?
+        pt-BR: Um pod nginx nunca chama a API do Kubernetes. Qual é a configuração mais segura?
+      options:
+        - en: "automountServiceAccountToken: false"
+        - en: The default ServiceAccount
+          pt-BR: A ServiceAccount default
+        - en: A ServiceAccount bound to view
+          pt-BR: Uma ServiceAccount ligada ao view
+        - en: hostNetwork true
+      answer: 0
+      explanation:
+        en: "Without a mounted token, a compromised container has no credentials for the API at all."
+        pt-BR: "Sem token montado, um container comprometido não tem credencial nenhuma para a API."

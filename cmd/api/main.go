@@ -82,6 +82,10 @@ func run(log *slog.Logger) error {
 	contentCache, err := cache.New(cfg, cache.Options{
 		Scheme:            scheme,
 		DefaultNamespaces: map[string]cache.Config{namespace: {}},
+		// The catalog only reads content, so it can share the cached objects
+		// instead of deep-copying every lesson and concept body on each request.
+		// Code reading through it must never modify what it gets.
+		DefaultUnsafeDisableDeepCopy: new(true),
 	})
 	if err != nil {
 		return err
@@ -99,6 +103,9 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	if _, err := contentCache.GetInformer(ctx, &labsv1alpha1.LabTemplate{}); err != nil {
+		return err
+	}
+	if _, err := contentCache.GetInformer(ctx, &contentv1alpha1.Concept{}); err != nil {
 		return err
 	}
 	if !contentCache.WaitForCacheSync(ctx) {

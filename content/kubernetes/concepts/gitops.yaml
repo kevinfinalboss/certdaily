@@ -1,0 +1,124 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-gitops
+spec:
+  trackRef:
+    name: kubernetes
+  unit: gitops
+  order: 1
+  readingMinutes: 5
+  title:
+    en: GitOps
+    pt-BR: GitOps
+  summary:
+    en: Git holds the desired state of the cluster, and an agent inside the cluster keeps pulling and applying it.
+    pt-BR: O Git guarda o estado desejado do cluster, e um agente dentro do cluster fica puxando e aplicando.
+  related: [k8s-argocd, k8s-kustomize, k8s-helm]
+  body:
+    en: |
+      ## The idea
+
+      Without GitOps, a pipeline runs `kubectl apply` or `helm upgrade` against the cluster, and people fix things by hand with `kubectl edit`. After a few months nobody knows what is really running or why.
+
+      With GitOps, the **desired state** of the cluster lives in Git as manifests. An agent **inside** the cluster (Argo CD or Flux) compares Git with the cluster all the time and makes the cluster match. To change production, you change Git.
+
+      ## The four principles
+
+      The OpenGitOps project sums it up:
+
+      1. **Declarative**: the system is described as the state you want, not as steps.
+      2. **Versioned and immutable**: that state is stored in Git, with full history.
+      3. **Pulled automatically**: agents fetch the state; nobody pushes into the cluster.
+      4. **Continuously reconciled**: agents keep correcting any difference.
+
+      ## Pull, not push
+
+      | | Push (CI runs kubectl) | Pull (GitOps agent) |
+      |---|---|---|
+      | Cluster credentials | stored in CI | stay inside the cluster |
+      | Someone edits by hand | stays drifted until next deploy | corrected or reported at once |
+      | Rollback | rerun an old pipeline | `git revert` |
+      | Audit | pipeline logs | Git history and pull requests |
+
+      CI still builds and tests the image. It only stops deploying: its last step is a commit that bumps the image tag in the config repo.
+
+      ## Repositories
+
+      Most teams keep **app code** and **deployment config** in different repos. The config repo has a folder per app and per environment, usually with [Kustomize](man:k8s-kustomize) overlays or Helm values:
+
+      ```text
+      platform-config/
+        apps/shop/base/
+        apps/shop/overlays/staging/
+        apps/shop/overlays/prod/
+      ```
+
+      **Promotion** is a commit: the new tag goes to `staging` first, and after it is verified the same change goes to `prod`, through a pull request that someone reviews.
+
+      ## Drift
+
+      **Drift** is any difference between Git and the cluster, such as a `kubectl scale` by hand during an incident. The agent shows it as OutOfSync and, with self-heal on, puts Git's version back. During an incident, change Git (or pause the sync), not the cluster.
+
+      ## Secrets
+
+      Plain Secrets must never go to Git. Common answers: **Sealed Secrets** (encrypted in Git, decrypted by a controller), **SOPS** (encrypted values in the files) or **External Secrets** (Git holds only a reference to a vault such as AWS Secrets Manager or Vault).
+
+      ## Common mistakes
+
+      - Keeping `kubectl apply` in CI as well: two writers fight over the same objects.
+      - Fixing production by hand and forgetting Git: self-heal undoes the fix minutes later.
+      - Using `latest` tags: Git no longer says which version runs. Pin tags or digests.
+    pt-BR: |
+      ## A ideia
+
+      Sem GitOps, um pipeline roda `kubectl apply` ou `helm upgrade` contra o cluster, e as pessoas consertam coisas na mão com `kubectl edit`. Depois de alguns meses ninguém sabe o que está rodando de verdade nem por quê.
+
+      Com GitOps, o **estado desejado** do cluster mora no Git como manifests. Um agente **dentro** do cluster (Argo CD ou Flux) compara o Git com o cluster o tempo todo e faz o cluster ficar igual. Para mudar produção, você muda o Git.
+
+      ## Os quatro princípios
+
+      O projeto OpenGitOps resume assim:
+
+      1. **Declarativo**: o sistema é descrito como o estado que você quer, não como passos.
+      2. **Versionado e imutável**: esse estado fica no Git, com histórico completo.
+      3. **Puxado automaticamente**: os agentes buscam o estado; ninguém empurra para dentro do cluster.
+      4. **Reconciliado continuamente**: os agentes corrigem qualquer diferença o tempo todo.
+
+      ## Pull, não push
+
+      | | Push (o CI roda kubectl) | Pull (agente GitOps) |
+      |---|---|---|
+      | Credenciais do cluster | guardadas no CI | ficam dentro do cluster |
+      | Alguém edita na mão | fica divergente até o próximo deploy | corrigido ou apontado na hora |
+      | Rollback | rodar um pipeline antigo | `git revert` |
+      | Auditoria | logs do pipeline | histórico do Git e pull requests |
+
+      O CI continua fazendo build e testando a imagem. Ele só para de fazer deploy: o último passo dele é um commit que troca a tag da imagem no repositório de config.
+
+      ## Repositórios
+
+      A maioria dos times separa o **código do app** e a **config de deploy** em repositórios diferentes. O repositório de config tem uma pasta por app e por ambiente, geralmente com overlays do [Kustomize](man:k8s-kustomize) ou values do Helm:
+
+      ```text
+      platform-config/
+        apps/shop/base/
+        apps/shop/overlays/staging/
+        apps/shop/overlays/prod/
+      ```
+
+      **Promover** é um commit: a tag nova vai primeiro para `staging`, e depois de verificada a mesma mudança vai para `prod`, por um pull request que alguém revisa.
+
+      ## Drift
+
+      **Drift** é qualquer diferença entre o Git e o cluster, como um `kubectl scale` na mão durante um incidente. O agente mostra como OutOfSync e, com self-heal ligado, coloca de volta a versão do Git. Durante um incidente, mude o Git (ou pause o sync), não o cluster.
+
+      ## Segredos
+
+      Secrets puros nunca vão para o Git. Respostas comuns: **Sealed Secrets** (criptografados no Git, descriptografados por um controller), **SOPS** (valores criptografados nos arquivos) ou **External Secrets** (o Git guarda só uma referência a um cofre como AWS Secrets Manager ou Vault).
+
+      ## Erros comuns
+
+      - Manter o `kubectl apply` no CI também: dois escritores brigam pelos mesmos objetos.
+      - Consertar produção na mão e esquecer o Git: o self-heal desfaz o conserto minutos depois.
+      - Usar tags `latest`: o Git deixa de dizer qual versão roda. Fixe tags ou digests.

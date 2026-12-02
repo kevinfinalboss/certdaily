@@ -1,0 +1,160 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-helm
+spec:
+  trackRef:
+    name: kubernetes
+  unit: packaging
+  order: 2
+  readingMinutes: 5
+  title:
+    en: Helm
+    pt-BR: Helm
+  summary:
+    en: The package manager of Kubernetes. Charts are templates, values fill them in, and releases can be upgraded and rolled back.
+    pt-BR: O gerenciador de pacotes do Kubernetes. Charts são templates, values preenchem, e releases podem ser atualizadas e revertidas.
+  related: [k8s-kustomize, k8s-argocd]
+  body:
+    en: |
+      ## Three words
+
+      | Word | Means |
+      |---|---|
+      | **chart** | a package: templates of Kubernetes manifests plus default `values.yaml` |
+      | **values** | the settings you choose, merged over the chart's defaults |
+      | **release** | one installation of a chart in a namespace, with a name and a numbered history |
+
+      You use Helm mostly to install software others package (databases, ingress controllers, monitoring, Argo CD itself), and sometimes to package your own app.
+
+      ## Installing
+
+      ```bash
+      helm repo add bitnami https://charts.bitnami.com/bitnami
+      helm search repo redis
+      helm show values bitnami/redis > redis-values.yaml   # every setting, with comments
+
+      helm install cache bitnami/redis -n cache --create-namespace -f redis-values.yaml
+      helm install cache oci://registry-1.docker.io/bitnamicharts/redis   # straight from an OCI registry
+      ```
+
+      Values come from the chart defaults, then each `-f file.yaml` in order, then each `--set key=value`. The last one wins.
+
+      ```bash
+      helm install cache bitnami/redis -f base.yaml -f prod.yaml --set replica.replicaCount=3
+      ```
+
+      ## Day two
+
+      ```bash
+      helm list -A                          # releases in every namespace
+      helm upgrade cache bitnami/redis -f redis-values.yaml --version 21.2.0
+      helm upgrade --install cache ...      # install if missing, upgrade otherwise: what CI uses
+      helm history cache                    # revisions 1, 2, 3...
+      helm rollback cache 2                 # back to revision 2
+      helm get values cache                 # the values this release uses
+      helm uninstall cache
+      ```
+
+      Pin `--version`: without it you get whatever is newest that day.
+
+      ## See before you apply
+
+      ```bash
+      helm template cache bitnami/redis -f redis-values.yaml   # render to YAML, touch nothing
+      helm upgrade cache bitnami/redis --dry-run -f redis-values.yaml
+      ```
+
+      `helm template` is also how GitOps tools such as Argo CD use charts: they render them and apply the result.
+
+      ## A chart of your own
+
+      ```text
+      shop/
+        Chart.yaml           # name, version, appVersion
+        values.yaml          # defaults
+        templates/
+          deployment.yaml    # replicas: {{ .Values.replicas }}
+          service.yaml
+      ```
+
+      ## Helm or Kustomize?
+
+      They solve different problems and are often used together. **Helm** shines for installing third-party software with many options and for versioned packages. **Kustomize** shines for your own plain YAML with small differences per environment. Many teams install charts with Helm values per environment, and keep their own apps in Kustomize.
+
+      ## Common mistakes
+
+      - Editing objects a release created with `kubectl edit`: the next `helm upgrade` puts them back.
+      - Forgetting `-f values.yaml` on upgrade: settings fall back to the defaults. `--reuse-values` exists but hides what is set; keep the values file in Git.
+      - Not pinning the chart version.
+    pt-BR: |
+      ## Três palavras
+
+      | Palavra | Significa |
+      |---|---|
+      | **chart** | um pacote: templates de manifests Kubernetes mais um `values.yaml` padrão |
+      | **values** | as configurações que você escolhe, aplicadas por cima dos padrões do chart |
+      | **release** | uma instalação de um chart num namespace, com nome e um histórico numerado |
+
+      Você usa o Helm principalmente para instalar software empacotado por outros (bancos, ingress controllers, monitoramento, o próprio Argo CD), e às vezes para empacotar o seu app.
+
+      ## Instalando
+
+      ```bash
+      helm repo add bitnami https://charts.bitnami.com/bitnami
+      helm search repo redis
+      helm show values bitnami/redis > redis-values.yaml   # todas as opções, comentadas
+
+      helm install cache bitnami/redis -n cache --create-namespace -f redis-values.yaml
+      helm install cache oci://registry-1.docker.io/bitnamicharts/redis   # direto de um registry OCI
+      ```
+
+      Os values vêm dos padrões do chart, depois de cada `-f arquivo.yaml` em ordem, depois de cada `--set chave=valor`. O último vence.
+
+      ```bash
+      helm install cache bitnami/redis -f base.yaml -f prod.yaml --set replica.replicaCount=3
+      ```
+
+      ## O dia a dia
+
+      ```bash
+      helm list -A                          # releases em todos os namespaces
+      helm upgrade cache bitnami/redis -f redis-values.yaml --version 21.2.0
+      helm upgrade --install cache ...      # instala se não existir, atualiza se existir: o que o CI usa
+      helm history cache                    # revisões 1, 2, 3...
+      helm rollback cache 2                 # volta para a revisão 2
+      helm get values cache                 # os values que esta release usa
+      helm uninstall cache
+      ```
+
+      Fixe a `--version`: sem ela você recebe o que for mais novo naquele dia.
+
+      ## Ver antes de aplicar
+
+      ```bash
+      helm template cache bitnami/redis -f redis-values.yaml   # gera o YAML, não mexe em nada
+      helm upgrade cache bitnami/redis --dry-run -f redis-values.yaml
+      ```
+
+      O `helm template` também é como ferramentas de GitOps, como o Argo CD, usam charts: elas geram o YAML e aplicam o resultado.
+
+      ## Um chart seu
+
+      ```text
+      shop/
+        Chart.yaml           # name, version, appVersion
+        values.yaml          # padrões
+        templates/
+          deployment.yaml    # replicas: {{ .Values.replicas }}
+          service.yaml
+      ```
+
+      ## Helm ou Kustomize?
+
+      Resolvem problemas diferentes e muitas vezes andam juntos. O **Helm** brilha para instalar software de terceiros com muitas opções e para pacotes versionados. O **Kustomize** brilha para o seu próprio YAML puro com pequenas diferenças por ambiente. Muitos times instalam charts com values por ambiente e mantêm os próprios apps em Kustomize.
+
+      ## Erros comuns
+
+      - Editar com `kubectl edit` objetos que uma release criou: o próximo `helm upgrade` desfaz.
+      - Esquecer o `-f values.yaml` no upgrade: as configurações voltam ao padrão. O `--reuse-values` existe, mas esconde o que está definido; mantenha o arquivo de values no Git.
+      - Não fixar a versão do chart.

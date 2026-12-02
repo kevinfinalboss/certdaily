@@ -1,0 +1,186 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-kustomize
+spec:
+  trackRef:
+    name: kubernetes
+  unit: packaging
+  order: 1
+  readingMinutes: 5
+  title:
+    en: Kustomize
+    pt-BR: Kustomize
+  summary:
+    en: One base of plain YAML and small overlays per environment, built into final manifests without templates.
+    pt-BR: Uma base de YAML puro e overlays pequenos por ambiente, montados nos manifests finais sem templates.
+  related: [k8s-helm, k8s-gitops, k8s-configmap]
+  body:
+    en: |
+      ## The problem
+
+      Staging and production run the same app with a few differences: replicas, image tag, resources, a hostname. Copying the YAML per environment means fixing every bug twice. Kustomize keeps one **base** and describes each environment as an **overlay** of changes on top of it.
+
+      It is built into kubectl: `kubectl kustomize <dir>` prints the result and `kubectl apply -k <dir>` applies it.
+
+      ## Layout
+
+      ```text
+      shop/
+        base/
+          kustomization.yaml
+          deployment.yaml
+          service.yaml
+        overlays/
+          staging/
+            kustomization.yaml
+          prod/
+            kustomization.yaml
+            replicas-patch.yaml
+      ```
+
+      ## The base
+
+      ```yaml
+      # base/kustomization.yaml
+      apiVersion: kustomize.config.k8s.io/v1beta1
+      kind: Kustomization
+      resources:
+        - deployment.yaml
+        - service.yaml
+      labels:
+        - pairs: {app.kubernetes.io/name: shop}
+          includeSelectors: true
+      ```
+
+      ## An overlay
+
+      ```yaml
+      # overlays/prod/kustomization.yaml
+      apiVersion: kustomize.config.k8s.io/v1beta1
+      kind: Kustomization
+      namespace: shop-prod
+      resources:
+        - ../../base
+      images:
+        - name: ghcr.io/acme/shop       # every container using this image...
+          newTag: "1.4.2"               # ...gets this tag
+      replicas:
+        - name: shop
+          count: 3
+      patches:
+        - path: replicas-patch.yaml     # any other change, as a partial manifest
+      configMapGenerator:
+        - name: shop-config
+          literals: [LOG_LEVEL=warn]
+      ```
+
+      | Field | Does |
+      |---|---|
+      | `resources` | files and folders to include, other kustomizations too |
+      | `namespace`, `namePrefix` | set on every object |
+      | `images` | change image name or tag without a patch |
+      | `replicas` | change replica counts |
+      | `patches` | merge a partial manifest, or JSON patch operations with a `target` |
+      | `configMapGenerator`, `secretGenerator` | build ConfigMaps with a hash suffix in the name |
+
+      The hash suffix matters: when the config changes, the ConfigMap gets a new name, the Deployment that references it changes too, and Kubernetes rolls the pods. Plain ConfigMaps change without restarting anything.
+
+      ## Everyday commands
+
+      ```bash
+      kubectl kustomize overlays/prod            # see exactly what would be applied
+      kubectl diff -k overlays/prod              # compare with the cluster
+      kubectl apply -k overlays/prod
+      diff <(kubectl kustomize overlays/staging) <(kubectl kustomize overlays/prod)
+      ```
+
+      ## Common mistakes
+
+      - Editing the base for something only production needs: put it in the overlay.
+      - Using `commonLabels`: it is deprecated and also changes selectors, which Deployments cannot change. Use `labels`.
+      - Applying `base/` directly: it has no environment settings.
+    pt-BR: |
+      ## O problema
+
+      Staging e produção rodam o mesmo app com algumas diferenças: réplicas, tag da imagem, recursos, um hostname. Copiar o YAML por ambiente significa corrigir todo bug duas vezes. O Kustomize mantém uma **base** e descreve cada ambiente como um **overlay** de mudanças em cima dela.
+
+      Ele vem dentro do kubectl: `kubectl kustomize <pasta>` imprime o resultado e `kubectl apply -k <pasta>` aplica.
+
+      ## Estrutura
+
+      ```text
+      shop/
+        base/
+          kustomization.yaml
+          deployment.yaml
+          service.yaml
+        overlays/
+          staging/
+            kustomization.yaml
+          prod/
+            kustomization.yaml
+            replicas-patch.yaml
+      ```
+
+      ## A base
+
+      ```yaml
+      # base/kustomization.yaml
+      apiVersion: kustomize.config.k8s.io/v1beta1
+      kind: Kustomization
+      resources:
+        - deployment.yaml
+        - service.yaml
+      labels:
+        - pairs: {app.kubernetes.io/name: shop}
+          includeSelectors: true
+      ```
+
+      ## Um overlay
+
+      ```yaml
+      # overlays/prod/kustomization.yaml
+      apiVersion: kustomize.config.k8s.io/v1beta1
+      kind: Kustomization
+      namespace: shop-prod
+      resources:
+        - ../../base
+      images:
+        - name: ghcr.io/acme/shop       # todo container com esta imagem...
+          newTag: "1.4.2"               # ...recebe esta tag
+      replicas:
+        - name: shop
+          count: 3
+      patches:
+        - path: replicas-patch.yaml     # qualquer outra mudança, como um manifest parcial
+      configMapGenerator:
+        - name: shop-config
+          literals: [LOG_LEVEL=warn]
+      ```
+
+      | Campo | Faz |
+      |---|---|
+      | `resources` | arquivos e pastas a incluir, inclusive outras kustomizations |
+      | `namespace`, `namePrefix` | aplicados em todos os objetos |
+      | `images` | troca o nome ou a tag da imagem sem patch |
+      | `replicas` | troca o número de réplicas |
+      | `patches` | junta um manifest parcial, ou operações de JSON patch com um `target` |
+      | `configMapGenerator`, `secretGenerator` | geram ConfigMaps com um hash no nome |
+
+      O hash importa: quando a config muda, o ConfigMap ganha um nome novo, o Deployment que aponta para ele muda junto e o Kubernetes recria os pods. ConfigMaps comuns mudam sem reiniciar nada.
+
+      ## Comandos do dia a dia
+
+      ```bash
+      kubectl kustomize overlays/prod            # ver exatamente o que seria aplicado
+      kubectl diff -k overlays/prod              # comparar com o cluster
+      kubectl apply -k overlays/prod
+      diff <(kubectl kustomize overlays/staging) <(kubectl kustomize overlays/prod)
+      ```
+
+      ## Erros comuns
+
+      - Editar a base por algo que só produção precisa: coloque no overlay.
+      - Usar `commonLabels`: está depreciado e também muda os selectors, que um Deployment não pode mudar. Use `labels`.
+      - Aplicar a `base/` direto: ela não tem as configurações de ambiente.

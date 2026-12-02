@@ -1,0 +1,236 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-argocd
+spec:
+  trackRef:
+    name: kubernetes
+  unit: gitops
+  order: 2
+  readingMinutes: 6
+  title:
+    en: Argo CD
+    pt-BR: Argo CD
+  summary:
+    en: The Application resource, sync and health status, automated sync with prune and self-heal, projects and ApplicationSets.
+    pt-BR: O recurso Application, status de sync e de saúde, sync automático com prune e self-heal, projects e ApplicationSets.
+  related: [k8s-gitops, k8s-kustomize, k8s-helm]
+  body:
+    en: |
+      ## What it is
+
+      **Argo CD** is a GitOps controller that runs in the cluster, usually in the `argocd` namespace. You tell it what to deploy with **Application** resources, and it keeps each one in sync with Git. It has a web UI and a CLI, `argocd`.
+
+      ```diagram
+      title: Argo CD reconciling an Application
+      nodes:
+        - {id: dev, icon: user, label: developer, at: [0, 0]}
+        - {id: git, icon: git, label: platform-config, note: overlays/prod, at: [1.5, 0]}
+        - {id: argo, icon: cluster, label: Argo CD, at: [3, 0]}
+        - {id: dep, icon: deployment, label: Deployment shop, note: "replicas: 3", at: [3, 1.5], state: ok}
+        - {id: ops, icon: terminal, label: kubectl scale, at: [1.5, 1.5]}
+      edges:
+        - {from: dev, to: git, label: commit, flow: true}
+        - {from: argo, to: git, label: pull, dashed: true, flow: true}
+        - {from: argo, to: dep, label: apply, flow: true}
+        - {from: ops, to: dep, label: "replicas: 1"}
+      steps:
+        - caption: "A commit changes overlays/prod. Argo CD pulls the repo and sees the Application is OutOfSync."
+          flows: [dev->git, argo->git]
+          hide: [ops->dep, argo->dep]
+        - caption: "It applies the new manifests. The Application is Synced and Healthy."
+          flows: [argo->dep]
+          hide: [ops->dep]
+        - caption: "Someone scales by hand during an incident. That is drift: the Application turns OutOfSync."
+          states: {dep: bad}
+          flows: []
+          hide: [argo->dep]
+        - caption: "With selfHeal, Argo CD applies Git's version again. The fix belongs in Git."
+          flows: [argo->dep]
+          hide: [ops->dep]
+      ```
+
+      ## An Application
+
+      ```yaml
+      apiVersion: argoproj.io/v1alpha1
+      kind: Application
+      metadata:
+        name: shop-prod
+        namespace: argocd
+      spec:
+        project: default
+        source:
+          repoURL: https://github.com/acme/platform-config.git
+          targetRevision: main          # branch, tag or commit
+          path: apps/shop/overlays/prod # Kustomize, Helm chart or plain YAML: detected
+        destination:
+          server: https://kubernetes.default.svc   # the cluster Argo CD runs in
+          namespace: shop-prod
+        syncPolicy:
+          automated:
+            prune: true                 # delete objects that were removed from Git
+            selfHeal: true              # undo changes made outside Git
+          syncOptions:
+            - CreateNamespace=true
+      ```
+
+      For a Helm chart, the source names the chart instead of a path:
+
+      ```yaml
+        source:
+          repoURL: https://charts.bitnami.com/bitnami
+          chart: redis
+          targetRevision: 21.2.0
+          helm:
+            valuesObject: {architecture: standalone}
+      ```
+
+      ## Two statuses
+
+      | Sync status | Means |
+      |---|---|
+      | `Synced` | the cluster matches Git |
+      | `OutOfSync` | something differs: a new commit, or drift |
+
+      | Health | Means |
+      |---|---|
+      | `Healthy` | Deployments available, pods ready |
+      | `Progressing` | still rolling out |
+      | `Degraded` | failing, such as pods in CrashLoopBackOff |
+      | `Missing` | in Git but not in the cluster |
+
+      An Application can be Synced and Degraded at the same time: it applied exactly what Git says, and what Git says is broken.
+
+      ## Sync options
+
+      - **Manual sync** (no `automated`): Argo CD shows the diff and waits for someone to press Sync. Common for production at first.
+      - **prune**: without it, deleting a file from Git leaves the object running in the cluster.
+      - **selfHeal**: without it, manual changes are shown as OutOfSync but kept.
+      - **Sync waves**: the annotation `argocd.argoproj.io/sync-wave: "-1"` applies some objects first, such as a migration Job before the Deployment.
+
+      ## The CLI
+
+      ```bash
+      argocd app list
+      argocd app get shop-prod          # sync and health of every object
+      argocd app diff shop-prod         # Git versus cluster
+      argocd app sync shop-prod
+      argocd app history shop-prod
+      argocd app rollback shop-prod 4   # temporary: with automated sync, fix Git instead
+      ```
+
+      ## Many applications
+
+      - **AppProject** limits what a team's Applications may use: which repos, which clusters and namespaces, which kinds of objects.
+      - **App of apps**: one Application whose path holds other Application manifests, to bootstrap a whole cluster from one place.
+      - **ApplicationSet** generates Applications from a template and a generator: one per folder in a repo, one per cluster, one per item of a list.
+    pt-BR: |
+      ## O que é
+
+      O **Argo CD** é um controller de GitOps que roda no cluster, normalmente no namespace `argocd`. Você diz o que implantar com recursos **Application**, e ele mantém cada um em sincronia com o Git. Ele tem uma interface web e uma CLI, `argocd`.
+
+      ```diagram
+      title: O Argo CD reconciliando uma Application
+      nodes:
+        - {id: dev, icon: user, label: dev, at: [0, 0]}
+        - {id: git, icon: git, label: platform-config, note: overlays/prod, at: [1.5, 0]}
+        - {id: argo, icon: cluster, label: Argo CD, at: [3, 0]}
+        - {id: dep, icon: deployment, label: Deployment shop, note: "replicas: 3", at: [3, 1.5], state: ok}
+        - {id: ops, icon: terminal, label: kubectl scale, at: [1.5, 1.5]}
+      edges:
+        - {from: dev, to: git, label: commit, flow: true}
+        - {from: argo, to: git, label: pull, dashed: true, flow: true}
+        - {from: argo, to: dep, label: apply, flow: true}
+        - {from: ops, to: dep, label: "replicas: 1"}
+      steps:
+        - caption: "Um commit muda o overlays/prod. O Argo CD puxa o repositório e vê que a Application está OutOfSync."
+          flows: [dev->git, argo->git]
+          hide: [ops->dep, argo->dep]
+        - caption: "Ele aplica os manifests novos. A Application fica Synced e Healthy."
+          flows: [argo->dep]
+          hide: [ops->dep]
+        - caption: "Alguém escala na mão durante um incidente. Isso é drift: a Application fica OutOfSync."
+          states: {dep: bad}
+          flows: []
+          hide: [argo->dep]
+        - caption: "Com selfHeal, o Argo CD aplica de novo a versão do Git. O conserto pertence ao Git."
+          flows: [argo->dep]
+          hide: [ops->dep]
+      ```
+
+      ## Uma Application
+
+      ```yaml
+      apiVersion: argoproj.io/v1alpha1
+      kind: Application
+      metadata:
+        name: shop-prod
+        namespace: argocd
+      spec:
+        project: default
+        source:
+          repoURL: https://github.com/acme/platform-config.git
+          targetRevision: main          # branch, tag ou commit
+          path: apps/shop/overlays/prod # Kustomize, chart Helm ou YAML puro: detectado
+        destination:
+          server: https://kubernetes.default.svc   # o cluster onde o Argo CD roda
+          namespace: shop-prod
+        syncPolicy:
+          automated:
+            prune: true                 # apaga objetos que saíram do Git
+            selfHeal: true              # desfaz mudanças feitas fora do Git
+          syncOptions:
+            - CreateNamespace=true
+      ```
+
+      Para um chart Helm, a source nomeia o chart em vez de um path:
+
+      ```yaml
+        source:
+          repoURL: https://charts.bitnami.com/bitnami
+          chart: redis
+          targetRevision: 21.2.0
+          helm:
+            valuesObject: {architecture: standalone}
+      ```
+
+      ## Dois status
+
+      | Status de sync | Significa |
+      |---|---|
+      | `Synced` | o cluster está igual ao Git |
+      | `OutOfSync` | algo difere: um commit novo, ou drift |
+
+      | Saúde | Significa |
+      |---|---|
+      | `Healthy` | Deployments disponíveis, pods prontos |
+      | `Progressing` | ainda em rollout |
+      | `Degraded` | falhando, como pods em CrashLoopBackOff |
+      | `Missing` | está no Git mas não no cluster |
+
+      Uma Application pode estar Synced e Degraded ao mesmo tempo: ela aplicou exatamente o que o Git diz, e o que o Git diz está quebrado.
+
+      ## Opções de sync
+
+      - **Sync manual** (sem `automated`): o Argo CD mostra o diff e espera alguém clicar em Sync. Comum em produção no começo.
+      - **prune**: sem ele, apagar um arquivo do Git deixa o objeto rodando no cluster.
+      - **selfHeal**: sem ele, mudanças manuais aparecem como OutOfSync, mas ficam.
+      - **Sync waves**: a annotation `argocd.argoproj.io/sync-wave: "-1"` aplica alguns objetos antes, como uma Job de migração antes do Deployment.
+
+      ## A CLI
+
+      ```bash
+      argocd app list
+      argocd app get shop-prod          # sync e saúde de cada objeto
+      argocd app diff shop-prod         # Git versus cluster
+      argocd app sync shop-prod
+      argocd app history shop-prod
+      argocd app rollback shop-prod 4   # temporário: com sync automático, conserte o Git
+      ```
+
+      ## Muitas aplicações
+
+      - **AppProject** limita o que as Applications de um time podem usar: quais repositórios, quais clusters e namespaces, quais tipos de objeto.
+      - **App of apps**: uma Application cujo path guarda outros manifests de Application, para montar um cluster inteiro a partir de um lugar só.
+      - **ApplicationSet** gera Applications a partir de um template e um gerador: uma por pasta de um repositório, uma por cluster, uma por item de uma lista.

@@ -1,0 +1,142 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-ingress
+spec:
+  trackRef:
+    name: kubernetes
+  unit: traffic
+  order: 1
+  readingMinutes: 4
+  title:
+    en: Ingress
+    pt-BR: Ingress
+  summary:
+    en: The first API for HTTP routing into a cluster, still everywhere, now frozen in favor of the Gateway API.
+    pt-BR: A primeira API para rotear HTTP para dentro do cluster, ainda em todo lugar, agora congelada em favor da Gateway API.
+  related: [k8s-service, k8s-gateway-api]
+  body:
+    en: |
+      ## Why it exists
+
+      A Service of type `LoadBalancer` gives each app its own external IP, which costs one cloud load balancer per app. Most apps speak HTTP, so one shared entry point can look at the **host** and the **path** of each request and send it to the right Service. That is an **Ingress**.
+
+      ## An Ingress does nothing alone
+
+      An Ingress is only a set of rules. An **Ingress controller** (ingress-nginx, Traefik, HAProxy, a cloud load balancer) watches them and configures a proxy. No controller, no traffic. `ingressClassName` says which controller should serve the rules.
+
+      ## Example
+
+      ```yaml
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata:
+        name: shop
+      spec:
+        ingressClassName: nginx
+        tls:
+          - hosts: [shop.example.com]
+            secretName: shop-tls          # a Secret of type kubernetes.io/tls
+        rules:
+          - host: shop.example.com
+            http:
+              paths:
+                - path: /api
+                  pathType: Prefix
+                  backend:
+                    service: {name: shop-api, port: {number: 8080}}
+                - path: /
+                  pathType: Prefix
+                  backend:
+                    service: {name: shop-web, port: {number: 80}}
+      ```
+
+      | `pathType` | Matches |
+      |---|---|
+      | `Prefix` | `/api`, `/api/`, `/api/orders`, but not `/apiv2` |
+      | `Exact` | only `/api` |
+      | `ImplementationSpecific` | whatever the controller decides |
+
+      The longest matching path wins, so `/api` beats `/` whatever the order.
+
+      ## Everyday commands
+
+      ```bash
+      kubectl get ingress
+      kubectl describe ingress shop        # rules, backends and events
+      kubectl get ingressclass
+      ```
+
+      ## The limits, and what comes next
+
+      The Ingress API only knows hosts, paths and TLS. Everything else (redirects, rewrites, timeouts, canary weights, header matching) lives in **annotations** that each controller invents, so manifests stop being portable. The API is **frozen**: it will not get new features. The widely used ingress-nginx controller was **retired in March 2026**.
+
+      Its successor is the [Gateway API](man:k8s-gateway-api), which puts those features in the spec itself. Existing Ingresses keep working, and `ingress2gateway` converts them.
+
+      ## Common mistakes
+
+      - Creating an Ingress in a cluster with no controller, then waiting for traffic.
+      - Pointing the backend to the pod port when the Service exposes another port: the backend names the **Service** port.
+      - Forgetting that the TLS Secret must be in the **same namespace** as the Ingress.
+    pt-BR: |
+      ## Por que existe
+
+      Um Service do tipo `LoadBalancer` dá a cada app um IP externo próprio, o que custa um load balancer de nuvem por app. A maioria dos apps fala HTTP, então uma única porta de entrada compartilhada pode olhar o **host** e o **caminho** de cada requisição e mandar para o Service certo. Isso é um **Ingress**.
+
+      ## Um Ingress sozinho não faz nada
+
+      Um Ingress é só um conjunto de regras. Um **Ingress controller** (ingress-nginx, Traefik, HAProxy, um load balancer de nuvem) observa essas regras e configura um proxy. Sem controller, sem tráfego. O `ingressClassName` diz qual controller deve atender as regras.
+
+      ## Exemplo
+
+      ```yaml
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata:
+        name: shop
+      spec:
+        ingressClassName: nginx
+        tls:
+          - hosts: [shop.example.com]
+            secretName: shop-tls          # um Secret do tipo kubernetes.io/tls
+        rules:
+          - host: shop.example.com
+            http:
+              paths:
+                - path: /api
+                  pathType: Prefix
+                  backend:
+                    service: {name: shop-api, port: {number: 8080}}
+                - path: /
+                  pathType: Prefix
+                  backend:
+                    service: {name: shop-web, port: {number: 80}}
+      ```
+
+      | `pathType` | Pega |
+      |---|---|
+      | `Prefix` | `/api`, `/api/`, `/api/orders`, mas não `/apiv2` |
+      | `Exact` | só `/api` |
+      | `ImplementationSpecific` | o que o controller decidir |
+
+      Vence o caminho mais longo que combina, então `/api` ganha de `/` em qualquer ordem.
+
+      ## Comandos do dia a dia
+
+      ```bash
+      kubectl get ingress
+      kubectl describe ingress shop        # regras, backends e eventos
+      kubectl get ingressclass
+      ```
+
+      ## Os limites, e o que vem depois
+
+      A API de Ingress só conhece hosts, caminhos e TLS. Todo o resto (redirects, rewrites, timeouts, pesos de canary, match por header) fica em **annotations** que cada controller inventa, e os manifests deixam de ser portáveis. A API está **congelada**: não vai ganhar features novas. O controller ingress-nginx, muito usado, foi **aposentado em março de 2026**.
+
+      A sucessora é a [Gateway API](man:k8s-gateway-api), que traz essas features para o próprio spec. Os Ingress existentes continuam funcionando, e o `ingress2gateway` converte eles.
+
+      ## Erros comuns
+
+      - Criar um Ingress num cluster sem controller e ficar esperando o tráfego.
+      - Apontar o backend para a porta do pod quando o Service expõe outra: o backend usa a porta do **Service**.
+      - Esquecer que o Secret de TLS precisa estar no **mesmo namespace** do Ingress.

@@ -40,3 +40,24 @@ spec:
       description:
         en: Find out why a pod is not running and fix it.
         pt-BR: Descubra por que um pod não está rodando e corrija.
+    - id: traffic
+      title:
+        en: Ingress and Gateway API
+        pt-BR: Ingress e Gateway API
+      description:
+        en: Route outside traffic to your Services by host and path, the old way with Ingress and the new way with the Gateway API.
+        pt-BR: Rotear o tráfego de fora para os seus Services por host e caminho, do jeito antigo com Ingress e do novo com a Gateway API.
+    - id: packaging
+      title:
+        en: Kustomize and Helm
+        pt-BR: Kustomize e Helm
+      description:
+        en: Keep one set of manifests for every environment and install software packaged by others.
+        pt-BR: Manter um só conjunto de manifests para todos os ambientes e instalar software empacotado por outros.
+    - id: gitops
+      title:
+        en: GitOps with Argo CD
+        pt-BR: GitOps com Argo CD
+      description:
+        en: Let Git be the source of truth and a controller keep the cluster in sync with it.
+        pt-BR: Deixar o Git ser a fonte da verdade e um controller manter o cluster em sincronia com ele.

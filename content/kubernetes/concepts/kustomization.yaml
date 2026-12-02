@@ -10,3 +10,9 @@ resources:
   - secret.yaml
   - probes.yaml
   - pod-lifecycle.yaml
+  - ingress.yaml
+  - gateway-api.yaml
+  - kustomize.yaml
+  - helm.yaml
+  - gitops.yaml
+  - argocd.yaml

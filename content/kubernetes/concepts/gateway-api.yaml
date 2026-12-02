@@ -1,0 +1,228 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-gateway-api
+spec:
+  trackRef:
+    name: kubernetes
+  unit: traffic
+  order: 2
+  readingMinutes: 6
+  title:
+    en: Gateway API
+    pt-BR: Gateway API
+  summary:
+    en: GatewayClass, Gateway and HTTPRoute split traffic routing between the platform team and app teams, with features in the spec instead of annotations.
+    pt-BR: GatewayClass, Gateway e HTTPRoute dividem o roteamento entre o time de plataforma e os times de app, com as features no spec em vez de annotations.
+  related: [k8s-ingress, k8s-service]
+  body:
+    en: |
+      ## Three resources, three roles
+
+      | Resource | Who owns it | What it says |
+      |---|---|---|
+      | **GatewayClass** | the infrastructure provider | which controller implements gateways (Envoy Gateway, Istio, Cilium, NGINX Gateway Fabric...) |
+      | **Gateway** | the platform team | a load balancer: listeners with port, protocol, hostname, TLS, and which namespaces may attach routes |
+      | **HTTPRoute** | the app team | for these hostnames and paths, send traffic to these Services |
+
+      With Ingress, one object mixed all three. Here the platform team keeps the entry point and its certificates, and each app team routes its own traffic from its own namespace.
+
+      ```diagram
+      title: One Gateway, routes from two teams
+      nodes:
+        - {id: user, icon: internet, label: client, at: [0, 1]}
+        - {id: gw, icon: gateway, label: Gateway public, note: ":443 *.shop.com", at: [1.5, 1]}
+        - {id: r1, icon: file, label: HTTPRoute web, note: "/", at: [3, 0.5]}
+        - {id: r2, icon: file, label: HTTPRoute api, note: "/api", at: [3, 1.5]}
+        - {id: web, icon: service, label: Service web, at: [4.5, 0.5], state: ok}
+        - {id: api, icon: service, label: Service api, at: [4.5, 1.5], state: ok}
+      groups:
+        - {label: "namespace infra", icon: namespace, nodes: [gw]}
+        - {label: "namespace shop", icon: namespace, nodes: [r1, r2, web, api]}
+      edges:
+        - {from: user, to: gw, label: "shop.com", flow: true}
+        - {from: r1, to: gw, dashed: true, label: parentRef}
+        - {from: r2, to: gw, dashed: true}
+        - {from: gw, to: web, flow: true}
+        - {from: gw, to: api, flow: true}
+      steps:
+        - caption: "The platform team runs the Gateway. Routes from the shop namespace attach to it with parentRefs."
+          flows: [user->gw, gw->web]
+          hide: [gw->api]
+        - caption: "A request for /api/orders matches the api route and goes to the api Service."
+          flows: [user->gw, gw->api]
+          hide: [gw->web]
+      ```
+
+      ## An HTTPRoute
+
+      ```yaml
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: HTTPRoute
+      metadata:
+        name: shop
+        namespace: shop
+      spec:
+        parentRefs:
+          - name: public              # the Gateway
+            namespace: infra
+            sectionName: https        # one of its listeners
+        hostnames: [shop.example.com]
+        rules:
+          - matches:
+              - path: {type: PathPrefix, value: /api}
+            backendRefs:
+              - name: shop-api
+                port: 8080
+          - backendRefs:              # no matches: everything else
+              - name: shop-web
+                port: 80
+      ```
+
+      Matches can also look at `headers`, `queryParams` and `method`. The most specific match wins.
+
+      ## In the spec, not in annotations
+
+      ```yaml
+          - matches:
+              - path: {type: PathPrefix, value: /old}
+            filters:
+              - type: RequestRedirect
+                requestRedirect: {path: {type: ReplaceFullPath, replaceFullPath: /new}, statusCode: 301}
+          - matches:
+              - path: {type: PathPrefix, value: /checkout}
+            backendRefs:            # canary: 90% stable, 10% new version
+              - {name: checkout-v1, port: 80, weight: 90}
+              - {name: checkout-v2, port: 80, weight: 10}
+      ```
+
+      Other filters: `RequestHeaderModifier`, `ResponseHeaderModifier`, `URLRewrite`, `RequestMirror`. There are also `GRPCRoute`, `TLSRoute` and `TCPRoute` for other protocols.
+
+      ## Who may attach
+
+      A listener's `allowedRoutes` decides which namespaces can attach routes: `Same`, `All`, or a `Selector` on namespace labels. A route can only send traffic to a Service in another namespace if that namespace allows it with a **ReferenceGrant**.
+
+      ## Did it work?
+
+      The route's status says it, per parent Gateway:
+
+      ```bash
+      kubectl get httproute shop -o yaml       # status.parents[].conditions
+      kubectl describe httproute shop
+      ```
+
+      | Condition | False means |
+      |---|---|
+      | `Accepted` | the Gateway refused the route: wrong `sectionName`, namespace not allowed, hostname outside the listener's |
+      | `ResolvedRefs` | a backend does not exist, has no such port, or needs a ReferenceGrant |
+
+      ## Common mistakes
+
+      - A hostname that does not fit the listener's hostname: the route is not accepted.
+      - Leaving out `hostnames` on a shared Gateway: the route claims every hostname of the listener.
+      - `port` in `backendRefs` is the **Service** port, as in Ingress.
+    pt-BR: |
+      ## Três recursos, três papéis
+
+      | Recurso | Quem cuida | O que diz |
+      |---|---|---|
+      | **GatewayClass** | o provedor da infraestrutura | qual controller implementa os gateways (Envoy Gateway, Istio, Cilium, NGINX Gateway Fabric...) |
+      | **Gateway** | o time de plataforma | um load balancer: listeners com porta, protocolo, hostname, TLS, e quais namespaces podem pendurar rotas |
+      | **HTTPRoute** | o time do app | para estes hostnames e caminhos, mande o tráfego para estes Services |
+
+      No Ingress, um objeto só misturava os três. Aqui o time de plataforma fica com a porta de entrada e os certificados, e cada time de app roteia o próprio tráfego a partir do próprio namespace.
+
+      ```diagram
+      title: Um Gateway, rotas de dois times
+      nodes:
+        - {id: user, icon: internet, label: cliente, at: [0, 1]}
+        - {id: gw, icon: gateway, label: Gateway public, note: ":443 *.shop.com", at: [1.5, 1]}
+        - {id: r1, icon: file, label: HTTPRoute web, note: "/", at: [3, 0.5]}
+        - {id: r2, icon: file, label: HTTPRoute api, note: "/api", at: [3, 1.5]}
+        - {id: web, icon: service, label: Service web, at: [4.5, 0.5], state: ok}
+        - {id: api, icon: service, label: Service api, at: [4.5, 1.5], state: ok}
+      groups:
+        - {label: "namespace infra", icon: namespace, nodes: [gw]}
+        - {label: "namespace shop", icon: namespace, nodes: [r1, r2, web, api]}
+      edges:
+        - {from: user, to: gw, label: "shop.com", flow: true}
+        - {from: r1, to: gw, dashed: true, label: parentRef}
+        - {from: r2, to: gw, dashed: true}
+        - {from: gw, to: web, flow: true}
+        - {from: gw, to: api, flow: true}
+      steps:
+        - caption: "O time de plataforma cuida do Gateway. As rotas do namespace shop se penduram nele com parentRefs."
+          flows: [user->gw, gw->web]
+          hide: [gw->api]
+        - caption: "Uma requisição para /api/orders combina com a rota api e vai para o Service api."
+          flows: [user->gw, gw->api]
+          hide: [gw->web]
+      ```
+
+      ## Um HTTPRoute
+
+      ```yaml
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: HTTPRoute
+      metadata:
+        name: shop
+        namespace: shop
+      spec:
+        parentRefs:
+          - name: public              # o Gateway
+            namespace: infra
+            sectionName: https        # um dos listeners dele
+        hostnames: [shop.example.com]
+        rules:
+          - matches:
+              - path: {type: PathPrefix, value: /api}
+            backendRefs:
+              - name: shop-api
+                port: 8080
+          - backendRefs:              # sem matches: todo o resto
+              - name: shop-web
+                port: 80
+      ```
+
+      Os matches também podem olhar `headers`, `queryParams` e `method`. Vence o match mais específico.
+
+      ## No spec, não em annotations
+
+      ```yaml
+          - matches:
+              - path: {type: PathPrefix, value: /old}
+            filters:
+              - type: RequestRedirect
+                requestRedirect: {path: {type: ReplaceFullPath, replaceFullPath: /new}, statusCode: 301}
+          - matches:
+              - path: {type: PathPrefix, value: /checkout}
+            backendRefs:            # canary: 90% estável, 10% versão nova
+              - {name: checkout-v1, port: 80, weight: 90}
+              - {name: checkout-v2, port: 80, weight: 10}
+      ```
+
+      Outros filtros: `RequestHeaderModifier`, `ResponseHeaderModifier`, `URLRewrite`, `RequestMirror`. Também existem `GRPCRoute`, `TLSRoute` e `TCPRoute` para outros protocolos.
+
+      ## Quem pode pendurar rotas
+
+      O `allowedRoutes` de um listener decide quais namespaces podem pendurar rotas: `Same`, `All`, ou um `Selector` nos labels do namespace. Uma rota só manda tráfego para um Service de outro namespace se esse namespace permitir com um **ReferenceGrant**.
+
+      ## Funcionou?
+
+      O status da rota diz, para cada Gateway pai:
+
+      ```bash
+      kubectl get httproute shop -o yaml       # status.parents[].conditions
+      kubectl describe httproute shop
+      ```
+
+      | Condição | False significa |
+      |---|---|
+      | `Accepted` | o Gateway recusou a rota: `sectionName` errado, namespace não permitido, hostname fora do listener |
+      | `ResolvedRefs` | um backend não existe, não tem aquela porta, ou precisa de ReferenceGrant |
+
+      ## Erros comuns
+
+      - Um hostname que não cabe no hostname do listener: a rota não é aceita.
+      - Deixar `hostnames` de fora num Gateway compartilhado: a rota reivindica todos os hostnames do listener.
+      - A `port` em `backendRefs` é a porta do **Service**, como no Ingress.

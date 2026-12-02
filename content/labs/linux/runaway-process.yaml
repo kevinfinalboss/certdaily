@@ -1,0 +1,58 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: linux-runaway-process
+spec:
+  title:
+    en: "Incident: a process is eating the CPU"
+    pt-BR: "Incidente: um processo está devorando a CPU"
+  summary:
+    en: Find the runaway worker with top or ps and stop it, without touching the healthy one.
+    pt-BR: Ache o worker descontrolado com top ou ps e pare ele, sem mexer no que está saudável.
+  track: linux
+  unit: processes
+  concepts: [linux-processes]
+  durationMinutes: 20
+  xp: 50
+  instructions:
+    en: |-
+      This machine feels slow. Two workers run in the background: one of them is stuck in a loop and burns all the CPU, the other one processes the queue and **must keep running**.
+
+      1. Find the process that uses the most CPU with `top` (press `P` to sort, `q` to quit) or `ps aux --sort=-%cpu | head`.
+      2. Stop it, trying `SIGTERM` before `SIGKILL`.
+      3. Make sure the queue worker is still alive with `pgrep -a worker`.
+
+      Then press Check.
+    pt-BR: |-
+      Esta máquina está lenta. Dois workers rodam em segundo plano: um deles travou num laço e queima toda a CPU, o outro processa a fila e **precisa continuar rodando**.
+
+      1. Ache o processo que mais usa CPU com `top` (aperte `P` para ordenar, `q` para sair) ou `ps aux --sort=-%cpu | head`.
+      2. Pare esse processo, tentando o `SIGTERM` antes do `SIGKILL`.
+      3. Confira que o worker da fila continua vivo com `pgrep -a worker`.
+
+      Depois clique em Verificar.
+  setup: |-
+    ws <<'SH'
+    mkdir -p bin
+    printf '#!/usr/bin/env bash\n# reindexes the catalog\nwhile :; do :; done\n' > bin/index-worker
+    printf '#!/usr/bin/env bash\n# drains the order queue\nwhile :; do sleep 5; done\n' > bin/queue-worker
+    chmod +x bin/index-worker bin/queue-worker
+    setsid nohup bin/index-worker > /dev/null 2>&1 < /dev/null &
+    setsid nohup bin/queue-worker > /dev/null 2>&1 < /dev/null &
+    sleep 1
+    SH
+  checks:
+    - id: stopped
+      title:
+        en: the runaway worker is stopped
+        pt-BR: o worker descontrolado foi parado
+      script: ws '! pgrep -f bin/index-worker > /dev/null'
+    - id: queue-alive
+      title:
+        en: the queue worker is still running
+        pt-BR: o worker da fila continua rodando
+      script: ws 'pgrep -f bin/queue-worker > /dev/null'
+  solution: |-
+    # [b] keeps the pattern from matching this shell, whose command line holds it.
+    pkill -TERM -f '[b]in/index-worker'
+    sleep 1

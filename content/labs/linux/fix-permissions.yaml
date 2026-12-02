@@ -1,0 +1,65 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: linux-fix-permissions
+spec:
+  title:
+    en: "Security review: fix the permissions"
+    pt-BR: "Revisão de segurança: corrija as permissões"
+  summary:
+    en: A secret readable by anyone, a folder writable by anyone and a script that will not run.
+    pt-BR: Um segredo que qualquer um lê, uma pasta em que qualquer um escreve e um script que não roda.
+  track: linux
+  unit: permissions
+  concepts: [linux-permissions]
+  durationMinutes: 20
+  xp: 40
+  instructions:
+    en: |-
+      A security review of `~/app` found three problems. Fix them without deleting anything:
+
+      1. `~/app/secrets.env` can be read by every user on the machine. Only you should read and write it.
+      2. `~/app/uploads` can be changed by anyone. Keep full access for you, let your group read and enter it, and nobody else anything.
+      3. `./deploy.sh` fails with `Permission denied`. Make it runnable for you, then run it once from `~/app`: it writes `~/app/deployed.txt`.
+
+      Check your work with `ls -l ~/app` and `stat -c '%a %n' ~/app/*`. Then press Check.
+    pt-BR: |-
+      Uma revisão de segurança do `~/app` achou três problemas. Corrija sem apagar nada:
+
+      1. O `~/app/secrets.env` pode ser lido por todos os usuários da máquina. Só você deve ler e escrever.
+      2. O `~/app/uploads` pode ser alterado por qualquer um. Mantenha acesso total para você, deixe o seu grupo ler e entrar, e ninguém mais nada.
+      3. O `./deploy.sh` falha com `Permission denied`. Torne ele executável para você e rode uma vez a partir do `~/app`: ele grava o `~/app/deployed.txt`.
+
+      Confira com `ls -l ~/app` e `stat -c '%a %n' ~/app/*`. Depois clique em Verificar.
+  setup: |-
+    ws <<'SH'
+    mkdir -p app/uploads
+    cd app
+    printf 'DB_PASSWORD=s3cr3t\nAPI_KEY=abc123\n' > secrets.env
+    chmod 644 secrets.env
+    chmod 777 uploads
+    printf '#!/usr/bin/env bash\nset -euo pipefail\ndate -u +%%FT%%TZ > deployed.txt\necho "deployed"\n' > deploy.sh
+    chmod 644 deploy.sh
+    SH
+  checks:
+    - id: secret
+      title:
+        en: secrets.env is 600
+        pt-BR: o secrets.env está 600
+      script: ws '[ "$(stat -c %a app/secrets.env)" = 600 ] && grep -q DB_PASSWORD app/secrets.env'
+    - id: uploads
+      title:
+        en: uploads is 750
+        pt-BR: o uploads está 750
+      script: ws '[ "$(stat -c %a app/uploads)" = 750 ]'
+    - id: deploy
+      title:
+        en: deploy.sh is executable by you and has run
+        pt-BR: o deploy.sh é executável por você e já rodou
+      script: ws 'test -x app/deploy.sh && test -s app/deployed.txt'
+  solution: |-
+    cd ~/app
+    chmod 600 secrets.env
+    chmod 750 uploads
+    chmod u+x deploy.sh
+    ./deploy.sh

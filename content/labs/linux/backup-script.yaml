@@ -1,0 +1,84 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: linux-backup-script
+spec:
+  title:
+    en: Write a backup script
+    pt-BR: Escreva um script de backup
+  summary:
+    en: A small bash script with arguments, checks, dates and exit codes that passes shellcheck.
+    pt-BR: Um script bash pequeno com argumentos, validação, datas e códigos de saída que passa no shellcheck.
+  track: linux
+  unit: scripting
+  concepts: [linux-scripting, linux-pipes]
+  durationMinutes: 30
+  xp: 60
+  instructions:
+    en: |-
+      Write `~/bin/backup.sh`, a script that backs up one folder:
+
+      - It takes the folder as its first argument: `~/bin/backup.sh ~/data`.
+      - It creates `~/backups/<name>-<date>.tar.gz`, where `<name>` is the folder's name and `<date>` today as `YYYY-MM-DD`. For `~/data` today that is `~/backups/data-2026-12-01.tar.gz`. Create `~/backups` if it does not exist.
+      - If the argument is missing or is not a folder, it prints an error to **stderr** and exits with code **1**, without creating anything.
+      - It is executable and `shellcheck ~/bin/backup.sh` reports nothing.
+
+      Useful pieces: `set -euo pipefail`, `[[ -d "$1" ]]`, `basename`, `date +%F`, `tar -czf archive.tar.gz -C parent name`. Test it with `~/data`, then press Check.
+    pt-BR: |-
+      Escreva o `~/bin/backup.sh`, um script que faz backup de uma pasta:
+
+      - Ele recebe a pasta como primeiro argumento: `~/bin/backup.sh ~/data`.
+      - Ele cria `~/backups/<nome>-<data>.tar.gz`, onde `<nome>` é o nome da pasta e `<data>` é hoje como `AAAA-MM-DD`. Para `~/data`, hoje, fica `~/backups/data-2026-12-01.tar.gz`. Crie o `~/backups` se ele não existir.
+      - Se o argumento faltar ou não for uma pasta, ele imprime um erro no **stderr** e sai com código **1**, sem criar nada.
+      - Ele é executável e `shellcheck ~/bin/backup.sh` não reclama de nada.
+
+      Peças úteis: `set -euo pipefail`, `[[ -d "$1" ]]`, `basename`, `date +%F`, `tar -czf arquivo.tar.gz -C pai nome`. Teste com `~/data` e clique em Verificar.
+  setup: |-
+    ws <<'SH'
+    mkdir -p bin data/reports
+    printf 'id,total\n1,10\n2,32\n' > data/reports/sales.csv
+    echo "keep me" > data/README
+    SH
+  checks:
+    - id: executable
+      title:
+        en: ~/bin/backup.sh exists and is executable
+        pt-BR: o ~/bin/backup.sh existe e é executável
+      script: ws 'test -x bin/backup.sh'
+    - id: shellcheck
+      title:
+        en: shellcheck finds no problems
+        pt-BR: o shellcheck não acha problemas
+      script: ws 'shellcheck bin/backup.sh'
+    - id: creates-archive
+      title:
+        en: it backs up ~/data into ~/backups/data-<today>.tar.gz
+        pt-BR: ele faz backup do ~/data em ~/backups/data-<hoje>.tar.gz
+      script: |-
+        ws 'rm -rf backups && bin/backup.sh "$HOME/data" > /dev/null &&
+            tar -tzf "backups/data-$(date +%F).tar.gz" | grep -q "data/reports/sales.csv"'
+    - id: rejects-bad-input
+      title:
+        en: it exits with 1 for a missing folder and creates nothing
+        pt-BR: ele sai com 1 para uma pasta que não existe e não cria nada
+      script: |-
+        ws 'rm -rf backups; bin/backup.sh "$HOME/nope" > /dev/null 2>&1; code=$?;
+            [ "$code" -eq 1 ] && [ -z "$(ls -A backups 2>/dev/null)" ]'
+  solution: |-
+    mkdir -p ~/bin
+    cat > ~/bin/backup.sh <<'SH'
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    if [[ $# -lt 1 || ! -d "$1" ]]; then
+      echo "usage: backup.sh <folder>" >&2
+      exit 1
+    fi
+
+    src=$(cd "$1" && pwd)
+    name=$(basename "$src")
+    mkdir -p "$HOME/backups"
+    tar -czf "$HOME/backups/$name-$(date +%F).tar.gz" -C "$(dirname "$src")" "$name"
+    echo "backed up $src"
+    SH
+    chmod +x ~/bin/backup.sh

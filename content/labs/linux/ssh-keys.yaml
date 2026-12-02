@@ -1,0 +1,69 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: linux-ssh-keys
+spec:
+  title:
+    en: Set up SSH keys and a host alias
+    pt-BR: Configure chaves SSH e um apelido de host
+  summary:
+    en: Create a key pair, authorize it, lock down ~/.ssh and write an ~/.ssh/config entry.
+    pt-BR: Crie um par de chaves, autorize, proteja o ~/.ssh e escreva uma entrada no ~/.ssh/config.
+  track: linux
+  unit: remote
+  concepts: [linux-ssh, linux-permissions]
+  durationMinutes: 25
+  xp: 50
+  instructions:
+    en: |-
+      Get this machine ready for SSH, as you would on your laptop before your first day:
+
+      1. Create an **ed25519** key at `~/.ssh/id_ed25519` with the comment `learner@certdaily` and no passphrase.
+      2. Authorize it on this machine: its **public** key must be in `~/.ssh/authorized_keys`.
+      3. Lock down the permissions: `~/.ssh` is `700`; the private key and `authorized_keys` are `600`.
+      4. In `~/.ssh/config`, add a host called `bastion` that connects to `10.0.0.10` on port `2222` as the user `deploy`, with your new key.
+
+      `ssh -G bastion` prints the settings SSH would use, without connecting. Then press Check.
+    pt-BR: |-
+      Prepare esta máquina para SSH, como faria no seu notebook antes do primeiro dia:
+
+      1. Crie uma chave **ed25519** em `~/.ssh/id_ed25519` com o comentário `learner@certdaily` e sem passphrase.
+      2. Autorize a chave nesta máquina: a chave **pública** precisa estar no `~/.ssh/authorized_keys`.
+      3. Proteja as permissões: `~/.ssh` em `700`; a chave privada e o `authorized_keys` em `600`.
+      4. No `~/.ssh/config`, crie um host chamado `bastion` que conecta em `10.0.0.10` na porta `2222` com o usuário `deploy`, usando a chave nova.
+
+      `ssh -G bastion` mostra as configurações que o SSH usaria, sem conectar. Depois clique em Verificar.
+  checks:
+    - id: key
+      title:
+        en: ~/.ssh/id_ed25519 is an ed25519 key with the right comment
+        pt-BR: o ~/.ssh/id_ed25519 é uma chave ed25519 com o comentário certo
+      script: ws 'ssh-keygen -l -f .ssh/id_ed25519 | grep -q "learner@certdaily (ED25519)"'
+    - id: authorized
+      title:
+        en: the public key is in ~/.ssh/authorized_keys
+        pt-BR: a chave pública está no ~/.ssh/authorized_keys
+      script: ws 'grep -qF "$(cut -d" " -f2 .ssh/id_ed25519.pub)" .ssh/authorized_keys'
+    - id: permissions
+      title:
+        en: ~/.ssh is 700, the private key and authorized_keys are 600
+        pt-BR: o ~/.ssh está 700, a chave privada e o authorized_keys estão 600
+      script: |-
+        ws '[ "$(stat -c %a .ssh)" = 700 ] && [ "$(stat -c %a .ssh/id_ed25519)" = 600 ] &&
+            [ "$(stat -c %a .ssh/authorized_keys)" = 600 ]'
+    - id: config
+      title:
+        en: ssh bastion goes to deploy@10.0.0.10:2222 with the new key
+        pt-BR: o ssh bastion vai para deploy@10.0.0.10:2222 com a chave nova
+      script: |-
+        ws 'out=$(ssh -G bastion) &&
+            grep -qx "hostname 10.0.0.10" <<<"$out" && grep -qx "port 2222" <<<"$out" &&
+            grep -qx "user deploy" <<<"$out" && grep -q "^identityfile .*id_ed25519$" <<<"$out"'
+  solution: |-
+    mkdir -p ~/.ssh
+    chmod 700 ~/.ssh
+    ssh-keygen -t ed25519 -C learner@certdaily -N "" -f ~/.ssh/id_ed25519 -q
+    cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys
+    chmod 600 ~/.ssh/id_ed25519 ~/.ssh/authorized_keys
+    printf 'Host bastion\n    HostName 10.0.0.10\n    Port 2222\n    User deploy\n    IdentityFile ~/.ssh/id_ed25519\n' >> ~/.ssh/config
+    chmod 600 ~/.ssh/config

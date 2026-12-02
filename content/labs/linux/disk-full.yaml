@@ -1,0 +1,66 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: linux-disk-full
+spec:
+  title:
+    en: "Incident: the disk is full"
+    pt-BR: "Incidente: o disco encheu"
+  summary:
+    en: Find what fills the data folder and free space without losing the database.
+    pt-BR: Descubra o que enche a pasta de dados e libere espaço sem perder o banco.
+  track: linux
+  unit: storage
+  concepts: [linux-disks, linux-find]
+  durationMinutes: 20
+  xp: 50
+  instructions:
+    en: |-
+      The app keeps its data in `~/srv`, which has a budget of 20 MB. It is way over, and writes are about to fail.
+
+      1. Find what is big with `du -sh ~/srv/*` and `du -ah ~/srv | sort -rh | head`.
+      2. Bring `~/srv` **under 20 MB**.
+      3. Do not delete or change `~/srv/data/orders.db`: it is the database.
+      4. Keep `~/srv/logs/app.log` as a file, since the app still writes to it. Empty it instead of deleting it.
+
+      Old rotated logs (`app.log.1`, `app.log.2`...) and the `.dump` in `~/srv/tmp` can go. Then press Check.
+    pt-BR: |-
+      O app guarda os dados em `~/srv`, que tem um limite de 20 MB. Ele passou muito disso, e as gravações estão para falhar.
+
+      1. Descubra o que é grande com `du -sh ~/srv/*` e `du -ah ~/srv | sort -rh | head`.
+      2. Deixe o `~/srv` **abaixo de 20 MB**.
+      3. Não apague nem altere o `~/srv/data/orders.db`: é o banco.
+      4. Mantenha o `~/srv/logs/app.log` como arquivo, porque o app ainda escreve nele. Esvazie em vez de apagar.
+
+      Os logs antigos rotacionados (`app.log.1`, `app.log.2`...) e o `.dump` em `~/srv/tmp` podem sair. Depois clique em Verificar.
+  setup: |-
+    ws <<'SH'
+    mkdir -p srv/data srv/logs srv/tmp
+    # Always the same bytes, so the check can compare with a fixed hash instead
+    # of one kept in the workspace, where the learner could rewrite it.
+    seq 1 200000 | awk '{printf "order,%d,%d\n", $1, ($1 * 7919) % 100000}' | head -c 3000000 > srv/data/orders.db
+    for i in 1 2 3; do head -c 9000000 /dev/zero | tr '\0' 'x' > "srv/logs/app.log.$i"; done
+    head -c 8000000 /dev/zero | tr '\0' 'y' > srv/logs/app.log
+    head -c 12000000 /dev/zero > srv/tmp/catalog-2026-11.dump
+    SH
+  checks:
+    - id: under-budget
+      title:
+        en: ~/srv uses less than 20 MB
+        pt-BR: o ~/srv usa menos de 20 MB
+      script: ws '[ "$(du -sm srv | cut -f1)" -lt 20 ]'
+    - id: database
+      title:
+        en: orders.db is intact
+        pt-BR: o orders.db está intacto
+      script: ws '[ "$(sha256sum srv/data/orders.db | cut -d" " -f1)" = d7158cb1932cbcc9ce1a6d310ae650140855a1bbe76b8bc820a96f36f3bf0a79 ]'
+    - id: log-kept
+      title:
+        en: app.log still exists
+        pt-BR: o app.log continua existindo
+      script: ws 'test -f srv/logs/app.log'
+  solution: |-
+    cd ~/srv
+    rm -f logs/app.log.[0-9]*
+    rm -f tmp/*.dump
+    truncate -s 0 logs/app.log

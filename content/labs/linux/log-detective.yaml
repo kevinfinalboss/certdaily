@@ -1,0 +1,80 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: linux-log-detective
+spec:
+  title:
+    en: "Incident: who is hammering the API?"
+    pt-BR: "Incidente: quem está martelando a API?"
+  summary:
+    en: Dig through an access log with grep, cut, sort and uniq to find the noisy client.
+    pt-BR: Investigue um log de acesso com grep, cut, sort e uniq para achar o cliente barulhento.
+  track: linux
+  unit: text
+  concepts: [linux-text-tools, linux-pipes]
+  durationMinutes: 25
+  xp: 50
+  instructions:
+    en: |-
+      The API slowed down and error rates went up. The access log is in `~/logs/access.log`, one request per line:
+
+      ```text
+      203.0.113.7 - - [01/Dec/2026:10:00:01] "GET /api/orders HTTP/1.1" 500 512
+      ```
+
+      The fields are the client IP, the time, the request, the status code and the size. Answer with files in `~/answers`:
+
+      1. `~/answers/top-ip.txt`: the IP address that made the **most requests**, alone on one line.
+      2. `~/answers/errors.txt`: **how many** requests got status `500`, just the number.
+      3. `~/answers/slow-path.txt`: the path (such as `/api/orders`) that got the **most 500 errors**.
+
+      Chain `cut` or `awk`, `sort`, `uniq -c` and `head`. When the three files are right, press Check.
+    pt-BR: |-
+      A API ficou lenta e a taxa de erro subiu. O log de acesso está em `~/logs/access.log`, uma requisição por linha:
+
+      ```text
+      203.0.113.7 - - [01/Dec/2026:10:00:01] "GET /api/orders HTTP/1.1" 500 512
+      ```
+
+      Os campos são o IP do cliente, o horário, a requisição, o código de status e o tamanho. Responda com arquivos em `~/answers`:
+
+      1. `~/answers/top-ip.txt`: o IP que fez **mais requisições**, sozinho numa linha.
+      2. `~/answers/errors.txt`: **quantas** requisições tiveram status `500`, só o número.
+      3. `~/answers/slow-path.txt`: o caminho (como `/api/orders`) que teve **mais erros 500**.
+
+      Encadeie `cut` ou `awk`, `sort`, `uniq -c` e `head`. Quando os três arquivos estiverem certos, clique em Verificar.
+  setup: |-
+    ws <<'SH'
+    mkdir -p logs answers
+    log=logs/access.log
+    : > "$log"
+    line() { printf '%s - - [01/Dec/2026:10:%02d:%02d] "%s %s HTTP/1.1" %s %s\n' "$1" $(( $2 / 60 % 60 )) $(( $2 % 60 )) "$3" "$4" "$5" "$6"; }
+    t=0
+    for i in $(seq 1 140); do t=$((t+1)); line 203.0.113.7 $t GET /api/orders $([ $((i % 3)) -eq 0 ] && echo 500 || echo 200) 512 >> "$log"; done
+    for i in $(seq 1 90);  do t=$((t+1)); line 198.51.100.23 $t GET /api/products 200 2048 >> "$log"; done
+    for i in $(seq 1 60);  do t=$((t+1)); line 192.0.2.44 $t POST /api/cart $([ $((i % 5)) -eq 0 ] && echo 500 || echo 201) 128 >> "$log"; done
+    for i in $(seq 1 35);  do t=$((t+1)); line 198.51.100.8 $t GET /health 200 2 >> "$log"; done
+    for i in $(seq 1 12);  do t=$((t+1)); line 192.0.2.10 $t GET /api/orders 500 512 >> "$log"; done
+    sort -t: -k2,3 "$log" -o "$log"
+    SH
+  checks:
+    - id: top-ip
+      title:
+        en: ~/answers/top-ip.txt names the busiest client
+        pt-BR: o ~/answers/top-ip.txt traz o cliente que mais fez requisições
+      script: ws '[ "$(tr -d "[:space:]" < answers/top-ip.txt)" = 203.0.113.7 ]'
+    - id: errors
+      title:
+        en: ~/answers/errors.txt has the number of 500 responses
+        pt-BR: o ~/answers/errors.txt tem o número de respostas 500
+      script: ws '[ "$(tr -d "[:space:]" < answers/errors.txt)" = "$(awk "\$(NF-1) == 500" logs/access.log | wc -l)" ]'
+    - id: slow-path
+      title:
+        en: ~/answers/slow-path.txt names the path with the most 500 errors
+        pt-BR: o ~/answers/slow-path.txt traz o caminho com mais erros 500
+      script: ws '[ "$(tr -d "[:space:]" < answers/slow-path.txt)" = /api/orders ]'
+  solution: |-
+    cd ~
+    cut -d' ' -f1 logs/access.log | sort | uniq -c | sort -rn | head -1 | awk '{print $2}' > answers/top-ip.txt
+    awk '$(NF-1) == 500' logs/access.log | wc -l > answers/errors.txt
+    awk '$(NF-1) == 500 {print $6}' logs/access.log | sort | uniq -c | sort -rn | head -1 | awk '{print $2}' > answers/slow-path.txt

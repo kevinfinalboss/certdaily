@@ -1,0 +1,79 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: linux-tidy-up
+spec:
+  title:
+    en: Tidy up a messy folder
+    pt-BR: Arrume uma pasta bagunçada
+  summary:
+    en: Sort photos and documents into folders and clean out the temporary files.
+    pt-BR: Separe fotos e documentos em pastas e limpe os arquivos temporários.
+  track: linux
+  unit: shell
+  concepts: [linux-filesystem, linux-find]
+  durationMinutes: 20
+  xp: 40
+  instructions:
+    en: |-
+      Your `~/inbox` folder is a mess of photos, PDFs and leftovers. Sort it out:
+
+      1. Create `~/photos` and move every `.jpg` and `.png` from `~/inbox` into it.
+      2. Create `~/docs` and move every `.pdf` into it.
+      3. Delete every `.tmp` file, including the ones inside subfolders of `~/inbox`.
+      4. Keep `~/inbox/notes.txt` where it is.
+
+      Look first with `ls -la ~/inbox` and `find ~/inbox -name "*.tmp"`. When you are done, press Check.
+    pt-BR: |-
+      A sua pasta `~/inbox` é uma bagunça de fotos, PDFs e sobras. Organize:
+
+      1. Crie `~/photos` e mova para ela todo `.jpg` e `.png` do `~/inbox`.
+      2. Crie `~/docs` e mova para ela todo `.pdf`.
+      3. Apague todos os arquivos `.tmp`, inclusive os que estão em subpastas do `~/inbox`.
+      4. Deixe o `~/inbox/notes.txt` onde está.
+
+      Olhe antes com `ls -la ~/inbox` e `find ~/inbox -name "*.tmp"`. Quando terminar, clique em Verificar.
+  setup: |-
+    ws <<'SH'
+    mkdir -p inbox/old inbox/drafts
+    cd inbox
+    for n in beach sunset; do echo "$n" > "$n.jpg"; done
+    for n in diagram logo; do echo "$n" > "$n.png"; done
+    for n in invoice-01 invoice-02 contract; do echo "$n" > "$n.pdf"; done
+    echo "call the bank" > notes.txt
+    for n in a b; do echo x > "cache-$n.tmp"; done
+    echo x > old/session.tmp
+    echo x > drafts/autosave.tmp
+    echo "draft" > drafts/ideas.txt
+    SH
+  checks:
+    - id: photos
+      title:
+        en: ~/photos has the 4 images and none are left in ~/inbox
+        pt-BR: o ~/photos tem as 4 imagens e não sobrou nenhuma no ~/inbox
+      script: |-
+        ws '[ "$(find photos -maxdepth 1 -type f \( -name "*.jpg" -o -name "*.png" \) | wc -l)" -eq 4 ] &&
+            [ "$(find inbox -type f \( -name "*.jpg" -o -name "*.png" \) | wc -l)" -eq 0 ]'
+    - id: docs
+      title:
+        en: ~/docs has the 3 PDFs and none are left in ~/inbox
+        pt-BR: o ~/docs tem os 3 PDFs e não sobrou nenhum no ~/inbox
+      script: |-
+        ws '[ "$(find docs -maxdepth 1 -type f -name "*.pdf" | wc -l)" -eq 3 ] &&
+            [ "$(find inbox -type f -name "*.pdf" | wc -l)" -eq 0 ]'
+    - id: no-tmp
+      title:
+        en: no .tmp file is left anywhere in your home
+        pt-BR: não sobrou nenhum .tmp em lugar nenhum da sua home
+      script: ws '[ "$(find . -type f -name "*.tmp" | wc -l)" -eq 0 ]'
+    - id: kept
+      title:
+        en: notes.txt and drafts/ideas.txt are still in ~/inbox
+        pt-BR: o notes.txt e o drafts/ideas.txt continuam no ~/inbox
+      script: ws 'grep -q "call the bank" inbox/notes.txt && test -f inbox/drafts/ideas.txt'
+  solution: |-
+    cd ~
+    mkdir -p photos docs
+    mv inbox/*.jpg inbox/*.png photos/
+    mv inbox/*.pdf docs/
+    find inbox -type f -name "*.tmp" -delete

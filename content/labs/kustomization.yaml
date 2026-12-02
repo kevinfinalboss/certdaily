@@ -4,3 +4,4 @@ resources:
   - scale-web-tier.yaml
   - crashloop.yaml
   - fix-service.yaml
+  - linux

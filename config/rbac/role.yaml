@@ -104,6 +104,8 @@ rules:
 - apiGroups:
   - rbac.authorization.k8s.io
   resourceNames:
+  - certdaily-lab-rbac
+  - certdaily-lab-rbac-view
   - certdaily-lab-terminal
   - edit
   - view

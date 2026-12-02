@@ -95,9 +95,10 @@ browser (xterm.js) ──WebSocket──▶ terminal-gateway ──pods/exec─�
 
 Each session gets its own namespace with:
 
-- a `learner` ServiceAccount bound to `edit` in that namespace only, used by the workspace terminal;
+- a `learner` ServiceAccount bound to `edit` in that namespace only, plus `certdaily-lab-rbac` for Roles and RoleBindings, used by the workspace terminal. The policy `certdaily-lab-rolebinding-subjects` keeps those bindings on the lab's own ServiceAccounts, or on users and groups outside `system:`;
 - a ResourceQuota and LimitRange for CPU, memory and disk (`ephemeral-storage`), Pod Security `baseline` (warn `restricted`). A workspace over its disk or memory limit is evicted by the kubelet and the operator starts a new one;
-- a CiliumNetworkPolicy: DNS, the Kubernetes API, the Gateway's proxy and the namespace itself are reachable, the internet and other namespaces are not;
+- CiliumNetworkPolicies: DNS, the Kubernetes API, the Gateway's proxy and the namespace itself are reachable. Deny rules keep the internet and other namespaces out of reach even when the learner writes a NetworkPolicy that allows them, since Cilium adds up allow rules. Pods labeled `certdaily.io/default-deny: "true"` only take traffic from their namespace when a NetworkPolicy allows it, for NetworkPolicy labs;
+- room for 3 PersistentVolumeClaims (300Mi requested in total). The dev cluster's local-path provisioner does not enforce sizes, so a production cluster needs a provisioner that does;
 - an HTTPRoute for the preview, when the template declares one.
 
 Setup and checks run as Jobs in `certdaily-labs` with their own ServiceAccounts (`edit` and `view` in the lab namespace), so learners cannot read or tamper with the check scripts. The checker writes its results to the pod termination message and the operator copies them into `LabSession.status`. Passing a lab records the session once, through the API, and pays XP under the repeat rules below.

@@ -19,19 +19,27 @@ import (
 )
 
 const (
-	LabelSession   = "certdaily.io/lab-session"
-	LabelUser      = "certdaily.io/lab-user"
-	LabelLabNS     = "certdaily.io/lab-namespace"
-	LearnerSA      = "learner"
-	SetupSA        = "lab-setup"
-	CheckerSA      = "lab-checker"
-	WorkspacePod   = "workspace"
-	WorkspaceName  = "workspace"
-	TerminalRole   = "certdaily-lab-terminal"
+	LabelSession  = "certdaily.io/lab-session"
+	LabelUser     = "certdaily.io/lab-user"
+	LabelLabNS    = "certdaily.io/lab-namespace"
+	LearnerSA     = "learner"
+	SetupSA       = "lab-setup"
+	CheckerSA     = "lab-checker"
+	WorkspacePod  = "workspace"
+	WorkspaceName = "workspace"
+	TerminalRole  = "certdaily-lab-terminal"
+	// RBACRole lets learners and setup write Roles and RoleBindings in the lab
+	// namespace; RBACViewRole lets the checker read them.
+	RBACRole       = "certdaily-lab-rbac"
+	RBACViewRole   = "certdaily-lab-rbac-view"
 	previewRoute   = "preview"
 	labNetPolicy   = "lab-isolation"
-	quotaName      = "lab-quota"
-	limitRangeName = "lab-limits"
+	labPeersPolicy = "lab-namespace-peers"
+	// LabelDefaultDeny on a lab pod stops its namespace from reaching it unless a
+	// NetworkPolicy allows the traffic.
+	LabelDefaultDeny = "certdaily.io/default-deny"
+	quotaName        = "lab-quota"
+	limitRangeName   = "lab-limits"
 )
 
 var (
@@ -96,9 +104,12 @@ func (r *LabSessionReconciler) environment(session *labsv1alpha1.LabSession, tmp
 				corev1.ResourceLimitsMemory:             resource.MustParse("1Gi"),
 				corev1.ResourceRequestsEphemeralStorage: resource.MustParse("512Mi"),
 				corev1.ResourceLimitsEphemeralStorage:   resource.MustParse("2Gi"),
-				corev1.ResourcePersistentVolumeClaims:   resource.MustParse("0"),
-				corev1.ResourceServicesLoadBalancers:    resource.MustParse("0"),
-				corev1.ResourceServicesNodePorts:        resource.MustParse("0"),
+				// Storage labs need a claim or two. The local-path provisioner does not
+				// enforce the size, so the quota limits how many claims, not their use.
+				corev1.ResourcePersistentVolumeClaims: resource.MustParse("3"),
+				corev1.ResourceRequestsStorage:        resource.MustParse("300Mi"),
+				corev1.ResourceServicesLoadBalancers:  resource.MustParse("0"),
+				corev1.ResourceServicesNodePorts:      resource.MustParse("0"),
 			}},
 		},
 		&corev1.LimitRange{
@@ -118,12 +129,15 @@ func (r *LabSessionReconciler) environment(session *labsv1alpha1.LabSession, tmp
 		roleBinding(ns, "learner-edit", "edit", rbacv1.Subject{Kind: rbacv1.ServiceAccountKind, Name: LearnerSA, Namespace: ns}, labels),
 		roleBinding(ns, "setup-edit", "edit", rbacv1.Subject{Kind: rbacv1.ServiceAccountKind, Name: SetupSA, Namespace: r.Config.LabsNamespace}, labels),
 		roleBinding(ns, "checker-view", "view", rbacv1.Subject{Kind: rbacv1.ServiceAccountKind, Name: CheckerSA, Namespace: r.Config.LabsNamespace}, labels),
+		roleBinding(ns, "learner-rbac", RBACRole, rbacv1.Subject{Kind: rbacv1.ServiceAccountKind, Name: LearnerSA, Namespace: ns}, labels),
+		roleBinding(ns, "setup-rbac", RBACRole, rbacv1.Subject{Kind: rbacv1.ServiceAccountKind, Name: SetupSA, Namespace: r.Config.LabsNamespace}, labels),
+		roleBinding(ns, "checker-rbac-view", RBACViewRole, rbacv1.Subject{Kind: rbacv1.ServiceAccountKind, Name: CheckerSA, Namespace: r.Config.LabsNamespace}, labels),
 		// Checks of shell labs (Linux, Git) look inside the workspace, such as `ws 'git log'`.
 		roleBinding(ns, "checker-exec", TerminalRole, rbacv1.Subject{Kind: rbacv1.ServiceAccountKind, Name: CheckerSA, Namespace: r.Config.LabsNamespace}, labels),
 		roleBinding(ns, "terminal-exec", TerminalRole, rbacv1.Subject{Kind: rbacv1.ServiceAccountKind, Name: r.Config.TerminalServiceAccount.Name, Namespace: r.Config.TerminalServiceAccount.Namespace}, labels),
 	}
 	if r.Config.NetworkPolicy == NetworkPolicyCilium {
-		objs = append(objs, r.ciliumPolicy(ns, labels))
+		objs = append(objs, r.ciliumPolicies(ns, labels)...)
 	}
 	objs = append(objs, r.workspacePod(session, labels))
 	if tmpl.Spec.Preview != nil && r.Config.PreviewDomain != "" {
@@ -165,10 +179,18 @@ func (r *LabSessionReconciler) workspacePod(session *labsv1alpha1.LabSession, la
 	}
 }
 
-// ciliumPolicy lets the sandbox reach DNS, the Kubernetes API, the Gateway and itself, and
-// accept traffic only from itself, the gateway (previews) and the checkers.
-func (r *LabSessionReconciler) ciliumPolicy(ns string, labels map[string]string) *unstructured.Unstructured {
+// ciliumPolicies isolate the sandbox. It may reach DNS, the Kubernetes API, the
+// Gateway's proxy and its own namespace, and accept traffic only from the gateway
+// (previews), the checkers and, unless a pod is labeled LabelDefaultDeny, its own
+// namespace.
+//
+// Cilium adds up the allow rules of every policy, so a learner's NetworkPolicy
+// could open what these allow lists leave closed. The deny rules win over any
+// allow: they keep the internet and the rest of the cluster out of reach whatever
+// the learner writes.
+func (r *LabSessionReconciler) ciliumPolicies(ns string, labels map[string]string) []client.Object {
 	const podNamespace = "k8s:io.kubernetes.pod.namespace"
+	const envoyNS = "envoy-gateway-system"
 	nsSelector := func(name string) map[string]any {
 		return map[string]any{"matchLabels": map[string]any{podNamespace: name}}
 	}
@@ -181,35 +203,71 @@ func (r *LabSessionReconciler) ciliumPolicy(ns string, labels map[string]string)
 			}}},
 		}
 	}
-	u := &unstructured.Unstructured{}
-	u.SetGroupVersionKind(ciliumPolicyGVK)
-	u.SetName(labNetPolicy)
-	u.SetNamespace(ns)
-	u.SetLabels(labels)
-	u.Object["spec"] = map[string]any{
+	// pods matches the pods that fit every expression.
+	pods := func(exprs ...map[string]any) map[string]any {
+		list := make([]any, len(exprs))
+		for i, e := range exprs {
+			list[i] = e
+		}
+		return map[string]any{"toEndpoints": []any{map[string]any{"matchExpressions": list}}}
+	}
+	expr := func(key, op string, values ...string) map[string]any {
+		e := map[string]any{"key": key, "operator": op}
+		if len(values) > 0 {
+			v := make([]any, len(values))
+			for i, s := range values {
+				v[i] = s
+			}
+			e["values"] = v
+		}
+		return e
+	}
+	policy := func(name string, spec map[string]any) *unstructured.Unstructured {
+		u := &unstructured.Unstructured{}
+		u.SetGroupVersionKind(ciliumPolicyGVK)
+		u.SetName(name)
+		u.SetNamespace(ns)
+		u.SetLabels(labels)
+		u.Object["spec"] = spec
+		return u
+	}
+
+	isolation := policy(labNetPolicy, map[string]any{
 		"endpointSelector": map[string]any{},
 		"ingress": []any{
 			map[string]any{"fromEndpoints": []any{
-				map[string]any{},
 				nsSelector(r.Config.GatewayNamespace),
-				nsSelector("envoy-gateway-system"),
+				nsSelector(envoyNS),
 				nsSelector(r.Config.LabsNamespace),
 			}},
 		},
+		"ingressDeny": []any{map[string]any{"fromEntities": []any{"world"}}},
 		"egress": []any{
 			map[string]any{"toEndpoints": []any{map[string]any{}}},
 			map[string]any{"toEntities": []any{"kube-apiserver"}},
 			// The Gateway's proxy, so learners can curl the routes they write. Envoy
 			// Gateway listens on the port plus 10000 inside the proxy pod.
 			to(map[string]any{
-				podNamespace: "envoy-gateway-system",
+				podNamespace: envoyNS,
 				"k8s:gateway.envoyproxy.io/owning-gateway-name":      r.Config.GatewayName,
 				"k8s:gateway.envoyproxy.io/owning-gateway-namespace": r.Config.GatewayNamespace,
 			}, "10080", "TCP"),
 			to(map[string]any{podNamespace: "kube-system", "k8s:k8s-app": "kube-dns"}, "53", "ANY"),
 		},
-	}
-	return u
+		"egressDeny": []any{
+			map[string]any{"toEntities": []any{"world"}},
+			pods(expr(podNamespace, "NotIn", ns, "kube-system", envoyNS)),
+			pods(expr(podNamespace, "In", "kube-system"), expr("k8s:k8s-app", "NotIn", "kube-dns")),
+			pods(expr(podNamespace, "In", envoyNS), expr("k8s:gateway.envoyproxy.io/owning-gateway-name", "DoesNotExist")),
+		},
+	})
+	// Pods labeled LabelDefaultDeny only take traffic from their namespace when a
+	// NetworkPolicy allows it, so NetworkPolicy labs behave as in a real cluster.
+	peers := policy(labPeersPolicy, map[string]any{
+		"endpointSelector": map[string]any{"matchExpressions": []any{expr(LabelDefaultDeny, "DoesNotExist")}},
+		"ingress":          []any{map[string]any{"fromEndpoints": []any{map[string]any{}}}},
+	})
+	return []client.Object{isolation, peers}
 }
 
 func (r *LabSessionReconciler) previewHost(session *labsv1alpha1.LabSession) string {

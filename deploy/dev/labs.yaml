@@ -169,3 +169,70 @@ metadata:
 spec:
   policyName: certdaily-lab-route-hostnames
   validationActions: ["Deny"]
+---
+# Bound to the learner and to setup in each lab namespace by the operator, so RBAC
+# labs can write Roles and RoleBindings. Kubernetes still refuses a Role or binding
+# that grants more than the writer holds, and the policy below keeps bindings on
+# subjects of the lab.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: certdaily-lab-rbac
+rules:
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["roles", "rolebindings"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["authorization.k8s.io"]
+    resources: ["localsubjectaccessreviews"]
+    verbs: ["create"]
+---
+# Bound to the checker in each lab namespace by the operator.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: certdaily-lab-rbac-view
+rules:
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["roles", "rolebindings"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["authorization.k8s.io"]
+    resources: ["localsubjectaccessreviews"]
+    verbs: ["create"]
+---
+# A lab's RoleBindings may only name its own ServiceAccounts, or users and groups
+# that no one can sign in as. Binding edit to system:unauthenticated or to another
+# namespace's ServiceAccount would hand the lab to someone else.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: certdaily-lab-rolebinding-subjects
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["rbac.authorization.k8s.io"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["rolebindings"]
+    namespaceSelector:
+      matchLabels:
+        certdaily.io/lab-namespace: "true"
+  matchConditions:
+    # The operator's own bindings name the lab's service accounts in certdaily-labs.
+    - name: not-the-operator
+      expression: "!request.userInfo.username.startsWith('system:serviceaccount:certdaily-system:')"
+  validations:
+    # "namespace" is a CEL keyword, so the subject's field is read as a map key.
+    - expression: |
+        !has(object.subjects) || object.subjects.all(s,
+          (s.kind == 'ServiceAccount' && 'namespace' in s && s['namespace'] == object.metadata.namespace) ||
+          (s.kind != 'ServiceAccount' && !s.name.startsWith('system:')))
+      message: "in a lab, a RoleBinding may only name ServiceAccounts of this namespace, or users and groups whose names do not start with system:"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: certdaily-lab-rolebinding-subjects
+spec:
+  policyName: certdaily-lab-rolebinding-subjects
+  validationActions: [Deny]

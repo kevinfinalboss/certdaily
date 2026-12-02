@@ -1,0 +1,83 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: linux-reading-logs
+spec:
+  trackRef:
+    name: linux
+  unit: text
+  order: 1
+  title:
+    en: Reading and filtering logs
+    pt-BR: Lendo e filtrando logs
+  concepts: [linux-text-tools, linux-pipes]
+  exercises:
+    - id: tail-follow
+      type: command
+      manual: linux-text-tools
+      prompt:
+        en: Watch new lines arrive in `app.log` while you reproduce a bug.
+        pt-BR: Acompanhe as linhas novas chegando no `app.log` enquanto você reproduz um bug.
+      accept: ["tail -f app.log", "tail -F app.log"]
+      explanation:
+        en: "`tail -f` keeps the file open and prints new lines as they are written. `Ctrl+C` stops it. `-F` also survives log rotation."
+        pt-BR: "`tail -f` mantém o arquivo aberto e imprime as linhas novas conforme são escritas. `Ctrl+C` para. `-F` também sobrevive à rotação do log."
+    - id: grep-i
+      type: command
+      manual: linux-text-tools
+      prompt:
+        en: Show the lines of `app.log` that contain `error`, in any mix of upper and lower case.
+        pt-BR: Mostre as linhas do `app.log` que contêm `error`, com qualquer mistura de maiúsculas e minúsculas.
+      accept:
+        - grep -i error app.log
+        - grep -i "error" app.log
+        - grep error -i app.log
+      explanation:
+        en: "`-i` ignores case, so `ERROR`, `Error` and `error` all match."
+        pt-BR: "`-i` ignora maiúsculas, então `ERROR`, `Error` e `error` batem."
+    - id: grep-v
+      type: choice
+      manual: linux-text-tools
+      prompt:
+        en: The log is flooded with `DEBUG` lines. Which command hides them?
+        pt-BR: O log está lotado de linhas `DEBUG`. Qual comando esconde essas linhas?
+      options:
+        - en: grep -v DEBUG app.log
+        - en: grep DEBUG app.log
+        - en: grep -c DEBUG app.log
+        - en: grep -o DEBUG app.log
+      answer: 0
+      explanation:
+        en: "`-v` inverts the match: it keeps the lines that do not contain the pattern. `-c` counts and `-o` prints only the matching part."
+        pt-BR: "`-v` inverte a busca: fica com as linhas que não contêm o padrão. `-c` conta e `-o` imprime só o trecho que bateu."
+    - id: count-errors
+      type: build
+      manual: linux-text-tools
+      prompt:
+        en: Count how many lines of `access.log` contain ` 500 `.
+        pt-BR: Conte quantas linhas do `access.log` contêm ` 500 `.
+      tokens: ["grep", "-c", "\" 500 \"", "access.log", "-v", "wc", "sort"]
+      answerTokens: ["grep", "-c", "\" 500 \"", "access.log"]
+      explanation:
+        en: "`grep -c` prints the number of matching lines. `grep \" 500 \" access.log | wc -l` gives the same answer with a pipe."
+        pt-BR: "`grep -c` imprime o número de linhas que batem. `grep \" 500 \" access.log | wc -l` dá a mesma resposta com um pipe."
+    - id: head-tail
+      type: choice
+      manual: linux-text-tools
+      prompt:
+        en: What does this print?
+        pt-BR: O que isto imprime?
+      code: head -n 30 app.log | tail -n 10
+      options:
+        - en: Lines 21 to 30
+          pt-BR: As linhas 21 a 30
+        - en: The last 10 lines of the file
+          pt-BR: As 10 últimas linhas do arquivo
+        - en: Lines 1 to 10
+          pt-BR: As linhas 1 a 10
+        - en: Lines 10 to 30
+          pt-BR: As linhas 10 a 30
+      answer: 0
+      explanation:
+        en: "`head` keeps the first 30 lines and `tail` keeps the last 10 of those. `sed -n '21,30p' app.log` does the same."
+        pt-BR: "O `head` fica com as 30 primeiras linhas e o `tail` com as 10 últimas delas. `sed -n '21,30p' app.log` faz o mesmo."

@@ -1,0 +1,84 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: linux-script-logic
+spec:
+  trackRef:
+    name: linux
+  unit: scripting
+  order: 2
+  title:
+    en: Conditions and loops
+    pt-BR: Condições e laços
+  concepts: [linux-scripting, linux-pipes]
+  exercises:
+    - id: test-file
+      type: fill
+      manual: linux-scripting
+      prompt:
+        en: Stop with an error when `config.yml` does not exist.
+        pt-BR: Pare com erro quando o `config.yml` não existir.
+      before: "if [[ !"
+      after: "config.yml ]]; then echo \"missing config\" >&2; exit 1; fi"
+      options:
+        - en: "-f"
+        - en: "-z"
+        - en: "-x"
+        - en: "-eq"
+      answer: 0
+      explanation:
+        en: "`-f` is true for an existing regular file and `!` negates it. `-z` tests for an empty string and `-eq` compares numbers."
+        pt-BR: "`-f` é verdadeiro para um arquivo comum que existe e o `!` nega. `-z` testa texto vazio e `-eq` compara números."
+    - id: loop
+      type: build
+      manual: linux-scripting
+      prompt:
+        en: Compress every `.log` file in the current folder.
+        pt-BR: Comprima todo arquivo `.log` da pasta atual.
+      tokens: ["for f in *.log;", "do", "gzip \"$f\";", "done", "while", "gzip $f*", "fi"]
+      answerTokens: ["for f in *.log;", "do", "gzip \"$f\";", "done"]
+      explanation:
+        en: "`for` walks over the glob results. Quoting `\"$f\"` keeps file names with spaces in one piece."
+        pt-BR: "O `for` percorre os resultados do glob. As aspas em `\"$f\"` mantêm nomes com espaços inteiros."
+    - id: exit-code
+      type: command
+      manual: linux-pipes
+      prompt:
+        en: Print the exit code of the last command you ran.
+        pt-BR: Imprima o código de saída do último comando que você rodou.
+      accept: ["echo $?", "echo \"$?\""]
+      explanation:
+        en: "`$?` holds the exit code of the last command: `0` means success."
+        pt-BR: "`$?` guarda o código de saída do último comando: `0` quer dizer sucesso."
+    - id: unquoted
+      type: bug
+      manual: linux-scripting
+      prompt:
+        en: "Called with `./clean.sh \"old reports\"`, this script deletes the folders `old` and `reports`. Tap the broken line."
+        pt-BR: "Chamado com `./clean.sh \"old reports\"`, este script apaga as pastas `old` e `reports`. Toque na linha com problema."
+      file: clean.sh
+      lines:
+        - "#!/usr/bin/env bash"
+        - "set -euo pipefail"
+        - "target=\"$1\""
+        - "rm -rf $target"
+        - "echo \"removed $target\""
+      answer: 3
+      explanation:
+        en: "Unquoted, `$target` is split on spaces into two arguments. Write `rm -rf \"$target\"`. `shellcheck` warns about this."
+        pt-BR: "Sem aspas, o `$target` é separado nos espaços em dois argumentos. Escreva `rm -rf \"$target\"`. O `shellcheck` avisa sobre isso."
+    - id: while-read
+      type: choice
+      manual: linux-scripting
+      prompt:
+        en: How do you run a command for each line of `hosts.txt`, even when lines contain spaces?
+        pt-BR: Como rodar um comando para cada linha do `hosts.txt`, mesmo quando as linhas têm espaços?
+      options:
+        - en: while read -r line; do ...; done < hosts.txt
+        - en: for line in $(cat hosts.txt); do ...; done
+        - en: cat hosts.txt | for line; do ...; done
+        - en: if read hosts.txt; then ...; fi
+      answer: 0
+      explanation:
+        en: "`while read -r` reads one whole line at a time. `for` over `$(cat ...)` splits on every space, not on lines."
+        pt-BR: "O `while read -r` lê uma linha inteira por vez. Um `for` sobre `$(cat ...)` separa em todo espaço, não nas linhas."

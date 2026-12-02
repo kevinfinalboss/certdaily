@@ -1,0 +1,87 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: linux-network-basics
+spec:
+  trackRef:
+    name: linux
+  unit: networking
+  order: 1
+  title:
+    en: Addresses and ports
+    pt-BR: Endereços e portas
+  concepts: [linux-networking]
+  exercises:
+    - id: ip-addr
+      type: command
+      manual: linux-networking
+      prompt:
+        en: Show the network interfaces of this machine and their IP addresses.
+        pt-BR: Mostre as interfaces de rede desta máquina e os endereços IP delas.
+      accept: ["ip addr", "ip a", "ip address", "ip addr show", "ip -br a", "ip -br addr"]
+      explanation:
+        en: "`ip addr` (or `ip a`) lists interfaces and addresses. The older `ifconfig` is missing on many modern systems."
+        pt-BR: "`ip addr` (ou `ip a`) lista interfaces e endereços. O antigo `ifconfig` não existe em muitos sistemas novos."
+    - id: who-listens
+      type: command
+      manual: linux-networking
+      prompt:
+        en: List the TCP ports this machine is listening on, with numbers instead of names and the process behind each one.
+        pt-BR: Liste as portas TCP em que esta máquina está escutando, com números em vez de nomes e o processo por trás de cada uma.
+      accept: ["ss -tlnp", "sudo ss -tlnp", "ss -ltnp", "ss -lntp", "ss -tnlp", "ss -plnt", "ss -tlpn", "sudo ss -ltnp"]
+      explanation:
+        en: "`-t` TCP, `-l` listening, `-n` numbers and `-p` the process. Seeing other users' processes needs `sudo`."
+        pt-BR: "`-t` TCP, `-l` escutando, `-n` números e `-p` o processo. Ver processos de outros usuários exige `sudo`."
+    - id: bind-local
+      type: choice
+      manual: linux-networking
+      prompt:
+        en: "`ss -tlnp` shows the API on `127.0.0.1:8080`. Other machines cannot reach it. Why?"
+        pt-BR: "O `ss -tlnp` mostra a API em `127.0.0.1:8080`. Outras máquinas não conseguem acessar. Por quê?"
+      options:
+        - en: It listens only on the loopback interface
+          pt-BR: Ela escuta só na interface de loopback
+        - en: Port 8080 is reserved for root
+          pt-BR: A porta 8080 é reservada para o root
+        - en: The API is down
+          pt-BR: A API caiu
+        - en: TCP does not work between machines
+          pt-BR: TCP não funciona entre máquinas
+      answer: 0
+      explanation:
+        en: "`127.0.0.1` is the machine itself. To accept outside connections the app must listen on `0.0.0.0` or the server's IP."
+        pt-BR: "`127.0.0.1` é a própria máquina. Para aceitar conexões de fora, o app precisa escutar em `0.0.0.0` ou no IP do servidor."
+    - id: refused-vs-timeout
+      type: choice
+      manual: linux-networking
+      prompt:
+        en: "`curl http://10.0.0.7:5432` answers `Connection refused` instantly. What is most likely?"
+        pt-BR: "`curl http://10.0.0.7:5432` responde `Connection refused` na hora. O que é mais provável?"
+      options:
+        - en: The host is up, but nothing listens on that port
+          pt-BR: O host está de pé, mas nada escuta naquela porta
+        - en: A firewall dropped the packets
+          pt-BR: Um firewall descartou os pacotes
+        - en: The DNS name is wrong
+          pt-BR: O nome DNS está errado
+        - en: The cable is unplugged
+          pt-BR: O cabo está desconectado
+      answer: 0
+      explanation:
+        en: "A refusal is an answer from the host. Firewalls that drop packets make you wait until a timeout instead."
+        pt-BR: "Uma recusa é uma resposta do host. Firewalls que descartam pacotes fazem você esperar até dar timeout."
+    - id: port-numbers
+      type: choice
+      manual: linux-networking
+      prompt:
+        en: Which port does a server usually use for HTTPS?
+        pt-BR: Qual porta um servidor costuma usar para HTTPS?
+      options:
+        - en: "443"
+        - en: "80"
+        - en: "22"
+        - en: "8443"
+      answer: 0
+      explanation:
+        en: "443 is HTTPS, 80 plain HTTP and 22 SSH. 8443 is a common alternative, not the default."
+        pt-BR: "443 é HTTPS, 80 é HTTP sem criptografia e 22 é SSH. 8443 é uma alternativa comum, não o padrão."

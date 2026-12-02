@@ -1,0 +1,82 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: linux-users-sudo
+spec:
+  trackRef:
+    name: linux
+  unit: permissions
+  order: 2
+  title:
+    en: Users and sudo
+    pt-BR: Usuários e sudo
+  concepts: [linux-users, linux-permissions]
+  exercises:
+    - id: id
+      type: command
+      manual: linux-users
+      prompt:
+        en: Show your user id, your group id and every group you belong to.
+        pt-BR: Mostre seu id de usuário, seu id de grupo e todos os grupos de que você faz parte.
+      accept: [id]
+      explanation:
+        en: "`id` prints `uid`, `gid` and `groups`. `whoami` only prints the name."
+        pt-BR: "`id` mostra `uid`, `gid` e `groups`. O `whoami` mostra só o nome."
+    - id: usermod-a
+      type: command
+      manual: linux-users
+      prompt:
+        en: Add the user `ana` to the `docker` group, keeping her other groups.
+        pt-BR: Coloque a usuária `ana` no grupo `docker`, mantendo os outros grupos dela.
+      accept:
+        - sudo usermod -aG docker ana
+        - sudo usermod -a -G docker ana
+        - sudo gpasswd -a ana docker
+      explanation:
+        en: "`-G` sets the supplementary groups and `-a` appends instead of replacing them. Ana must log in again for it to apply."
+        pt-BR: "`-G` define os grupos extras e `-a` acrescenta em vez de substituir. A ana precisa entrar de novo para valer."
+    - id: sudo-u
+      type: choice
+      manual: linux-users
+      prompt:
+        en: How do you open `psql` as the `postgres` user?
+        pt-BR: Como abrir o `psql` como o usuário `postgres`?
+      options:
+        - en: sudo -u postgres psql
+        - en: sudo psql postgres
+        - en: su psql postgres
+        - en: chown postgres psql
+      answer: 0
+      explanation:
+        en: "`sudo -u user command` runs one command as another user. `sudo` alone runs it as root."
+        pt-BR: "`sudo -u usuário comando` roda um comando como outro usuário. O `sudo` sozinho roda como root."
+    - id: chown
+      type: build
+      manual: linux-permissions
+      prompt:
+        en: Give the folder `/var/www/site` and everything in it to user and group `www-data`.
+        pt-BR: Passe a pasta `/var/www/site` e tudo dentro dela para o usuário e grupo `www-data`.
+      tokens: ["sudo", "chown", "-R", "www-data:www-data", "/var/www/site", "chmod", "777", "-v"]
+      answerTokens: ["sudo", "chown", "-R", "www-data:www-data", "/var/www/site"]
+      explanation:
+        en: "`chown user:group` changes both at once and `-R` goes into every subfolder. Only root can give files to another user."
+        pt-BR: "`chown usuário:grupo` muda os dois de uma vez e o `-R` entra em todas as subpastas. Só o root pode passar arquivos para outro usuário."
+    - id: root-owned
+      type: choice
+      manual: linux-users
+      prompt:
+        en: "You ran `sudo git clone` into your home folder. Now `git pull` fails with `Permission denied`. Why?"
+        pt-BR: "Você rodou `sudo git clone` na sua home. Agora o `git pull` falha com `Permission denied`. Por quê?"
+      options:
+        - en: The cloned files belong to root, not to you
+          pt-BR: Os arquivos clonados são do root, não seus
+        - en: git needs sudo for every command
+          pt-BR: O git precisa de sudo em todo comando
+        - en: The remote rejected you
+          pt-BR: O remoto recusou você
+        - en: Your home folder is read only
+          pt-BR: Sua home é só leitura
+      answer: 0
+      explanation:
+        en: "Files created with `sudo` belong to root. Fix them with `sudo chown -R $USER: repo`, and avoid `sudo` for things in your home."
+        pt-BR: "Arquivos criados com `sudo` são do root. Conserte com `sudo chown -R $USER: repo` e evite `sudo` para coisas da sua home."

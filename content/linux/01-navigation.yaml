@@ -1,0 +1,94 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: linux-navigation
+spec:
+  trackRef:
+    name: linux
+  unit: shell
+  order: 1
+  title:
+    en: Moving around
+    pt-BR: Andando pelas pastas
+  concepts: [linux-shell, linux-filesystem]
+  exercises:
+    - id: where-am-i
+      type: command
+      manual: linux-filesystem
+      prompt:
+        en: You just logged in to a server. Print the folder you are in.
+        pt-BR: Você acabou de entrar num servidor. Mostre em qual pasta você está.
+      accept: [pwd]
+      explanation:
+        en: "`pwd` prints the working directory. After logging in it is usually your home, such as `/home/learner`."
+        pt-BR: "`pwd` mostra o diretório de trabalho. Logo depois de entrar, normalmente é a sua home, como `/home/learner`."
+    - id: list-hidden
+      type: fill
+      manual: linux-filesystem
+      prompt:
+        en: List every file in the folder, including hidden ones, with sizes and owners.
+        pt-BR: Liste todos os arquivos da pasta, inclusive os ocultos, com tamanhos e donos.
+      before: ls
+      options:
+        - en: "-la"
+        - en: "-h"
+        - en: "-r"
+        - en: "-1"
+      answer: 0
+      explanation:
+        en: "`-l` is the long listing (permissions, owner, size, date) and `-a` shows hidden files, the ones whose name starts with a dot."
+        pt-BR: "`-l` é a listagem longa (permissões, dono, tamanho, data) e `-a` mostra os ocultos, os que começam com ponto."
+    - id: absolute-path
+      type: choice
+      manual: linux-filesystem
+      prompt:
+        en: Which of these paths works the same no matter which folder you are in?
+        pt-BR: Qual destes caminhos funciona igual, não importa em qual pasta você esteja?
+      options:
+        - en: /var/log/nginx/error.log
+        - en: var/log/nginx/error.log
+        - en: ./nginx/error.log
+        - en: ../log/nginx/error.log
+      answer: 0
+      explanation:
+        en: "Only paths that start with `/` are absolute. The others are relative to the current folder."
+        pt-BR: "Só caminhos que começam com `/` são absolutos. Os outros são relativos à pasta atual."
+    - id: go-to-logs
+      type: command
+      manual: linux-filesystem
+      prompt:
+        en: Go to the folder `/var/log`.
+        pt-BR: Vá para a pasta `/var/log`.
+      accept: ["cd /var/log", "cd /var/log/"]
+      explanation:
+        en: "`cd` changes directory. With an absolute path it works from anywhere."
+        pt-BR: "`cd` muda de diretório. Com um caminho absoluto funciona de qualquer lugar."
+    - id: cd-dash
+      type: choice
+      manual: linux-filesystem
+      prompt:
+        en: You were in `/etc/nginx`, then ran `cd /var/log`. What does `cd -` do now?
+        pt-BR: Você estava em `/etc/nginx` e rodou `cd /var/log`. O que o `cd -` faz agora?
+      options:
+        - en: Goes back to /etc/nginx
+          pt-BR: Volta para /etc/nginx
+        - en: Goes up to /var
+          pt-BR: Sobe para /var
+        - en: Goes to your home folder
+          pt-BR: Vai para a sua home
+        - en: Prints an error, - is not a folder
+          pt-BR: Dá erro, - não é uma pasta
+      answer: 0
+      explanation:
+        en: "`cd -` jumps to the previous folder, handy to switch back and forth. `cd ..` goes up and `cd` alone goes home."
+        pt-BR: "`cd -` pula para a pasta anterior, ótimo para ir e voltar. `cd ..` sobe um nível e `cd` sozinho vai para a home."
+    - id: help
+      type: command
+      manual: linux-shell
+      prompt:
+        en: Open the full manual page of the `ls` command.
+        pt-BR: Abra a página de manual completa do comando `ls`.
+      accept: [man ls]
+      explanation:
+        en: "`man` opens the manual page. Inside it, `/word` searches and `q` quits. For a short summary, try `ls --help`."
+        pt-BR: "`man` abre a página de manual. Dentro dela, `/palavra` busca e `q` sai. Para um resumo curto, use `ls --help`."

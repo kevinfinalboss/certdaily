@@ -1,0 +1,86 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: linux-finding
+spec:
+  trackRef:
+    name: linux
+  unit: shell
+  order: 3
+  title:
+    en: Finding files
+    pt-BR: Achando arquivos
+  concepts: [linux-find]
+  exercises:
+    - id: find-name
+      type: command
+      manual: linux-find
+      prompt:
+        en: "Find every file ending in `.conf` under `/etc`."
+        pt-BR: "Ache todo arquivo terminado em `.conf` dentro de `/etc`."
+      accept:
+        - find /etc -name "*.conf"
+        - find /etc -type f -name "*.conf"
+        - find /etc -name "*.conf" -type f
+      explanation:
+        en: "Quote the pattern so `find` gets `*.conf` itself instead of a list the shell expanded in your current folder."
+        pt-BR: "Coloque o padrão entre aspas para o `find` receber o `*.conf` em si, e não uma lista que o shell expandiu na pasta atual."
+    - id: find-big
+      type: fill
+      manual: linux-find
+      prompt:
+        en: Find files bigger than 100 MiB under `/var/log`.
+        pt-BR: Ache arquivos maiores que 100 MiB dentro de `/var/log`.
+      before: find /var/log -type f -size
+      options:
+        - en: "+100M"
+        - en: "-100M"
+        - en: "100M"
+        - en: ">100M"
+      answer: 0
+      explanation:
+        en: "`+` means more than, `-` less than and no sign exactly. Units are `k`, `M` and `G`."
+        pt-BR: "`+` quer dizer mais que, `-` menos que e sem sinal exatamente. As unidades são `k`, `M` e `G`."
+    - id: find-recent
+      type: choice
+      manual: linux-find
+      prompt:
+        en: Which test finds files modified in the last 30 minutes?
+        pt-BR: Qual teste acha arquivos modificados nos últimos 30 minutos?
+      options:
+        - en: "-mmin -30"
+        - en: "-mtime -30"
+        - en: "-mmin +30"
+        - en: "-newer 30"
+      answer: 0
+      explanation:
+        en: "`-mmin` counts minutes and `-mtime` days. `-30` is less than 30 ago, `+30` more than 30 ago."
+        pt-BR: "`-mmin` conta minutos e `-mtime` dias. `-30` é há menos de 30, `+30` há mais de 30."
+    - id: find-exec
+      type: build
+      manual: linux-find
+      prompt:
+        en: Make every `.sh` file under `scripts` executable.
+        pt-BR: Torne executável todo arquivo `.sh` dentro de `scripts`.
+      tokens: ["find", "scripts", "-name", "\"*.sh\"", "-exec", "chmod", "+x", "{}", "+", "-delete", "rm"]
+      answerTokens: ["find", "scripts", "-name", "\"*.sh\"", "-exec", "chmod", "+x", "{}", "+"]
+      explanation:
+        en: "`-exec cmd {} +` runs the command with the found paths in place of `{}`. The final `+` passes many paths at once."
+        pt-BR: "`-exec cmd {} +` roda o comando com os caminhos encontrados no lugar de `{}`. O `+` final passa vários caminhos de uma vez."
+    - id: find-delete-order
+      type: bug
+      manual: linux-find
+      prompt:
+        en: This cleanup was meant to delete old `.tmp` files only, but it wiped the whole folder. Tap the broken line.
+        pt-BR: Esta limpeza devia apagar só arquivos `.tmp` antigos, mas apagou a pasta inteira. Toque na linha com problema.
+      file: cleanup.sh
+      lines:
+        - "#!/usr/bin/env bash"
+        - "set -euo pipefail"
+        - "cd /srv/app/cache"
+        - "find . -delete -name \"*.tmp\" -mtime +7"
+        - "echo done"
+      answer: 3
+      explanation:
+        en: "`find` evaluates left to right, so `-delete` runs before the tests. Put it last: `find . -name \"*.tmp\" -mtime +7 -delete`."
+        pt-BR: "O `find` avalia da esquerda para a direita, então o `-delete` roda antes dos testes. Coloque no final: `find . -name \"*.tmp\" -mtime +7 -delete`."

@@ -1,0 +1,93 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: linux-pipes-redirection
+spec:
+  trackRef:
+    name: linux
+  unit: text
+  order: 2
+  title:
+    en: Pipes and redirection
+    pt-BR: Pipes e redirecionamento
+  concepts: [linux-pipes, linux-text-tools]
+  exercises:
+    - id: append
+      type: fill
+      manual: linux-pipes
+      prompt:
+        en: Add today's date to the end of `deploys.txt` without erasing what is there.
+        pt-BR: Acrescente a data de hoje no fim do `deploys.txt` sem apagar o que já tem lá.
+      before: date
+      after: deploys.txt
+      options:
+        - en: ">>"
+        - en: ">"
+        - en: "|"
+        - en: "<"
+      answer: 0
+      explanation:
+        en: "`>>` appends. A single `>` would truncate the file first and leave only the date."
+        pt-BR: "`>>` acrescenta. Um `>` só esvaziaria o arquivo antes e deixaria apenas a data."
+    - id: both-streams
+      type: command
+      manual: linux-pipes
+      prompt:
+        en: Run `./migrate.sh` and save both its output and its errors in `migrate.log`.
+        pt-BR: Rode o `./migrate.sh` e salve tanto a saída quanto os erros no `migrate.log`.
+      accept:
+        - ./migrate.sh > migrate.log 2>&1
+        - ./migrate.sh &> migrate.log
+        - ./migrate.sh >migrate.log 2>&1
+      explanation:
+        en: "`> migrate.log` sends stdout to the file and `2>&1` sends stderr to the same place. In bash, `&>` is a shortcut for both."
+        pt-BR: "`> migrate.log` manda o stdout para o arquivo e `2>&1` manda o stderr para o mesmo lugar. No bash, `&>` é um atalho para os dois."
+    - id: top-ips
+      type: build
+      manual: linux-text-tools
+      prompt:
+        en: The first field of each line in `access.log` is the client IP. Show the 5 IPs with the most requests.
+        pt-BR: O primeiro campo de cada linha do `access.log` é o IP do cliente. Mostre os 5 IPs com mais requisições.
+      tokens: ["cut -d' ' -f1 access.log", "|", "sort", "|", "uniq -c", "|", "sort -rn", "|", "head -5", "tail -5", "wc -l"]
+      answerTokens: ["cut -d' ' -f1 access.log", "|", "sort", "|", "uniq -c", "|", "sort -rn", "|", "head -5"]
+      explanation:
+        en: "`uniq -c` counts runs of equal lines, so the IPs must be sorted first. `sort -rn` then puts the biggest counts on top."
+        pt-BR: "O `uniq -c` conta sequências de linhas iguais, então os IPs precisam estar ordenados antes. O `sort -rn` depois coloca as maiores contagens em cima."
+    - id: overwrite-self
+      type: choice
+      manual: linux-pipes
+      prompt:
+        en: "Why does `sort names.txt > names.txt` leave you with an empty file?"
+        pt-BR: "Por que `sort names.txt > names.txt` deixa você com um arquivo vazio?"
+      options:
+        - en: The shell empties names.txt before sort starts reading it
+          pt-BR: O shell esvazia o names.txt antes de o sort começar a ler
+        - en: sort deletes files it has read
+          pt-BR: O sort apaga os arquivos que leu
+        - en: names.txt was already empty
+          pt-BR: O names.txt já estava vazio
+        - en: sort cannot read and write at the same time
+          pt-BR: O sort não consegue ler e escrever ao mesmo tempo
+      answer: 0
+      explanation:
+        en: "Redirections are set up before the command runs, and `>` truncates. Write to a new file, or use `sort -o names.txt names.txt`."
+        pt-BR: "Os redirecionamentos são preparados antes de o comando rodar, e o `>` esvazia. Escreva num arquivo novo, ou use `sort -o names.txt names.txt`."
+    - id: and-or
+      type: choice
+      manual: linux-pipes
+      prompt:
+        en: "When does `echo started` run in `./build.sh && echo started`?"
+        pt-BR: "Quando o `echo started` roda em `./build.sh && echo started`?"
+      options:
+        - en: Only if build.sh exits with code 0
+          pt-BR: Só se o build.sh terminar com código 0
+        - en: Always, after build.sh
+          pt-BR: Sempre, depois do build.sh
+        - en: Only if build.sh fails
+          pt-BR: Só se o build.sh falhar
+        - en: At the same time as build.sh
+          pt-BR: Junto com o build.sh
+      answer: 0
+      explanation:
+        en: "`&&` runs the next command on success (exit code 0), `||` on failure and `;` always."
+        pt-BR: "O `&&` roda o próximo comando em caso de sucesso (código 0), o `||` em caso de falha e o `;` sempre."

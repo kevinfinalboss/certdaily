@@ -1,0 +1,86 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: linux-script-basics
+spec:
+  trackRef:
+    name: linux
+  unit: scripting
+  order: 1
+  title:
+    en: Your first script
+    pt-BR: Seu primeiro script
+  concepts: [linux-scripting]
+  exercises:
+    - id: shebang
+      type: fill
+      manual: linux-scripting
+      prompt:
+        en: Complete the first line so the script always runs with bash.
+        pt-BR: Complete a primeira linha para o script sempre rodar com bash.
+      before: ""
+      after: ""
+      options:
+        - en: "#!/usr/bin/env bash"
+        - en: "# bash"
+        - en: "!#/bin/bash"
+        - en: "#include bash"
+      answer: 0
+      explanation:
+        en: "The shebang `#!` must be the very first characters. `/usr/bin/env bash` finds bash wherever it is installed."
+        pt-BR: "O shebang `#!` precisa ser os primeiros caracteres do arquivo. `/usr/bin/env bash` acha o bash onde ele estiver instalado."
+    - id: set-e
+      type: command
+      manual: linux-scripting
+      prompt:
+        en: Write the line that makes a script stop on any failing command, on unset variables and on failures inside pipes.
+        pt-BR: Escreva a linha que faz um script parar em qualquer comando que falhar, em variáveis não definidas e em falhas dentro de pipes.
+      accept: ["set -euo pipefail", "set -eu -o pipefail", "set -e -u -o pipefail", "set -o errexit -o nounset -o pipefail"]
+      explanation:
+        en: "`-e` stops on errors, `-u` on unset variables and `pipefail` makes a pipe fail when any part of it fails."
+        pt-BR: "`-e` para em erros, `-u` em variáveis não definidas e `pipefail` faz um pipe falhar quando qualquer parte dele falha."
+    - id: assignment
+      type: bug
+      manual: linux-scripting
+      prompt:
+        en: "This script stops with `env: '=': No such file or directory`. Tap the broken line."
+        pt-BR: "Este script para com `env: '=': No such file or directory`. Toque na linha com problema."
+      file: deploy.sh
+      lines:
+        - "#!/usr/bin/env bash"
+        - "set -euo pipefail"
+        - "env = prod"
+        - "echo \"deploying to $env\""
+      answer: 2
+      explanation:
+        en: "With spaces, bash runs the command `env` with `=` and `prod` as arguments. Assignments have no spaces: `env=prod`."
+        pt-BR: "Com espaços, o bash roda o comando `env` com `=` e `prod` como argumentos. Atribuições não têm espaço: `env=prod`."
+    - id: arg-default
+      type: choice
+      manual: linux-scripting
+      prompt:
+        en: "What does `./hello.sh` print, with no arguments?"
+        pt-BR: "O que o `./hello.sh` imprime, sem argumentos?"
+      code: |-
+        name=${1:-world}
+        echo "Hello, $name"
+      options:
+        - en: Hello, world
+        - en: "Hello, "
+        - en: Hello, $1
+        - en: An error about $1
+          pt-BR: Um erro sobre o $1
+      answer: 0
+      explanation:
+        en: "`${1:-world}` uses the first argument, or `world` when it is missing or empty."
+        pt-BR: "`${1:-world}` usa o primeiro argumento, ou `world` quando ele está faltando ou vazio."
+    - id: command-substitution
+      type: command
+      manual: linux-scripting
+      prompt:
+        en: Store today's date, as `YYYY-MM-DD`, in the variable `today`.
+        pt-BR: Guarde a data de hoje, no formato `AAAA-MM-DD`, na variável `today`.
+      accept: ["today=$(date +%F)", "today=$(date +%Y-%m-%d)", "today=$(date '+%F')", "today=$(date '+%Y-%m-%d')", "today=\"$(date +%F)\""]
+      explanation:
+        en: "`$(...)` runs a command and uses its output. `date +%F` prints `2026-12-01`, the same as `+%Y-%m-%d`."
+        pt-BR: "`$(...)` roda um comando e usa a saída dele. `date +%F` imprime `2026-12-01`, o mesmo que `+%Y-%m-%d`."

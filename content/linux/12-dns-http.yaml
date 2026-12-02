@@ -1,0 +1,77 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: linux-dns-http
+spec:
+  trackRef:
+    name: linux
+  unit: networking
+  order: 2
+  title:
+    en: DNS and HTTP
+    pt-BR: DNS e HTTP
+  concepts: [linux-networking]
+  exercises:
+    - id: dig-short
+      type: command
+      manual: linux-networking
+      prompt:
+        en: Show only the IP address that `api.example.com` resolves to.
+        pt-BR: Mostre só o endereço IP para o qual `api.example.com` resolve.
+      accept: ["dig +short api.example.com", "dig api.example.com +short", "dig +short A api.example.com"]
+      explanation:
+        en: "`dig` asks DNS directly. `+short` trims the answer to the records themselves."
+        pt-BR: "O `dig` pergunta direto ao DNS. O `+short` reduz a resposta aos registros em si."
+    - id: hosts-file
+      type: choice
+      manual: linux-networking
+      prompt:
+        en: "`dig` returns the right IP for `db.internal`, but the app on this server connects to another one. Where do you look first?"
+        pt-BR: "O `dig` devolve o IP certo para `db.internal`, mas o app neste servidor conecta em outro. Onde olhar primeiro?"
+      options:
+        - en: /etc/hosts
+        - en: /etc/passwd
+        - en: /var/log/syslog
+        - en: ~/.bashrc
+      answer: 0
+      explanation:
+        en: "Programs check `/etc/hosts` before DNS, while `dig` only asks DNS. A forgotten line there overrides the real answer."
+        pt-BR: "Os programas consultam o `/etc/hosts` antes do DNS, e o `dig` só pergunta ao DNS. Uma linha esquecida ali passa por cima da resposta real."
+    - id: status-only
+      type: build
+      manual: linux-networking
+      prompt:
+        en: Print only the HTTP status code of `https://example.com/health`.
+        pt-BR: Imprima só o código de status HTTP de `https://example.com/health`.
+      tokens: ["curl", "-sS", "-o /dev/null", "-w \"%{http_code}\"", "https://example.com/health", "-I", "-v", "| grep"]
+      answerTokens: ["curl", "-sS", "-o /dev/null", "-w \"%{http_code}\"", "https://example.com/health"]
+      explanation:
+        en: "`-o /dev/null` throws the body away, `-w` writes the variables you ask for and `-sS` hides the progress bar but keeps errors."
+        pt-BR: "`-o /dev/null` joga o corpo fora, o `-w` escreve as variáveis pedidas e `-sS` esconde a barra de progresso, mas mantém os erros."
+    - id: curl-headers
+      type: command
+      manual: linux-networking
+      prompt:
+        en: Show only the response headers of `https://example.com`.
+        pt-BR: Mostre só os cabeçalhos da resposta de `https://example.com`.
+      accept: ["curl -I https://example.com", "curl --head https://example.com", "curl -sI https://example.com"]
+      explanation:
+        en: "`-I` sends a `HEAD` request and prints the headers: status, `Content-Type`, cache rules and redirects."
+        pt-BR: "O `-I` manda uma requisição `HEAD` e imprime os cabeçalhos: status, `Content-Type`, regras de cache e redirecionamentos."
+    - id: post-json
+      type: fill
+      manual: linux-networking
+      prompt:
+        en: Send a JSON body to the API.
+        pt-BR: Mande um corpo JSON para a API.
+      before: "curl -X POST -H \"Content-Type: application/json\""
+      after: "'{\"name\":\"ana\"}' http://localhost:8080/users"
+      options:
+        - en: "-d"
+        - en: "-o"
+        - en: "-H"
+        - en: "-I"
+      answer: 0
+      explanation:
+        en: "`-d` sends the request body. The header tells the server it is JSON."
+        pt-BR: "O `-d` manda o corpo da requisição. O cabeçalho avisa o servidor que é JSON."

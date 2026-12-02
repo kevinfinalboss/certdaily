@@ -1,0 +1,79 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: linux-services
+spec:
+  trackRef:
+    name: linux
+  unit: processes
+  order: 2
+  title:
+    en: Services and logs
+    pt-BR: Serviços e logs
+  concepts: [linux-systemd]
+  exercises:
+    - id: status
+      type: command
+      manual: linux-systemd
+      prompt:
+        en: Check whether the `nginx` service is running and see its last log lines.
+        pt-BR: Confira se o serviço `nginx` está rodando e veja as últimas linhas de log.
+      accept: ["systemctl status nginx", "sudo systemctl status nginx", "systemctl status nginx.service"]
+      explanation:
+        en: "`systemctl status` shows the state, since when, the main PID and the last lines of the journal."
+        pt-BR: "`systemctl status` mostra o estado, desde quando, o PID principal e as últimas linhas do journal."
+    - id: enable-now
+      type: command
+      manual: linux-systemd
+      prompt:
+        en: Start the `api` service now and make it start at every boot, in one command.
+        pt-BR: Inicie o serviço `api` agora e faça ele subir em todo boot, num comando só.
+      accept: ["sudo systemctl enable --now api", "sudo systemctl enable --now api.service", "systemctl enable --now api"]
+      explanation:
+        en: "`enable` is about boot and `start` about now. `--now` does both."
+        pt-BR: "O `enable` é sobre o boot e o `start` sobre agora. O `--now` faz os dois."
+    - id: daemon-reload
+      type: choice
+      manual: linux-systemd
+      prompt:
+        en: You changed `ExecStart` in `/etc/systemd/system/api.service`, restarted it, and it still runs the old command. What was missing?
+        pt-BR: Você mudou o `ExecStart` em `/etc/systemd/system/api.service`, reiniciou, e ele continua rodando o comando antigo. O que faltou?
+      options:
+        - en: sudo systemctl daemon-reload
+        - en: sudo systemctl enable api
+        - en: A reboot
+          pt-BR: Um reboot
+        - en: sudo systemctl reload api
+      answer: 0
+      explanation:
+        en: "systemd caches unit files. `daemon-reload` makes it read them again; then restart the service."
+        pt-BR: "O systemd guarda os arquivos de unit em memória. O `daemon-reload` faz ele ler de novo; depois reinicie o serviço."
+    - id: journal
+      type: command
+      manual: linux-systemd
+      prompt:
+        en: Follow the logs of the `api` service as new lines arrive.
+        pt-BR: Acompanhe os logs do serviço `api` conforme as linhas novas chegam.
+      accept: ["journalctl -u api -f", "journalctl -fu api", "journalctl -f -u api", "sudo journalctl -u api -f", "journalctl -u api.service -f"]
+      explanation:
+        en: "`-u` picks the unit and `-f` follows, like `tail -f`. Add `--since \"10 min ago\"` to look back."
+        pt-BR: "O `-u` escolhe a unit e o `-f` acompanha, como o `tail -f`. Acrescente `--since \"10 min ago\"` para olhar para trás."
+    - id: unit-bug
+      type: bug
+      manual: linux-systemd
+      prompt:
+        en: The service starts with `systemctl start`, but after a reboot it is down. Tap the line that explains it.
+        pt-BR: O serviço sobe com `systemctl start`, mas depois de um reboot fica fora do ar. Toque na linha que explica isso.
+      file: api.service
+      lines:
+        - "[Unit]"
+        - "Description=Orders API"
+        - "[Service]"
+        - "ExecStart=/opt/api/bin/api"
+        - "Restart=on-failure"
+        - "[Install]"
+        - "WantedBy="
+      answer: 6
+      explanation:
+        en: "`enable` hooks the service into the target named in `WantedBy`. Empty, it is never pulled in at boot. Use `WantedBy=multi-user.target`."
+        pt-BR: "O `enable` pendura o serviço no target de `WantedBy`. Vazio, ele nunca é chamado no boot. Use `WantedBy=multi-user.target`."

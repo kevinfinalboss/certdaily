@@ -1,0 +1,79 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: linux-ssh-keys
+spec:
+  trackRef:
+    name: linux
+  unit: remote
+  order: 2
+  title:
+    en: SSH keys
+    pt-BR: Chaves SSH
+  concepts: [linux-ssh, linux-permissions]
+  exercises:
+    - id: keygen
+      type: command
+      manual: linux-ssh
+      prompt:
+        en: Create a new ed25519 key pair with the comment `ana@laptop`.
+        pt-BR: Crie um par de chaves ed25519 novo com o comentário `ana@laptop`.
+      accept: ["ssh-keygen -t ed25519 -C ana@laptop", "ssh-keygen -t ed25519 -C \"ana@laptop\"", "ssh-keygen -C ana@laptop -t ed25519"]
+      explanation:
+        en: "`-t ed25519` picks a modern, short and fast key type. The comment helps you recognize the key in `authorized_keys`."
+        pt-BR: "O `-t ed25519` escolhe um tipo de chave moderno, curto e rápido. O comentário ajuda a reconhecer a chave no `authorized_keys`."
+    - id: which-key
+      type: choice
+      manual: linux-ssh
+      prompt:
+        en: Which file do you paste into the server's `~/.ssh/authorized_keys`?
+        pt-BR: Qual arquivo você cola no `~/.ssh/authorized_keys` do servidor?
+      options:
+        - en: ~/.ssh/id_ed25519.pub
+        - en: ~/.ssh/id_ed25519
+        - en: ~/.ssh/known_hosts
+        - en: ~/.ssh/config
+      answer: 0
+      explanation:
+        en: "Only the public key (`.pub`) goes to servers. The private key never leaves your machine."
+        pt-BR: "Só a chave pública (`.pub`) vai para os servidores. A chave privada nunca sai da sua máquina."
+    - id: key-perms
+      type: command
+      manual: linux-permissions
+      prompt:
+        en: SSH ignores your key because `~/.ssh/id_ed25519` is readable by others. Fix its permissions.
+        pt-BR: O SSH ignora sua chave porque o `~/.ssh/id_ed25519` pode ser lido por outros. Corrija as permissões.
+      accept: ["chmod 600 ~/.ssh/id_ed25519", "chmod 400 ~/.ssh/id_ed25519", "chmod go-rwx ~/.ssh/id_ed25519", "chmod og-rwx ~/.ssh/id_ed25519"]
+      explanation:
+        en: "A private key must be readable only by you: `600` (or `400`). The `~/.ssh` folder itself should be `700`."
+        pt-BR: "A chave privada precisa ser legível só por você: `600` (ou `400`). A própria pasta `~/.ssh` deve ficar `700`."
+    - id: scp
+      type: build
+      manual: linux-ssh
+      prompt:
+        en: Copy `release.tar.gz` to the `/tmp` folder of the host `prod`.
+        pt-BR: Copie o `release.tar.gz` para a pasta `/tmp` do host `prod`.
+      tokens: ["scp", "release.tar.gz", "prod:/tmp/", "ssh", "cp", "prod/tmp", "-L"]
+      answerTokens: ["scp", "release.tar.gz", "prod:/tmp/"]
+      explanation:
+        en: "`scp source host:path` copies over SSH. `rsync -avz` is better for folders, since it only sends what changed."
+        pt-BR: "`scp origem host:caminho` copia por SSH. Para pastas, o `rsync -avz` é melhor, porque manda só o que mudou."
+    - id: tunnel
+      type: choice
+      manual: linux-ssh
+      prompt:
+        en: "What does `ssh -L 5432:localhost:5432 prod` give you?"
+        pt-BR: "O que o `ssh -L 5432:localhost:5432 prod` te dá?"
+      options:
+        - en: Port 5432 on your machine reaches Postgres on prod, through SSH
+          pt-BR: A porta 5432 da sua máquina chega no Postgres do prod, pelo SSH
+        - en: prod can reach port 5432 on your machine
+          pt-BR: O prod consegue acessar a porta 5432 da sua máquina
+        - en: Postgres becomes public on the internet
+          pt-BR: O Postgres fica público na internet
+        - en: A copy of the database on your machine
+          pt-BR: Uma cópia do banco na sua máquina
+      answer: 0
+      explanation:
+        en: "`-L local:host:port` forwards a local port to an address seen from the server. The database stays private."
+        pt-BR: "`-L local:host:porta` encaminha uma porta local para um endereço visto a partir do servidor. O banco continua privado."

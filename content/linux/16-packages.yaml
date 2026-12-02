@@ -1,0 +1,87 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: linux-packages
+spec:
+  trackRef:
+    name: linux
+  unit: remote
+  order: 1
+  title:
+    en: Installing packages
+    pt-BR: Instalando pacotes
+  concepts: [linux-packages]
+  exercises:
+    - id: apt-update
+      type: command
+      manual: linux-packages
+      prompt:
+        en: On an Ubuntu server, refresh the list of available packages before installing anything.
+        pt-BR: Num servidor Ubuntu, atualize a lista de pacotes disponíveis antes de instalar qualquer coisa.
+      accept: ["sudo apt update", "sudo apt-get update"]
+      explanation:
+        en: "`apt update` downloads the current package lists. It does not install or upgrade anything by itself."
+        pt-BR: "O `apt update` baixa as listas de pacotes atuais. Sozinho, ele não instala nem atualiza nada."
+    - id: apt-install
+      type: command
+      manual: linux-packages
+      prompt:
+        en: Install `nginx` on Ubuntu.
+        pt-BR: Instale o `nginx` no Ubuntu.
+      accept: ["sudo apt install nginx", "sudo apt-get install nginx", "sudo apt install -y nginx", "sudo apt-get install -y nginx"]
+      explanation:
+        en: "`apt install` resolves and installs the dependencies too. `-y` answers yes to the confirmation, useful in scripts."
+        pt-BR: "O `apt install` resolve e instala as dependências também. O `-y` responde sim à confirmação, útil em scripts."
+    - id: which-manager
+      type: choice
+      manual: linux-packages
+      prompt:
+        en: "A Dockerfile starts with `FROM alpine:3.22`. Which command installs `curl` in it?"
+        pt-BR: "Um Dockerfile começa com `FROM alpine:3.22`. Qual comando instala o `curl` nele?"
+      options:
+        - en: apk add --no-cache curl
+        - en: apt install curl
+        - en: dnf install curl
+        - en: brew install curl
+      answer: 0
+      explanation:
+        en: "Alpine uses `apk`. `--no-cache` avoids keeping the package index in the image."
+        pt-BR: "O Alpine usa o `apk`. O `--no-cache` evita guardar o índice de pacotes na imagem."
+    - id: remove-purge
+      type: choice
+      manual: linux-packages
+      prompt:
+        en: What is the difference between `apt remove nginx` and `apt purge nginx`?
+        pt-BR: Qual a diferença entre `apt remove nginx` e `apt purge nginx`?
+      options:
+        - en: purge also deletes the configuration files
+          pt-BR: O purge também apaga os arquivos de configuração
+        - en: remove also deletes the configuration files
+          pt-BR: O remove também apaga os arquivos de configuração
+        - en: purge only stops the service
+          pt-BR: O purge só para o serviço
+        - en: There is no difference
+          pt-BR: Não há diferença
+      answer: 0
+      explanation:
+        en: "`remove` keeps files in `/etc` so a reinstall finds your settings. `purge` removes those too."
+        pt-BR: "O `remove` mantém os arquivos em `/etc` para uma reinstalação achar suas configurações. O `purge` apaga esses também."
+    - id: curl-bash
+      type: choice
+      manual: linux-packages
+      prompt:
+        en: "A blog says to install a tool with `curl https://get.example.sh | sudo bash`. What is the risk?"
+        pt-BR: "Um blog manda instalar uma ferramenta com `curl https://get.example.sh | sudo bash`. Qual é o risco?"
+      options:
+        - en: You run code you have not read, as root
+          pt-BR: Você roda código que não leu, como root
+        - en: curl cannot download scripts
+          pt-BR: O curl não consegue baixar scripts
+        - en: bash cannot read from a pipe
+          pt-BR: O bash não consegue ler de um pipe
+        - en: None, HTTPS makes it safe
+          pt-BR: Nenhum, o HTTPS deixa seguro
+      answer: 0
+      explanation:
+        en: "HTTPS only proves where the script came from, not what it does. Prefer the package manager, or download, read and then run."
+        pt-BR: "O HTTPS só prova de onde o script veio, não o que ele faz. Prefira o gerenciador de pacotes, ou baixe, leia e depois rode."

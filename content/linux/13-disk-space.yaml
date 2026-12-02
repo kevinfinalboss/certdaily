@@ -1,0 +1,78 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: linux-disk-space
+spec:
+  trackRef:
+    name: linux
+  unit: storage
+  order: 1
+  title:
+    en: Disk space
+    pt-BR: Espaço em disco
+  concepts: [linux-disks, linux-find]
+  exercises:
+    - id: df
+      type: command
+      manual: linux-disks
+      prompt:
+        en: The database stopped with `No space left on device`. See how full each mounted filesystem is, in human readable sizes.
+        pt-BR: O banco parou com `No space left on device`. Veja o quanto cada sistema de arquivos montado está cheio, em tamanhos legíveis.
+      accept: ["df -h", "df -H", "df -hT", "df -Th"]
+      explanation:
+        en: "`df` reports per filesystem: size, used, available and where it is mounted. `-h` uses K, M and G."
+        pt-BR: "O `df` mostra por sistema de arquivos: tamanho, usado, livre e onde está montado. O `-h` usa K, M e G."
+    - id: du
+      type: command
+      manual: linux-disks
+      prompt:
+        en: "`/var` is full. Show the total size of each folder directly inside `/var`."
+        pt-BR: "O `/var` encheu. Mostre o tamanho total de cada pasta direto dentro de `/var`."
+      accept: ["du -sh /var/*", "sudo du -sh /var/*", "du -h --max-depth=1 /var", "du -h -d 1 /var", "du -hd1 /var", "sudo du -h -d 1 /var"]
+      explanation:
+        en: "`du -s` summarizes each argument and `-h` makes sizes readable. Add `| sort -rh` to put the biggest first."
+        pt-BR: "O `du -s` resume cada argumento e o `-h` deixa os tamanhos legíveis. Acrescente `| sort -rh` para o maior vir primeiro."
+    - id: open-deleted
+      type: choice
+      manual: linux-disks
+      prompt:
+        en: You deleted a 20 GB log, but `df` still shows the disk full. What happened?
+        pt-BR: Você apagou um log de 20 GB, mas o `df` continua mostrando o disco cheio. O que aconteceu?
+      options:
+        - en: A process still has the file open, so the space is not freed yet
+          pt-BR: Um processo ainda está com o arquivo aberto, então o espaço ainda não foi liberado
+        - en: df only updates after a reboot
+          pt-BR: O df só atualiza depois de um reboot
+        - en: rm moves files to a hidden trash
+          pt-BR: O rm move arquivos para uma lixeira oculta
+        - en: Logs cannot be deleted
+          pt-BR: Logs não podem ser apagados
+      answer: 0
+      explanation:
+        en: "The data stays until the last process closes the file. Restart that process, and next time use `truncate -s 0 file.log` instead of `rm`."
+        pt-BR: "Os dados ficam até o último processo fechar o arquivo. Reinicie esse processo e, da próxima vez, use `truncate -s 0 arquivo.log` em vez de `rm`."
+    - id: truncate
+      type: command
+      manual: linux-disks
+      prompt:
+        en: Empty `app.log` without deleting it, so the app can keep writing to it.
+        pt-BR: Esvazie o `app.log` sem apagar, para o app continuar escrevendo nele.
+      accept: ["truncate -s 0 app.log", "> app.log", ": > app.log", "truncate --size 0 app.log", "truncate -s0 app.log"]
+      explanation:
+        en: "`truncate -s 0` sets the size to zero and keeps the same file, so the open handle keeps working and the space is freed."
+        pt-BR: "`truncate -s 0` zera o tamanho e mantém o mesmo arquivo, então o processo continua escrevendo e o espaço é liberado."
+    - id: fstab
+      type: choice
+      manual: linux-disks
+      prompt:
+        en: You added a new disk to `/etc/fstab`. What should you run before rebooting?
+        pt-BR: Você adicionou um disco novo no `/etc/fstab`. O que deve rodar antes de reiniciar?
+      options:
+        - en: sudo mount -a
+        - en: sudo fdisk -l
+        - en: df -h
+        - en: sudo umount -a
+      answer: 0
+      explanation:
+        en: "`mount -a` mounts everything in fstab now. If a line is wrong you see the error while you can still fix it, not at boot."
+        pt-BR: "O `mount -a` monta agora tudo o que está no fstab. Se uma linha estiver errada, você vê o erro enquanto ainda dá para corrigir, e não no boot."

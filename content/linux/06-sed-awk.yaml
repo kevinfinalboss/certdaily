@@ -1,0 +1,90 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: linux-sed-awk
+spec:
+  trackRef:
+    name: linux
+  unit: text
+  order: 3
+  title:
+    en: sed and awk
+    pt-BR: sed e awk
+  concepts: [linux-text-tools]
+  exercises:
+    - id: sed-replace
+      type: command
+      manual: linux-text-tools
+      prompt:
+        en: In `app.conf`, change every `localhost` to `db.internal`, editing the file itself.
+        pt-BR: No `app.conf`, troque todo `localhost` por `db.internal`, editando o próprio arquivo.
+      accept:
+        - sed -i 's/localhost/db.internal/g' app.conf
+        - sed -i "s/localhost/db.internal/g" app.conf
+        - sed -i -e 's/localhost/db.internal/g' app.conf
+      explanation:
+        en: "`s/old/new/g` replaces every match on each line, and `-i` writes the result back into the file. Run it without `-i` first to preview."
+        pt-BR: "`s/velho/novo/g` troca todas as ocorrências de cada linha, e o `-i` grava o resultado no próprio arquivo. Rode sem o `-i` antes para conferir."
+    - id: sed-g
+      type: choice
+      manual: linux-text-tools
+      prompt:
+        en: What does this print?
+        pt-BR: O que isto imprime?
+      code: echo "a-b-c" | sed 's/-/+/'
+      options:
+        - en: a+b-c
+        - en: a+b+c
+        - en: a-b-c
+        - en: +a-b-c
+      answer: 0
+      explanation:
+        en: "Without the `g` flag, `sed` replaces only the first match on each line."
+        pt-BR: "Sem a flag `g`, o `sed` troca só a primeira ocorrência de cada linha."
+    - id: awk-column
+      type: command
+      manual: linux-text-tools
+      prompt:
+        en: Print only the first column of `access.log`.
+        pt-BR: Imprima só a primeira coluna do `access.log`.
+      accept:
+        - awk '{print $1}' access.log
+        - awk '{ print $1 }' access.log
+        - cut -d' ' -f1 access.log
+        - "cut -d ' ' -f1 access.log"
+        - "cut -d ' ' -f 1 access.log"
+      explanation:
+        en: "`awk` splits each line on spaces into `$1`, `$2` and so on. `cut -d' ' -f1` does the same for a single separator."
+        pt-BR: "O `awk` separa cada linha nos espaços em `$1`, `$2` e assim por diante. `cut -d' ' -f1` faz o mesmo com um separador só."
+    - id: awk-sum
+      type: fill
+      manual: linux-text-tools
+      prompt:
+        en: "`sales.csv` has the amount in the third column. Print the total."
+        pt-BR: "O `sales.csv` tem o valor na terceira coluna. Imprima o total."
+      before: "awk -F',' '{sum += $3}"
+      after: "' sales.csv"
+      options:
+        - en: "END {print sum}"
+        - en: "{print sum}"
+        - en: "BEGIN {print sum}"
+        - en: "print $3"
+      answer: 0
+      explanation:
+        en: "The main block runs for every line and `END` runs once after the last one. `BEGIN` would print before reading anything."
+        pt-BR: "O bloco principal roda para cada linha e o `END` uma vez depois da última. O `BEGIN` imprimiria antes de ler qualquer coisa."
+    - id: delete-comments
+      type: choice
+      manual: linux-text-tools
+      prompt:
+        en: Which command prints `app.conf` without its comment lines (the ones starting with `#`)?
+        pt-BR: Qual comando imprime o `app.conf` sem as linhas de comentário (as que começam com `#`)?
+      options:
+        - en: sed '/^#/d' app.conf
+        - en: sed 's/#//' app.conf
+        - en: grep '#' app.conf
+        - en: sed -n '/^#/p' app.conf
+      answer: 0
+      explanation:
+        en: "`/^#/d` deletes lines that start with `#`. `grep -v '^#' app.conf` gives the same result."
+        pt-BR: "`/^#/d` apaga as linhas que começam com `#`. `grep -v '^#' app.conf` dá o mesmo resultado."

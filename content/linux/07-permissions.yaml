@@ -1,0 +1,102 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: linux-chmod
+spec:
+  trackRef:
+    name: linux
+  unit: permissions
+  order: 1
+  title:
+    en: Permissions
+    pt-BR: Permissões
+  concepts: [linux-permissions]
+  exercises:
+    - id: read-mode
+      type: choice
+      manual: linux-permissions
+      prompt:
+        en: "Who can change this file?"
+        pt-BR: "Quem pode alterar este arquivo?"
+      code: "-rw-r--r--  1 deploy web  812 Mar 3 10:00 app.conf"
+      options:
+        - en: Only deploy, the owner
+          pt-BR: Só o deploy, o dono
+        - en: deploy and the web group
+          pt-BR: O deploy e o grupo web
+        - en: Everyone
+          pt-BR: Todo mundo
+        - en: Nobody, it is read only
+          pt-BR: Ninguém, é só leitura
+      answer: 0
+      explanation:
+        en: "`rw-` is the owner (read and write), `r--` the group and `r--` everyone else: they can only read."
+        pt-BR: "`rw-` é o dono (ler e escrever), `r--` o grupo e `r--` todo o resto: eles só podem ler."
+    - id: make-executable
+      type: command
+      manual: linux-permissions
+      prompt:
+        en: "`./deploy.sh` fails with `Permission denied`. Make the script executable."
+        pt-BR: "`./deploy.sh` falha com `Permission denied`. Torne o script executável."
+      accept:
+        - chmod +x deploy.sh
+        - chmod u+x deploy.sh
+        - chmod a+x deploy.sh
+        - chmod 755 deploy.sh
+        - chmod 700 deploy.sh
+      explanation:
+        en: "A file needs the `x` bit to run as a program. `chmod +x` adds it; `bash deploy.sh` would also work without it."
+        pt-BR: "Um arquivo precisa do bit `x` para rodar como programa. `chmod +x` adiciona; `bash deploy.sh` também funcionaria sem ele."
+    - id: octal-600
+      type: fill
+      manual: linux-permissions
+      prompt:
+        en: Let only the owner read and write `secrets.env`, and nobody else anything.
+        pt-BR: Deixe só o dono ler e escrever o `secrets.env`, e ninguém mais fazer nada.
+      before: chmod
+      after: secrets.env
+      options:
+        - en: "600"
+        - en: "644"
+        - en: "777"
+        - en: "400"
+      answer: 0
+      explanation:
+        en: "`6 = 4 + 2` is read and write for the owner, and `0` for group and others. `400` would be read only, even for the owner."
+        pt-BR: "`6 = 4 + 2` é ler e escrever para o dono, e `0` para grupo e outros. `400` seria só leitura, até para o dono."
+    - id: dir-x
+      type: choice
+      manual: linux-permissions
+      prompt:
+        en: "A folder has mode `r--r--r--`. What happens with `cd` into it?"
+        pt-BR: "Uma pasta tem o modo `r--r--r--`. O que acontece com `cd` nela?"
+      options:
+        - en: Permission denied; entering a folder needs x
+          pt-BR: Permission denied; entrar numa pasta exige x
+        - en: It works; r is enough
+          pt-BR: Funciona; r basta
+        - en: It works only for root
+          pt-BR: Só funciona para o root
+        - en: The folder becomes empty
+          pt-BR: A pasta fica vazia
+      answer: 0
+      explanation:
+        en: "On a folder, `r` lists names and `x` lets you enter it and reach the files inside. Folders usually need both."
+        pt-BR: "Numa pasta, o `r` lista os nomes e o `x` deixa entrar e acessar os arquivos dentro. Pastas costumam precisar dos dois."
+    - id: chmod-777
+      type: bug
+      manual: linux-permissions
+      prompt:
+        en: The upload folder works, but a security review flagged this setup script. Tap the line that opens a hole.
+        pt-BR: A pasta de upload funciona, mas uma revisão de segurança apontou este script. Toque na linha que abre uma brecha.
+      file: setup-uploads.sh
+      lines:
+        - "#!/usr/bin/env bash"
+        - "set -euo pipefail"
+        - "mkdir -p /srv/app/uploads"
+        - "chown www-data:www-data /srv/app/uploads"
+        - "chmod -R 777 /srv/app/uploads"
+      answer: 4
+      explanation:
+        en: "`777` lets any user on the machine change or replace the uploads. The owner already is `www-data`; `750` or `770` is enough."
+        pt-BR: "`777` deixa qualquer usuário da máquina mudar ou trocar os uploads. O dono já é o `www-data`; `750` ou `770` bastam."

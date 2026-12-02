@@ -1,0 +1,100 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: linux-files
+spec:
+  trackRef:
+    name: linux
+  unit: shell
+  order: 2
+  title:
+    en: Files and folders
+    pt-BR: Arquivos e pastas
+  concepts: [linux-filesystem, linux-shell]
+  exercises:
+    - id: mkdir-p
+      type: command
+      manual: linux-filesystem
+      prompt:
+        en: Create the folder `releases/2026/12`, including the folders above it that do not exist yet.
+        pt-BR: Crie a pasta `releases/2026/12`, incluindo as pastas acima dela que ainda não existem.
+      accept: ["mkdir -p releases/2026/12", "mkdir -p releases/2026/12/"]
+      explanation:
+        en: "`-p` creates every missing parent and does not complain if the folder already exists."
+        pt-BR: "`-p` cria todos os pais que faltam e não reclama se a pasta já existe."
+    - id: copy-folder
+      type: build
+      manual: linux-filesystem
+      prompt:
+        en: Copy the folder `config` and everything in it to `config-backup`.
+        pt-BR: Copie a pasta `config` e tudo o que tem dentro para `config-backup`.
+      tokens: ["cp", "-r", "config", "config-backup", "mv", "-f", "rm"]
+      answerTokens: ["cp", "-r", "config", "config-backup"]
+      explanation:
+        en: "Without `-r` (recursive), `cp` refuses to copy a folder."
+        pt-BR: "Sem o `-r` (recursivo), o `cp` se recusa a copiar uma pasta."
+    - id: rename
+      type: command
+      manual: linux-filesystem
+      prompt:
+        en: Rename `report.txt` to `report-old.txt`.
+        pt-BR: Renomeie `report.txt` para `report-old.txt`.
+      accept: ["mv report.txt report-old.txt"]
+      explanation:
+        en: "Linux has no rename command for this: `mv` moves a file to a new name in the same folder."
+        pt-BR: "O Linux não tem um comando de renomear para isso: o `mv` move o arquivo para um nome novo na mesma pasta."
+    - id: rm-danger
+      type: choice
+      manual: linux-filesystem
+      prompt:
+        en: "You want to delete only the `.tmp` files in this folder. What is the safest first step?"
+        pt-BR: "Você quer apagar só os arquivos `.tmp` desta pasta. Qual é o primeiro passo mais seguro?"
+      options:
+        - en: Run ls *.tmp and read the list
+          pt-BR: Rodar ls *.tmp e ler a lista
+        - en: Run rm -rf *.tmp
+          pt-BR: Rodar rm -rf *.tmp
+        - en: Move them to the trash
+          pt-BR: Mover para a lixeira
+        - en: Run rm -r .
+          pt-BR: Rodar rm -r .
+      answer: 0
+      explanation:
+        en: "The shell expands `*.tmp` the same way for `ls` and `rm`. Read the list first; there is no trash can on a server."
+        pt-BR: "O shell expande `*.tmp` do mesmo jeito para o `ls` e para o `rm`. Leia a lista antes; servidor não tem lixeira."
+    - id: glob
+      type: choice
+      manual: linux-filesystem
+      prompt:
+        en: "Which files does `ls app-?.log` list?"
+        pt-BR: "Quais arquivos o `ls app-?.log` lista?"
+      options:
+        - en: app-1.log and app-2.log, not app-10.log
+          pt-BR: app-1.log e app-2.log, não o app-10.log
+        - en: app-1.log, app-2.log and app-10.log
+          pt-BR: app-1.log, app-2.log e app-10.log
+        - en: Only a file literally named app-?.log
+          pt-BR: Só um arquivo chamado literalmente app-?.log
+        - en: Every .log file
+          pt-BR: Todo arquivo .log
+      answer: 0
+      explanation:
+        en: "`?` matches exactly one character, so `10` does not fit. `*` would match any number of characters."
+        pt-BR: "`?` casa com exatamente um caractere, então `10` não cabe. O `*` casaria com qualquer quantidade."
+    - id: quotes
+      type: bug
+      manual: linux-shell
+      prompt:
+        en: This script should create one file named `monthly report.txt`, but it creates two files. Tap the broken line.
+        pt-BR: Este script deveria criar um arquivo chamado `monthly report.txt`, mas cria dois. Toque na linha com problema.
+      file: make-report.sh
+      lines:
+        - "#!/usr/bin/env bash"
+        - "mkdir -p reports"
+        - "cd reports"
+        - "touch monthly report.txt"
+        - "ls -l"
+      answer: 3
+      explanation:
+        en: "The shell splits on spaces, so `touch` gets two names. Quote it: `touch \"monthly report.txt\"`."
+        pt-BR: "O shell separa nos espaços, então o `touch` recebe dois nomes. Use aspas: `touch \"monthly report.txt\"`."

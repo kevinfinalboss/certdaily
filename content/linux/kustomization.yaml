@@ -3,3 +3,20 @@ kind: Kustomization
 resources:
   - track.yaml
   - concepts
+  - 01-navigation.yaml
+  - 02-files.yaml
+  - 03-finding.yaml
+  - 04-reading-logs.yaml
+  - 05-pipes.yaml
+  - 06-sed-awk.yaml
+  - 07-permissions.yaml
+  - 08-users.yaml
+  - 09-processes.yaml
+  - 10-services.yaml
+  - 11-network-basics.yaml
+  - 12-dns-http.yaml
+  - 13-disk-space.yaml
+  - 14-script-basics.yaml
+  - 15-script-logic.yaml
+  - 16-packages.yaml
+  - 17-ssh.yaml

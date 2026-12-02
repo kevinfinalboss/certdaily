@@ -1,0 +1,89 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: linux-processes-signals
+spec:
+  trackRef:
+    name: linux
+  unit: processes
+  order: 1
+  title:
+    en: Processes and signals
+    pt-BR: Processos e sinais
+  concepts: [linux-processes]
+  exercises:
+    - id: pgrep
+      type: command
+      manual: linux-processes
+      prompt:
+        en: Find the PIDs and full command lines of every process whose name matches `nginx`.
+        pt-BR: Ache os PIDs e as linhas de comando completas de todo processo cujo nome bate com `nginx`.
+      accept: ["pgrep -a nginx", "pgrep -af nginx", "pgrep -fa nginx"]
+      explanation:
+        en: "`pgrep -a` lists matching processes with their command lines and, unlike `ps aux | grep`, never matches itself."
+        pt-BR: "`pgrep -a` lista os processos que batem com as linhas de comando e, ao contrário do `ps aux | grep`, nunca acha a si mesmo."
+    - id: term-first
+      type: command
+      manual: linux-processes
+      prompt:
+        en: The worker with PID `4242` must stop. Ask it nicely, giving it a chance to clean up.
+        pt-BR: O worker com PID `4242` precisa parar. Peça com educação, dando a chance de ele arrumar a casa.
+      accept: ["kill 4242", "kill -15 4242", "kill -TERM 4242", "kill -SIGTERM 4242", "kill -s TERM 4242"]
+      explanation:
+        en: "`kill` sends `SIGTERM` by default, which the program can catch to finish its work. Keep `kill -9` for when it ignores you."
+        pt-BR: "O `kill` manda `SIGTERM` por padrão, que o programa pode tratar para terminar o trabalho. Guarde o `kill -9` para quando ele ignorar você."
+    - id: sigkill
+      type: choice
+      manual: linux-processes
+      prompt:
+        en: Why is `kill -9` a last resort?
+        pt-BR: Por que o `kill -9` é o último recurso?
+      options:
+        - en: The process cannot catch it, so it cannot flush data or release locks
+          pt-BR: O processo não consegue tratar, então não grava dados pendentes nem solta travas
+        - en: It also kills the parent process
+          pt-BR: Ele mata também o processo pai
+        - en: It needs a reboot afterwards
+          pt-BR: Exige um reboot depois
+        - en: It only works for root
+          pt-BR: Só funciona para o root
+      answer: 0
+      explanation:
+        en: "`SIGKILL` ends the process at once. Half-written files, stale lock files and open transactions are left behind."
+        pt-BR: "O `SIGKILL` encerra o processo na hora. Arquivos pela metade, arquivos de trava e transações abertas ficam para trás."
+    - id: background
+      type: fill
+      manual: linux-processes
+      prompt:
+        en: Start `./export.sh` so it keeps running after you close the SSH session.
+        pt-BR: Inicie o `./export.sh` de um jeito que ele continue rodando depois que você fechar a sessão SSH.
+      before: ""
+      after: "./export.sh > export.log 2>&1 &"
+      options:
+        - en: nohup
+        - en: nice
+        - en: sudo
+        - en: time
+      answer: 0
+      explanation:
+        en: "`nohup` ignores the hang-up signal sent when the session closes, and the final `&` puts it in the background. For services, prefer systemd."
+        pt-BR: "O `nohup` ignora o sinal de desligamento enviado quando a sessão fecha, e o `&` final coloca em segundo plano. Para serviços, prefira o systemd."
+    - id: load
+      type: choice
+      manual: linux-processes
+      prompt:
+        en: "`top` shows `load average: 8.10, 7.95, 7.80` on a 4-core server. What does that tell you?"
+        pt-BR: "O `top` mostra `load average: 8.10, 7.95, 7.80` num servidor de 4 núcleos. O que isso diz?"
+      options:
+        - en: About twice as much work as the cores can run, for the last 15 minutes
+          pt-BR: Cerca do dobro do trabalho que os núcleos dão conta, nos últimos 15 minutos
+        - en: The server uses 8% of its CPU
+          pt-BR: O servidor usa 8% da CPU
+        - en: Eight processes are running in total
+          pt-BR: Oito processos estão rodando no total
+        - en: The disk is 8 times slower than normal
+          pt-BR: O disco está 8 vezes mais lento que o normal
+      answer: 0
+      explanation:
+        en: "Load is the average number of processes wanting to run. Compare it with the number of cores: 8 on 4 cores means they queue up."
+        pt-BR: "A carga é a média de processos querendo rodar. Compare com o número de núcleos: 8 em 4 núcleos quer dizer fila."

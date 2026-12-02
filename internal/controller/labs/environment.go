@@ -30,11 +30,13 @@ const (
 	TerminalRole  = "certdaily-lab-terminal"
 	// RBACRole lets learners and setup write Roles and RoleBindings in the lab
 	// namespace; RBACViewRole lets the checker read them.
-	RBACRole       = "certdaily-lab-rbac"
-	RBACViewRole   = "certdaily-lab-rbac-view"
-	previewRoute   = "preview"
-	labNetPolicy   = "lab-isolation"
-	labPeersPolicy = "lab-namespace-peers"
+	RBACRole     = "certdaily-lab-rbac"
+	RBACViewRole = "certdaily-lab-rbac-view"
+	previewRoute = "preview"
+	// ciliumToEndpoints is the CiliumNetworkPolicy field that selects peer pods.
+	ciliumToEndpoints = "toEndpoints"
+	labNetPolicy      = "lab-isolation"
+	labPeersPolicy    = "lab-namespace-peers"
 	// LabelDefaultDeny on a lab pod stops its namespace from reaching it unless a
 	// NetworkPolicy allows the traffic.
 	LabelDefaultDeny = "certdaily.io/default-deny"
@@ -197,7 +199,7 @@ func (r *LabSessionReconciler) ciliumPolicies(ns string, labels map[string]strin
 	// to allows egress to the pods matching labels, on one port.
 	to := func(labels map[string]any, port, protocol string) map[string]any {
 		return map[string]any{
-			"toEndpoints": []any{map[string]any{"matchLabels": labels}},
+			ciliumToEndpoints: []any{map[string]any{"matchLabels": labels}},
 			"toPorts": []any{map[string]any{"ports": []any{
 				map[string]any{"port": port, "protocol": protocol},
 			}}},
@@ -209,7 +211,7 @@ func (r *LabSessionReconciler) ciliumPolicies(ns string, labels map[string]strin
 		for i, e := range exprs {
 			list[i] = e
 		}
-		return map[string]any{"toEndpoints": []any{map[string]any{"matchExpressions": list}}}
+		return map[string]any{ciliumToEndpoints: []any{map[string]any{"matchExpressions": list}}}
 	}
 	expr := func(key, op string, values ...string) map[string]any {
 		e := map[string]any{"key": key, "operator": op}
@@ -243,7 +245,7 @@ func (r *LabSessionReconciler) ciliumPolicies(ns string, labels map[string]strin
 		},
 		"ingressDeny": []any{map[string]any{"fromEntities": []any{"world"}}},
 		"egress": []any{
-			map[string]any{"toEndpoints": []any{map[string]any{}}},
+			map[string]any{ciliumToEndpoints: []any{map[string]any{}}},
 			map[string]any{"toEntities": []any{"kube-apiserver"}},
 			// The Gateway's proxy, so learners can curl the routes they write. Envoy
 			// Gateway listens on the port plus 10000 inside the proxy pod.
@@ -298,7 +300,9 @@ func (r *LabSessionReconciler) previewRoute(session *labsv1alpha1.LabSession, p 
 // live: LAB_HOST is the hostname a learner's HTTPRoute may claim, and
 // GATEWAY_URL reaches the Gateway that serves it.
 func (r *LabSessionReconciler) labEnv(session *labsv1alpha1.LabSession) []corev1.EnvVar {
-	var env []corev1.EnvVar
+	// LAB_TOOLBOX_IMAGE lets setup scripts run pods with kubectl and a shell, such
+	// as an app that calls the API with its own ServiceAccount.
+	env := []corev1.EnvVar{{Name: "LAB_TOOLBOX_IMAGE", Value: r.Config.Image}}
 	if r.Config.PreviewDomain != "" {
 		env = append(env, corev1.EnvVar{Name: "LAB_HOST", Value: r.previewHost(session)})
 	}

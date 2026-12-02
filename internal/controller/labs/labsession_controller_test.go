@@ -155,6 +155,7 @@ var _ = Describe("LabSession Controller", func() {
 		Expect(pod.Spec.ServiceAccountName).To(Equal(LearnerSA))
 		Expect(*pod.Spec.Containers[0].SecurityContext.RunAsNonRoot).To(BeTrue())
 		Expect(pod.Spec.Containers[0].Env).To(ContainElement(corev1.EnvVar{Name: "GATEWAY_URL", Value: "http://gateway.test"}))
+		Expect(pod.Spec.Containers[0].Env).To(ContainElement(corev1.EnvVar{Name: "LAB_TOOLBOX_IMAGE", Value: "certdaily/lab-toolbox:test"}))
 
 		var setup batchv1.Job
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: labsNS, Name: "setup-" + session.Name}, &setup)).To(Succeed())

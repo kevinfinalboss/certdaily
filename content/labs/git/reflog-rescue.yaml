@@ -1,0 +1,82 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: git-reflog-rescue
+spec:
+  title:
+    en: Bring back lost commits
+    pt-BR: Traga de volta commits perdidos
+  summary:
+    en: A deleted branch and a hard reset took two days of work. The reflog still knows where it is.
+    pt-BR: Um branch apagado e um reset --hard levaram dois dias de trabalho. O reflog ainda sabe onde está.
+  track: git
+  unit: rescue
+  concepts: [git-reflog, git-undo]
+  durationMinutes: 20
+  xp: 60
+  instructions:
+    en: |-
+      A rough afternoon in `~/billing`:
+
+      - The branch `feat/invoices`, with three unmerged commits, was deleted with `git branch -D`.
+      - Then `git reset --hard HEAD~1` on `main` threw away the commit `Add VAT rounding`.
+
+      Nothing was pushed anywhere, so `git log` cannot help. Recover both:
+
+      1. `feat/invoices` exists again and points to its last commit, `Add invoice PDF export`.
+      2. `main` has `Add VAT rounding` back as its last commit.
+
+      Start with `git reflog`. Then press Check.
+    pt-BR: |-
+      Uma tarde difícil no `~/billing`:
+
+      - O branch `feat/invoices`, com três commits sem merge, foi apagado com `git branch -D`.
+      - Depois, um `git reset --hard HEAD~1` no `main` jogou fora o commit `Add VAT rounding`.
+
+      Nada foi enviado para lugar nenhum, então o `git log` não ajuda. Recupere os dois:
+
+      1. O `feat/invoices` existe de novo e aponta para o último commit dele, `Add invoice PDF export`.
+      2. O `main` tem de volta o `Add VAT rounding` como último commit.
+
+      Comece pelo `git reflog`. Depois clique em Verificar.
+  setup: |-
+    ws <<'SH'
+    git init -q billing && cd billing
+    printf 'def total(items):\n    return sum(items)\n' > billing.py
+    git add . && git commit -qm "Add billing totals"
+    git switch -qc feat/invoices
+    printf 'class Invoice:\n    pass\n' > invoice.py
+    git add . && git commit -qm "Add invoice model"
+    printf 'def number(seq):\n    return f"INV-{seq:06d}"\n' >> invoice.py
+    git commit -qam "Add invoice numbering"
+    printf 'def to_pdf(invoice):\n    ...\n' > pdf.py
+    git add . && git commit -qm "Add invoice PDF export"
+    git switch -q main
+    git branch -qD feat/invoices
+    printf 'def vat(amount):\n    return round(amount * 0.23, 2)\n' >> billing.py
+    git commit -qam "Add VAT rounding"
+    git reset -q --hard HEAD~1
+    SH
+  checks:
+    - id: branch
+      title:
+        en: feat/invoices points to "Add invoice PDF export"
+        pt-BR: o feat/invoices aponta para "Add invoice PDF export"
+      script: |-
+        ws 'git -C billing rev-parse -q --verify feat/invoices >/dev/null &&
+            [ "$(git -C billing log -1 --format=%s feat/invoices)" = "Add invoice PDF export" ] &&
+            [ "$(git -C billing rev-list --count main..feat/invoices)" -ge 3 ]'
+    - id: main
+      title:
+        en: main ends with "Add VAT rounding"
+        pt-BR: o main termina com "Add VAT rounding"
+      script: |-
+        ws '[ "$(git -C billing log -1 --format=%s main)" = "Add VAT rounding" ] &&
+            git -C billing show main:billing.py | grep -q "def vat"'
+  solution: |-
+    cd ~/billing
+    git switch -q main
+    pdf=$(git log -g --format='%H %s' HEAD | grep -m1 ' Add invoice PDF export$' | cut -d' ' -f1)
+    vat=$(git log -g --format='%H %s' HEAD | grep -m1 ' Add VAT rounding$' | cut -d' ' -f1)
+    git branch feat/invoices "$pdf"
+    git reset -q --hard "$vat"

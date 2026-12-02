@@ -1,0 +1,77 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: git-first-repo
+spec:
+  title:
+    en: Put a project under Git
+    pt-BR: Coloque um projeto no Git
+  summary:
+    en: Start a repository, ignore what does not belong in it and make a clean first commit.
+    pt-BR: Crie um repositório, ignore o que não deve entrar e faça um primeiro commit limpo.
+  track: git
+  unit: basics
+  concepts: [git-basics, git-ignore]
+  durationMinutes: 15
+  xp: 40
+  instructions:
+    en: |-
+      `~/notes-app` is a small Node app that was never versioned. It has code, but also installed dependencies, a log file and a `.env` with a real password.
+
+      1. Turn `~/notes-app` into a Git repository.
+      2. Create a `.gitignore` so that `node_modules/`, `.env` and every `*.log` file stay **out** of the repository.
+      3. Commit everything else, `.gitignore` included, with a message of your choice.
+      4. Leave nothing uncommitted: `git status` should say `nothing to commit, working tree clean`.
+
+      Keep `.env` on disk: the app needs it. Use `git status` before committing to see what would go in. Then press Check.
+    pt-BR: |-
+      O `~/notes-app` é um app Node pequeno que nunca foi versionado. Ele tem código, mas também as dependências instaladas, um arquivo de log e um `.env` com uma senha de verdade.
+
+      1. Transforme o `~/notes-app` num repositório Git.
+      2. Crie um `.gitignore` para que `node_modules/`, `.env` e todo arquivo `*.log` fiquem **fora** do repositório.
+      3. Commite todo o resto, inclusive o `.gitignore`, com a mensagem que quiser.
+      4. Não deixe nada sem commit: o `git status` deve dizer `nothing to commit, working tree clean`.
+
+      Mantenha o `.env` no disco: o app precisa dele. Use o `git status` antes de commitar para ver o que entraria. Depois clique em Verificar.
+  setup: |-
+    ws <<'SH'
+    mkdir -p notes-app/src notes-app/node_modules/left-pad
+    cd notes-app
+    printf '{\n  "name": "notes-app",\n  "version": "0.1.0",\n  "main": "src/index.js"\n}\n' > package.json
+    printf 'const express = require("express");\nconsole.log("notes on :3000");\n' > src/index.js
+    printf 'module.exports = (s, n) => s.padStart(n);\n' > node_modules/left-pad/index.js
+    printf 'DB_PASSWORD=hunter2\n' > .env
+    printf '2026-12-01 12:00:01 started\n' > debug.log
+    printf '# Notes app\n\nRun with `npm start`.\n' > README.md
+    SH
+  checks:
+    - id: committed
+      title:
+        en: ~/notes-app is a repository with a commit
+        pt-BR: o ~/notes-app é um repositório com um commit
+      script: ws 'git -C notes-app rev-parse --verify -q HEAD'
+    - id: code
+      title:
+        en: the code, README and .gitignore are committed
+        pt-BR: o código, o README e o .gitignore estão commitados
+      script: |-
+        ws 'files=$(git -C notes-app ls-tree -r --name-only HEAD) &&
+            for f in package.json src/index.js README.md .gitignore; do grep -qx "$f" <<<"$files" || { echo "missing: $f"; exit 1; }; done'
+    - id: nothing-unwanted
+      title:
+        en: node_modules, .env and logs were never committed
+        pt-BR: node_modules, .env e logs nunca foram commitados
+      script: |-
+        ws 'bad=$(git -C notes-app log --all --format= --name-only | grep -E "^node_modules/|(^|/)\.env$|\.log$" | sort -u);
+            [ -z "$bad" ] || { echo "$bad"; exit 1; }'
+    - id: clean
+      title:
+        en: the working tree is clean and .env is still on disk
+        pt-BR: a área de trabalho está limpa e o .env continua no disco
+      script: ws 'test -f notes-app/.env && out=$(git -C notes-app status --porcelain) && { [ -z "$out" ] || { echo "$out"; exit 1; }; }'
+  solution: |-
+    cd ~/notes-app
+    git init -q
+    printf 'node_modules/\n.env\n*.log\n' > .gitignore
+    git add .
+    git commit -qm "Initial commit"

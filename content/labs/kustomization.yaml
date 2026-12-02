@@ -5,3 +5,4 @@ resources:
   - crashloop.yaml
   - fix-service.yaml
   - linux
+  - git

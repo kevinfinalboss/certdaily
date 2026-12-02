@@ -1,0 +1,77 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: git-bisect-hunt
+spec:
+  title:
+    en: Which commit broke it?
+    pt-BR: Qual commit quebrou?
+  summary:
+    en: Forty commits since the last good release and one of them broke the math. Find it with git bisect.
+    pt-BR: Quarenta commits desde a última release boa e um deles quebrou a conta. Ache com git bisect.
+  track: git
+  unit: rescue
+  concepts: [git-bisect, git-history]
+  durationMinutes: 20
+  xp: 60
+  instructions:
+    en: |-
+      `~/calc` has a tiny calculator, `./calc.sh 10 25`, and a test, `./test.sh`, that exits 0 when the math is right. It passed at tag `v1.0.0`. On `main` it fails, and there are about 40 commits in between.
+
+      1. Use `git bisect` to find the **first** commit where `./test.sh` fails. `git bisect run ./test.sh` can do the steps for you.
+      2. Write that commit's hash (short or full) into `~/first-bad.txt`, for example with `echo <hash> > ~/first-bad.txt`.
+      3. End the bisect with `git bisect reset`, so `~/calc` is back on `main`.
+
+      Then press Check.
+    pt-BR: |-
+      O `~/calc` tem uma calculadora mínima, `./calc.sh 10 25`, e um teste, `./test.sh`, que sai com 0 quando a conta está certa. Ele passava na tag `v1.0.0`. No `main` ele falha, e há uns 40 commits entre os dois.
+
+      1. Use o `git bisect` para achar o **primeiro** commit em que o `./test.sh` falha. O `git bisect run ./test.sh` pode fazer os passos por você.
+      2. Escreva o hash desse commit (curto ou completo) no `~/first-bad.txt`, por exemplo com `echo <hash> > ~/first-bad.txt`.
+      3. Termine o bisect com `git bisect reset`, para o `~/calc` voltar ao `main`.
+
+      Depois clique em Verificar.
+  setup: |-
+    ws <<'SH'
+    git init -q calc && cd calc
+    mkdir docs
+    printf '#!/usr/bin/env bash\n# usage: calc.sh <a> <b>, prints a + b\na=$1\nb=$2\necho $(( a + b ))\n' > calc.sh
+    printf '#!/usr/bin/env bash\n# exits 0 when the sums are right\n[ "$(./calc.sh 2 3)" = 5 ] && [ "$(./calc.sh 10 25)" = 35 ] && [ "$(./calc.sh 100 7)" = 107 ]\n' > test.sh
+    chmod +x calc.sh test.sh
+    printf '# calc\n' > README.md
+    git add . && git commit -qm "Add calculator and test"
+    git tag v1.0.0
+    topics=(install usage errors history faq style roadmap support license credits)
+    for i in $(seq 1 40); do
+      t=${topics[$(( i % 10 ))]}
+      if [ "$i" -eq 23 ]; then
+        sed -i 's/^b=\$2$/b=${2:0:1}  # trim the input/' calc.sh
+        git commit -qam "Trim whitespace from the inputs"
+        continue
+      fi
+      printf 'Note %s about %s.\n' "$i" "$t" >> "docs/$t.md"
+      git add docs && git commit -qm "Docs: expand $t notes ($i)"
+    done
+    SH
+  checks:
+    - id: found
+      title:
+        en: ~/first-bad.txt names the first commit where the test fails
+        pt-BR: o ~/first-bad.txt traz o primeiro commit em que o teste falha
+      script: |-
+        ws 'h=$(tr -d "[:space:]" < first-bad.txt 2>/dev/null) && [ ${#h} -ge 7 ] &&
+            c=$(git -C calc rev-parse -q --verify "$h^{commit}") &&
+            git -C calc merge-base --is-ancestor "$c" main &&
+            run() { d=$(mktemp -d) && git -C calc archive "$1" | tar -x -C "$d" && (cd "$d" && ./test.sh); r=$?; rm -rf "$d"; return $r; } &&
+            ! run "$c" && run "$c^"'
+    - id: reset
+      title:
+        en: the bisect is over and ~/calc is back on main
+        pt-BR: o bisect terminou e o ~/calc voltou para o main
+      script: ws '! test -e calc/.git/BISECT_LOG && [ "$(git -C calc symbolic-ref -q --short HEAD)" = main ]'
+  solution: |-
+    cd ~/calc
+    git bisect start main v1.0.0 >/dev/null
+    git bisect run ./test.sh >/dev/null
+    git rev-parse refs/bisect/bad > ~/first-bad.txt
+    git bisect reset >/dev/null 2>&1

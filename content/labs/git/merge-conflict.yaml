@@ -1,0 +1,81 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: git-merge-conflict
+spec:
+  title:
+    en: Resolve a merge conflict
+    pt-BR: Resolva um conflito de merge
+  summary:
+    en: Two branches changed the same lines. Merge them and keep the right parts of each.
+    pt-BR: Dois branches mudaram as mesmas linhas. Faça o merge e fique com a parte certa de cada um.
+  track: git
+  unit: branches
+  concepts: [git-merge, git-branches]
+  durationMinutes: 15
+  xp: 50
+  instructions:
+    en: |-
+      In `~/shop`, the branch `feat/slow-clients` raised the server timeout for customers on slow connections. Meanwhile `main` got more workers and a new timeout of its own. Both touched the same lines of `config.yaml`.
+
+      1. Merge `feat/slow-clients` **into `main`**.
+      2. Resolve the conflict so that `config.yaml` has `timeout: 60` (from the branch) **and** `workers: 8` (from main), keeping the rest of the file and its indentation.
+      3. Finish the merge with a commit. No conflict markers may be left anywhere.
+
+      Look around first with `git log --oneline --graph --all`. Then press Check.
+    pt-BR: |-
+      No `~/shop`, o branch `feat/slow-clients` aumentou o timeout do servidor para clientes com conexão lenta. Enquanto isso, o `main` ganhou mais workers e um timeout novo. Os dois mexeram nas mesmas linhas do `config.yaml`.
+
+      1. Faça merge do `feat/slow-clients` **no `main`**.
+      2. Resolva o conflito para o `config.yaml` ficar com `timeout: 60` (do branch) **e** `workers: 8` (do main), mantendo o resto do arquivo e a indentação.
+      3. Termine o merge com um commit. Não pode sobrar nenhuma marcação de conflito.
+
+      Olhe em volta antes com `git log --oneline --graph --all`. Depois clique em Verificar.
+  setup: |-
+    ws <<'SH'
+    mkdir shop && cd shop
+    git init -q
+    printf 'server:\n  port: 8080\n  timeout: 30\n  workers: 4\nlog:\n  level: info\n' > config.yaml
+    printf '# Shop\n' > README.md
+    git add . && git commit -qm "Add server config"
+    git switch -qc feat/slow-clients
+    sed -i 's/timeout: 30/timeout: 60/' config.yaml
+    git commit -qam "Raise timeout for slow clients"
+    printf 'Clients on 3G need up to 60s.\n' > SLOW.md
+    git add SLOW.md && git commit -qm "Document slow clients"
+    git switch -q main
+    sed -i 's/timeout: 30/timeout: 45/; s/workers: 4/workers: 8/' config.yaml
+    git commit -qam "Use 8 workers and a 45s timeout"
+    SH
+  checks:
+    - id: merged
+      title:
+        en: feat/slow-clients is merged into main
+        pt-BR: o feat/slow-clients foi mergeado no main
+      script: ws 'git -C shop merge-base --is-ancestor feat/slow-clients main'
+    - id: finished
+      title:
+        en: the merge is committed and nothing is left uncommitted
+        pt-BR: o merge foi commitado e não ficou nada sem commit
+      script: |-
+        ws '! test -e shop/.git/MERGE_HEAD && out=$(git -C shop status --porcelain) && { [ -z "$out" ] || { echo "$out"; exit 1; }; }'
+    - id: no-markers
+      title:
+        en: no conflict markers are left
+        pt-BR: não sobrou nenhuma marcação de conflito
+      script: ws '! git -C shop grep -nE "^(<<<<<<<|=======|>>>>>>>)" main'
+    - id: values
+      title:
+        en: config.yaml on main has timeout 60 and workers 8
+        pt-BR: o config.yaml no main tem timeout 60 e workers 8
+      script: |-
+        ws 'want=$(printf "server:\n  port: 8080\n  timeout: 60\n  workers: 8\nlog:\n  level: info")
+            got=$(git -C shop show main:config.yaml)
+            [ "$got" = "$want" ] || { echo "$got"; exit 1; }'
+  solution: |-
+    cd ~/shop
+    git switch -q main
+    git merge feat/slow-clients >/dev/null || true
+    printf 'server:\n  port: 8080\n  timeout: 60\n  workers: 8\nlog:\n  level: info\n' > config.yaml
+    git add config.yaml
+    git commit -q --no-edit

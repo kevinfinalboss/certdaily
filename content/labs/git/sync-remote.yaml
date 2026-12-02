@@ -1,0 +1,83 @@
+apiVersion: labs.certdaily.io/v1alpha1
+kind: LabTemplate
+metadata:
+  name: git-sync-remote
+spec:
+  title:
+    en: Your push was rejected
+    pt-BR: Seu push foi recusado
+  summary:
+    en: A teammate pushed first. Get your commit to the remote without losing theirs.
+    pt-BR: Um colega enviou primeiro. Leve seu commit para o remoto sem perder o dele.
+  track: git
+  unit: remotes
+  concepts: [git-remotes, git-rebase]
+  durationMinutes: 15
+  xp: 50
+  instructions:
+    en: |-
+      `~/shop` is your clone of the team repository, whose `origin` is `~/remote/shop.git`. You committed `Add coupon field` but have not pushed it yet. Meanwhile a teammate pushed `Add shipping rates` to `main`.
+
+      1. Try `git push` in `~/shop` and read why it is rejected.
+      2. Bring the teammate's commit in and send yours, keeping **both** on `origin/main`.
+      3. Keep the history **linear**: no merge commits on `main`. Your commit goes on top of theirs.
+      4. In the end, your `main` and `origin/main` point to the same commit.
+
+      Do not use `--force`: it would delete your teammate's work. Then press Check.
+    pt-BR: |-
+      O `~/shop` é o seu clone do repositório do time, cujo `origin` é o `~/remote/shop.git`. Você commitou `Add coupon field`, mas ainda não enviou. Enquanto isso, um colega enviou `Add shipping rates` para o `main`.
+
+      1. Tente `git push` no `~/shop` e leia por que ele é recusado.
+      2. Traga o commit do colega e envie o seu, mantendo **os dois** no `origin/main`.
+      3. Mantenha o histórico **linear**: sem commits de merge no `main`. Seu commit vai em cima do dele.
+      4. No fim, o seu `main` e o `origin/main` apontam para o mesmo commit.
+
+      Não use `--force`: ele apagaria o trabalho do colega. Depois clique em Verificar.
+  setup: |-
+    ws <<'SH'
+    mkdir -p remote seed
+    git init -q --bare remote/shop.git
+    cd seed
+    git init -q
+    printf 'total = sum(items)\n' > cart.py
+    printf 'rates = {}\n' > shipping.py
+    git add . && git commit -qm "Add cart and shipping"
+    git remote add origin ~/remote/shop.git
+    git push -q -u origin main
+    cd ~ && rm -rf seed
+    git clone -q remote/shop.git shop
+    git clone -q remote/shop.git /tmp/teammate
+    cd /tmp/teammate
+    printf 'rates = {"BR": 15, "PT": 9}\n' > shipping.py
+    git -c user.name="Bia Lima" -c user.email=bia@shop.example commit -qam "Add shipping rates"
+    git push -q origin main
+    cd ~ && rm -rf /tmp/teammate
+    cd shop
+    printf 'total = sum(items)\ncoupon = None\n' > cart.py
+    git commit -qam "Add coupon field"
+    SH
+  checks:
+    - id: yours
+      title:
+        en: your commit is on origin/main
+        pt-BR: o seu commit está no origin/main
+      script: ws 'git --git-dir=remote/shop.git log main --format=%s | grep -qx "Add coupon field"'
+    - id: theirs
+      title:
+        en: the teammate's commit is still on origin/main
+        pt-BR: o commit do colega continua no origin/main
+      script: ws 'git --git-dir=remote/shop.git log main --format=%s | grep -qx "Add shipping rates"'
+    - id: linear
+      title:
+        en: origin/main has no merge commits
+        pt-BR: o origin/main não tem commits de merge
+      script: ws 'm=$(git --git-dir=remote/shop.git rev-list --merges main) && [ -z "$m" ]'
+    - id: in-sync
+      title:
+        en: your main and origin/main point to the same commit
+        pt-BR: o seu main e o origin/main apontam para o mesmo commit
+      script: ws '[ "$(git -C shop rev-parse main)" = "$(git --git-dir=remote/shop.git rev-parse main)" ]'
+  solution: |-
+    cd ~/shop
+    git pull -q --rebase
+    git push -q

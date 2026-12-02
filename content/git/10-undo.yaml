@@ -1,0 +1,86 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: git-undo
+spec:
+  trackRef:
+    name: git
+  unit: history
+  order: 1
+  title:
+    en: Undoing changes
+    pt-BR: Desfazendo mudanças
+  concepts: [git-undo]
+  exercises:
+    - id: discard
+      type: command
+      manual: git-undo
+      prompt:
+        en: Throw away your unstaged edits to `app.py` and get back the last committed version.
+        pt-BR: Jogue fora as edições não preparadas do `app.py` e volte à última versão commitada.
+      accept:
+        - git restore app.py
+        - git checkout -- app.py
+        - git restore -- app.py
+        - git checkout app.py
+      explanation:
+        en: "`git restore <file>` overwrites the file with the staged version. Those edits are gone for good."
+        pt-BR: "O `git restore <arquivo>` sobrescreve o arquivo com a versão preparada. Essas edições somem de vez."
+    - id: amend-message
+      type: command
+      manual: git-undo
+      prompt:
+        en: "The last commit, not pushed yet, has a typo in the message. Change it to `Fix cart total`."
+        pt-BR: "O último commit, ainda sem push, tem um erro de digitação na mensagem. Troque para `Fix cart total`."
+      accept:
+        - git commit --amend -m "Fix cart total"
+        - git commit --amend -m 'Fix cart total'
+        - git commit -m "Fix cart total" --amend
+      explanation:
+        en: "`--amend` replaces the last commit with a new one. Only do it before pushing."
+        pt-BR: "O `--amend` troca o último commit por um novo. Só faça antes do push."
+    - id: forgot-file
+      type: build
+      manual: git-undo
+      prompt:
+        en: You just committed but forgot `tests/test_cart.py`. Add it to that same commit, keeping the message.
+        pt-BR: Você acabou de commitar mas esqueceu o `tests/test_cart.py`. Coloque no mesmo commit, mantendo a mensagem.
+      tokens: ["git add tests/test_cart.py", "&&", "git commit --amend --no-edit", "git commit -m \"add test\"", "git revert HEAD", "git reset --hard HEAD~1"]
+      answerTokens: ["git add tests/test_cart.py", "&&", "git commit --amend --no-edit"]
+      explanation:
+        en: "Stage the file, then `--amend --no-edit` rebuilds the last commit with it and the same message."
+        pt-BR: "Prepare o arquivo, e o `--amend --no-edit` refaz o último commit com ele e a mesma mensagem."
+    - id: reset-modes
+      type: choice
+      manual: git-undo
+      prompt:
+        en: You want to undo the last commit but keep its changes staged, to commit them again differently. Which command?
+        pt-BR: Você quer desfazer o último commit mas manter as mudanças preparadas, para commitar de novo de outro jeito. Qual comando?
+      options:
+        - en: git reset --soft HEAD~1
+        - en: git reset --hard HEAD~1
+        - en: git revert HEAD
+        - en: git restore --staged .
+      answer: 0
+      explanation:
+        en: "`--soft` moves the branch back and leaves everything staged. `--mixed` would unstage, and `--hard` would delete the changes."
+        pt-BR: "O `--soft` volta o branch e deixa tudo preparado. O `--mixed` tiraria da staging, e o `--hard` apagaria as mudanças."
+    - id: hard
+      type: choice
+      manual: git-undo
+      prompt:
+        en: "What is lost for good after `git reset --hard HEAD~2`?"
+        pt-BR: "O que se perde de vez depois de um `git reset --hard HEAD~2`?"
+      options:
+        - en: Uncommitted edits in the working tree
+          pt-BR: Edições não commitadas na área de trabalho
+        - en: The two commits, with no way back
+          pt-BR: Os dois commits, sem volta
+        - en: The whole branch
+          pt-BR: O branch inteiro
+        - en: Nothing at all
+          pt-BR: Nada
+      answer: 0
+      explanation:
+        en: "The two commits are still in the reflog and can be recovered. Edits that were never committed have no such safety net."
+        pt-BR: "Os dois commits continuam no reflog e dá para recuperar. Edições que nunca foram commitadas não têm essa rede de segurança."

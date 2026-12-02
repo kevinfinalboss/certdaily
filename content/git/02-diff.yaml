@@ -1,0 +1,94 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: git-diff
+spec:
+  trackRef:
+    name: git
+  unit: basics
+  order: 2
+  title:
+    en: Seeing what changed
+    pt-BR: Vendo o que mudou
+  concepts: [git-history, git-basics]
+  exercises:
+    - id: unstaged
+      type: command
+      manual: git-history
+      prompt:
+        en: Show the edits you made but have not staged yet.
+        pt-BR: Mostre as edições que você fez mas ainda não preparou.
+      accept:
+        - git diff
+      explanation:
+        en: "Plain `git diff` compares the working tree with the staging area."
+        pt-BR: "O `git diff` puro compara a área de trabalho com a staging area."
+    - id: staged
+      type: fill
+      manual: git-history
+      prompt:
+        en: Before committing, check exactly what the commit will contain.
+        pt-BR: Antes de commitar, confira exatamente o que o commit vai ter.
+      before: git diff
+      options:
+        - en: --staged
+        - en: HEAD~1
+        - en: --stat
+        - en: main
+      answer: 0
+      explanation:
+        en: "`git diff --staged` (also `--cached`) compares the staging area with the last commit: that is the next commit."
+        pt-BR: "O `git diff --staged` (ou `--cached`) compara a staging area com o último commit: é o próximo commit."
+    - id: read-diff
+      type: choice
+      manual: git-history
+      prompt:
+        en: What did this change do to the timeout?
+        pt-BR: O que essa mudança fez com o timeout?
+      code: |-
+        --- a/config.yaml
+        +++ b/config.yaml
+        @@ -3,3 +3,3 @@ server:
+           port: 8080
+        -  timeout: 30
+        +  timeout: 60
+           workers: 4
+      options:
+        - en: Raised it from 30 to 60
+          pt-BR: Subiu de 30 para 60
+        - en: Lowered it from 60 to 30
+          pt-BR: Baixou de 60 para 30
+        - en: Added a second timeout line
+          pt-BR: Adicionou uma segunda linha de timeout
+        - en: Moved it below workers
+          pt-BR: Moveu para baixo do workers
+      answer: 0
+      explanation:
+        en: "`-` lines are the old version and `+` lines the new one. Lines without a sign are context, unchanged."
+        pt-BR: "As linhas com `-` são a versão antiga e as com `+` a nova. Linhas sem sinal são contexto, não mudaram."
+    - id: stat
+      type: command
+      manual: git-history
+      prompt:
+        en: The diff is huge. Show only which files changed and how many lines, for your unstaged edits.
+        pt-BR: O diff é enorme. Mostre só quais arquivos mudaram e quantas linhas, para as edições não preparadas.
+      accept:
+        - git diff --stat
+      explanation:
+        en: "`--stat` prints one line per file with a count of added and removed lines."
+        pt-BR: "O `--stat` imprime uma linha por arquivo com a contagem de linhas adicionadas e removidas."
+    - id: unstage
+      type: command
+      manual: git-history
+      prompt:
+        en: You staged `secrets.env` by mistake. Unstage it, keeping the file as it is.
+        pt-BR: Você preparou o `secrets.env` sem querer. Tire da staging, mantendo o arquivo como está.
+      accept:
+        - git restore --staged secrets.env
+        - git reset secrets.env
+        - git reset HEAD secrets.env
+        - git reset -- secrets.env
+        - git restore --staged -- secrets.env
+      explanation:
+        en: "`git restore --staged` only touches the staging area; your file on disk is untouched. Older docs use `git reset <file>` for the same."
+        pt-BR: "O `git restore --staged` mexe só na staging area; o arquivo no disco fica intacto. Documentações antigas usam `git reset <arquivo>` para o mesmo."

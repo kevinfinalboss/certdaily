@@ -1,0 +1,93 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: git-clone-push
+spec:
+  trackRef:
+    name: git
+  unit: remotes
+  order: 1
+  title:
+    en: Clone and push
+    pt-BR: Clone e push
+  concepts: [git-remotes]
+  exercises:
+    - id: clone
+      type: command
+      manual: git-remotes
+      prompt:
+        en: Copy the repository `git@github.com:acme/shop.git` to your machine.
+        pt-BR: Copie o repositório `git@github.com:acme/shop.git` para a sua máquina.
+      accept:
+        - git clone git@github.com:acme/shop.git
+      explanation:
+        en: "`git clone` downloads the whole history into a new folder, `shop`, and names the source `origin`."
+        pt-BR: "O `git clone` baixa o histórico inteiro numa pasta nova, `shop`, e chama a origem de `origin`."
+    - id: origin
+      type: choice
+      manual: git-remotes
+      prompt:
+        en: What is `origin`?
+        pt-BR: O que é o `origin`?
+      options:
+        - en: The default name of the remote you cloned from
+          pt-BR: O nome padrão do remoto de onde você clonou
+        - en: The first commit of the repository
+          pt-BR: O primeiro commit do repositório
+        - en: The main branch on GitHub
+          pt-BR: O branch principal no GitHub
+        - en: A special branch that cannot be deleted
+          pt-BR: Um branch especial que não pode ser apagado
+      answer: 0
+      explanation:
+        en: "A remote is a named URL. `origin` is only a convention; `git remote -v` lists them all."
+        pt-BR: "Um remoto é uma URL com nome. O `origin` é só uma convenção; `git remote -v` lista todos."
+    - id: first-push
+      type: command
+      manual: git-remotes
+      prompt:
+        en: Push your new branch `feat/search` to `origin` for the first time, and make it track the remote branch.
+        pt-BR: Envie seu branch novo `feat/search` para o `origin` pela primeira vez, e faça ele acompanhar o branch remoto.
+      accept:
+        - git push -u origin feat/search
+        - git push --set-upstream origin feat/search
+        - git push origin -u feat/search
+      explanation:
+        en: "`-u` sets the upstream, so from now on plain `git push` and `git pull` on this branch know where to go."
+        pt-BR: "O `-u` define o upstream, e daí em diante `git push` e `git pull` puros neste branch sabem para onde ir."
+    - id: ahead
+      type: choice
+      manual: git-remotes
+      prompt:
+        en: "`git status` says `Your branch is ahead of 'origin/main' by 2 commits`. What does it mean?"
+        pt-BR: "O `git status` diz `Your branch is ahead of 'origin/main' by 2 commits`. O que significa?"
+      options:
+        - en: You have 2 commits that are not on the remote yet
+          pt-BR: Você tem 2 commits que ainda não estão no remoto
+        - en: The remote has 2 commits you do not have
+          pt-BR: O remoto tem 2 commits que você não tem
+        - en: You have 2 files staged
+          pt-BR: Você tem 2 arquivos preparados
+        - en: Two people pushed to main
+          pt-BR: Duas pessoas enviaram para o main
+      answer: 0
+      explanation:
+        en: "Ahead means local commits waiting for `git push`. Behind would mean commits to bring in with `git pull`."
+        pt-BR: "Ahead (à frente) são commits locais esperando o `git push`. Behind (atrás) seriam commits a trazer com `git pull`."
+    - id: add-remote
+      type: fill
+      manual: git-remotes
+      prompt:
+        en: You ran `git init` locally and created an empty repository on GitHub. Connect them.
+        pt-BR: Você rodou `git init` local e criou um repositório vazio no GitHub. Conecte os dois.
+      before: git remote
+      after: origin git@github.com:ana/notes.git
+      options:
+        - en: add
+        - en: set-url
+        - en: show
+        - en: rename
+      answer: 0
+      explanation:
+        en: "`git remote add <name> <url>` registers a new remote. `set-url` changes the URL of one that already exists."
+        pt-BR: "O `git remote add <nome> <url>` registra um remoto novo. O `set-url` muda a URL de um que já existe."

@@ -1,0 +1,101 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: git-fetch-pull
+spec:
+  trackRef:
+    name: git
+  unit: remotes
+  order: 2
+  title:
+    en: Fetch, pull and rejected pushes
+    pt-BR: Fetch, pull e pushes recusados
+  concepts: [git-remotes]
+  exercises:
+    - id: fetch-vs-pull
+      type: choice
+      manual: git-remotes
+      prompt:
+        en: You want to see what your teammates pushed without changing your branch or your files. Which command?
+        pt-BR: Você quer ver o que os colegas enviaram sem mudar seu branch nem seus arquivos. Qual comando?
+      options:
+        - en: git fetch
+        - en: git pull
+        - en: git push
+        - en: git reset --hard origin/main
+      answer: 0
+      explanation:
+        en: "`git fetch` only downloads and updates `origin/*`. Then `git log main..origin/main` shows what is new."
+        pt-BR: "O `git fetch` só baixa e atualiza os `origin/*`. Depois `git log main..origin/main` mostra o que é novo."
+    - id: rejected
+      type: choice
+      manual: git-remotes
+      prompt:
+        en: Your push was rejected. What do you do?
+        pt-BR: Seu push foi recusado. O que você faz?
+      code: |-
+        $ git push
+         ! [rejected]        main -> main (fetch first)
+        error: failed to push some refs to 'github.com:acme/shop.git'
+        hint: Updates were rejected because the remote contains work that you do not have locally.
+      options:
+        - en: Pull their commits in, then push again
+          pt-BR: Trazer os commits deles e enviar de novo
+        - en: git push --force
+        - en: Delete your local commits
+          pt-BR: Apagar seus commits locais
+        - en: Clone the repository again
+          pt-BR: Clonar o repositório de novo
+      answer: 0
+      explanation:
+        en: "Someone pushed first. `git pull --rebase` (or `git pull`) combines both, then `git push` works. `--force` would erase their commits."
+        pt-BR: "Alguém enviou primeiro. `git pull --rebase` (ou `git pull`) combina os dois, e aí o `git push` funciona. O `--force` apagaria os commits deles."
+    - id: pull-rebase
+      type: command
+      manual: git-remotes
+      prompt:
+        en: Bring in the remote commits and put your local ones on top of them, without a merge commit.
+        pt-BR: Traga os commits do remoto e coloque os seus locais em cima deles, sem commit de merge.
+      accept:
+        - git pull --rebase
+        - git pull -r
+        - git pull --rebase origin main
+        - git pull -r origin main
+      explanation:
+        en: "`--rebase` replays your local commits on top of what was fetched, so history stays a straight line."
+        pt-BR: "O `--rebase` reaplica seus commits locais em cima do que foi baixado, e o histórico continua em linha reta."
+    - id: force-lease
+      type: fill
+      manual: git-remotes
+      prompt:
+        en: You rebased **your own** feature branch, already pushed. Update the remote safely, refusing if someone else pushed to it meanwhile.
+        pt-BR: Você fez rebase do **seu próprio** branch, que já tinha sido enviado. Atualize o remoto com segurança, recusando se outra pessoa tiver enviado algo nele.
+      before: git push
+      options:
+        - en: --force-with-lease
+        - en: --force
+        - en: -u
+        - en: --tags
+      answer: 0
+      explanation:
+        en: "`--force-with-lease` overwrites only if the remote is still where you last saw it. Plain `--force` overwrites whatever is there."
+        pt-BR: "O `--force-with-lease` só sobrescreve se o remoto ainda estiver onde você viu por último. O `--force` puro sobrescreve o que tiver lá."
+    - id: behind
+      type: choice
+      manual: git-remotes
+      prompt:
+        en: "Right after `git fetch`, status says `Your branch is behind 'origin/main' by 3 commits, and can be fast-forwarded`. What will `git pull` do?"
+        pt-BR: "Logo depois do `git fetch`, o status diz `Your branch is behind 'origin/main' by 3 commits, and can be fast-forwarded`. O que o `git pull` vai fazer?"
+      options:
+        - en: Move your branch forward to origin/main, with no conflicts possible
+          pt-BR: Avançar seu branch até o origin/main, sem chance de conflito
+        - en: Create a merge commit
+          pt-BR: Criar um commit de merge
+        - en: Push your commits
+          pt-BR: Enviar seus commits
+        - en: Ask you to resolve conflicts
+          pt-BR: Pedir para você resolver conflitos
+      answer: 0
+      explanation:
+        en: "You have no local commits of your own, so there is nothing to combine: a fast-forward."
+        pt-BR: "Você não tem commits locais seus, então não há o que combinar: é um fast-forward."

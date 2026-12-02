@@ -1,0 +1,110 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: git-rebase
+spec:
+  trackRef:
+    name: git
+  unit: history
+  order: 3
+  title:
+    en: Rebase
+    pt-BR: Rebase
+  concepts: [git-rebase]
+  exercises:
+    - id: update-branch
+      type: command
+      manual: git-rebase
+      prompt:
+        en: You are on `feat/search` and `main` got new commits. Replay your branch on top of the latest `main`.
+        pt-BR: Você está no `feat/search` e o `main` ganhou commits novos. Reaplique seu branch em cima do `main` mais recente.
+      accept:
+        - git rebase main
+      explanation:
+        en: "`git rebase main` takes your branch's commits and replays them after `main`'s last commit."
+        pt-BR: "O `git rebase main` pega os commits do seu branch e reaplica depois do último commit do `main`."
+    - id: new-hashes
+      type: choice
+      manual: git-rebase
+      prompt:
+        en: After a rebase, why do your commits have new hashes?
+        pt-BR: Depois de um rebase, por que seus commits têm hashes novos?
+      options:
+        - en: Their parent changed, and the hash depends on the parent
+          pt-BR: O pai mudou, e o hash depende do pai
+        - en: Rebase always edits the code
+          pt-BR: O rebase sempre edita o código
+        - en: The author is changed to you
+          pt-BR: O autor muda para você
+        - en: Hashes are random on every command
+          pt-BR: Os hashes são aleatórios a cada comando
+      answer: 0
+      explanation:
+        en: "A hash covers the content, the message, the author and the parent. New parent, new commit."
+        pt-BR: "O hash cobre o conteúdo, a mensagem, o autor e o pai. Pai novo, commit novo."
+    - id: continue
+      type: fill
+      manual: git-rebase
+      prompt:
+        en: The rebase stopped on a conflict. You fixed it and ran `git add`. Go on with the rest of the commits.
+        pt-BR: O rebase parou num conflito. Você corrigiu e rodou `git add`. Siga com o resto dos commits.
+      before: git rebase
+      options:
+        - en: --continue
+        - en: --skip
+        - en: --abort
+        - en: -i
+      answer: 0
+      explanation:
+        en: "`--continue` moves to the next commit. `--skip` drops the current one and `--abort` cancels the whole rebase."
+        pt-BR: "O `--continue` passa para o próximo commit. O `--skip` descarta o atual e o `--abort` cancela o rebase todo."
+    - id: squash
+      type: choice
+      manual: git-rebase
+      prompt:
+        en: "In `git rebase -i`, you want `fix typo` folded into `Add search endpoint` and its message dropped. Which word goes before `fix typo`?"
+        pt-BR: "No `git rebase -i`, você quer o `fix typo` junto do `Add search endpoint` e a mensagem dele descartada. Qual palavra vai antes do `fix typo`?"
+      code: |-
+        pick 1a2b3c4 Add search endpoint
+        ???? 5d6e7f8 fix typo
+        pick 9a8b7c6 Add search tests
+      options:
+        - en: fixup
+        - en: reword
+        - en: drop
+        - en: edit
+      answer: 0
+      explanation:
+        en: "`fixup` folds the commit into the one above and drops its message. `squash` does the same but lets you edit the combined message."
+        pt-BR: "O `fixup` junta o commit no de cima e descarta a mensagem. O `squash` faz o mesmo mas deixa editar a mensagem combinada."
+    - id: golden-rule
+      type: choice
+      manual: git-rebase
+      prompt:
+        en: Which rebase is a bad idea?
+        pt-BR: Qual rebase é uma má ideia?
+      options:
+        - en: Rebasing main, which the whole team pulls from
+          pt-BR: Fazer rebase do main, que o time todo puxa
+        - en: Rebasing your feature branch on main before opening a PR
+          pt-BR: Fazer rebase do seu branch no main antes de abrir um PR
+        - en: Squashing your own local commits
+          pt-BR: Juntar seus próprios commits locais
+        - en: git pull --rebase on your branch
+          pt-BR: git pull --rebase no seu branch
+      answer: 0
+      explanation:
+        en: "Rewriting commits others already have forces everyone to repair their copy. Rebase only what is yours."
+        pt-BR: "Reescrever commits que os outros já têm obriga todo mundo a consertar a própria cópia. Faça rebase só do que é seu."
+    - id: last-three
+      type: command
+      manual: git-rebase
+      prompt:
+        en: Open an interactive rebase of your last 3 commits, to clean them up.
+        pt-BR: Abra um rebase interativo dos seus 3 últimos commits, para arrumar.
+      accept:
+        - git rebase -i HEAD~3
+        - git rebase --interactive HEAD~3
+      explanation:
+        en: "`HEAD~3` is the base: the 3 commits after it are listed in the editor."
+        pt-BR: "O `HEAD~3` é a base: os 3 commits depois dele aparecem no editor."

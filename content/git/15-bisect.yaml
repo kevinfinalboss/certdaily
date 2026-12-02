@@ -1,0 +1,84 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: git-bisect
+spec:
+  trackRef:
+    name: git
+  unit: rescue
+  order: 3
+  title:
+    en: Bisect and cherry-pick
+    pt-BR: Bisect e cherry-pick
+  concepts: [git-bisect]
+  exercises:
+    - id: how-many
+      type: choice
+      manual: git-bisect
+      prompt:
+        en: There are about 1000 commits between the last good release and now. Roughly how many tests does bisect need?
+        pt-BR: Há uns 1000 commits entre a última release boa e agora. Mais ou menos quantos testes o bisect precisa?
+      options:
+        - en: About 10
+          pt-BR: Uns 10
+        - en: About 500
+          pt-BR: Uns 500
+        - en: About 100
+          pt-BR: Uns 100
+        - en: "1000"
+      answer: 0
+      explanation:
+        en: "Each step halves the range: 1000, 500, 250... about log2(1000), so 10 steps."
+        pt-BR: "Cada passo corta o intervalo pela metade: 1000, 500, 250... cerca de log2(1000), ou seja, 10 passos."
+    - id: start
+      type: build
+      manual: git-bisect
+      prompt:
+        en: The current commit is broken and `v1.4.0` worked. Start a bisect.
+        pt-BR: O commit atual está quebrado e a `v1.4.0` funcionava. Comece um bisect.
+      tokens: ["git bisect start", "&&", "git bisect bad", "&&", "git bisect good v1.4.0", "git bisect good", "git bisect bad v1.4.0", "git bisect reset"]
+      answerTokens: ["git bisect start", "&&", "git bisect bad", "&&", "git bisect good v1.4.0"]
+      explanation:
+        en: "Start, mark the current commit bad and the release good. Git then checks out the commit in the middle."
+        pt-BR: "Comece, marque o commit atual como ruim e a release como boa. Aí o Git faz checkout do commit do meio."
+    - id: run
+      type: command
+      manual: git-bisect
+      prompt:
+        en: "`./test.sh` exits 0 when the app works and 1 when it is broken. Let Git run it on every step."
+        pt-BR: "O `./test.sh` sai com 0 quando o app funciona e com 1 quando está quebrado. Deixe o Git rodar ele em cada passo."
+      accept:
+        - git bisect run ./test.sh
+        - git bisect run sh ./test.sh
+        - git bisect run bash ./test.sh
+      explanation:
+        en: "`git bisect run` marks each commit by the script's exit code and prints the first bad commit."
+        pt-BR: "O `git bisect run` marca cada commit pelo código de saída do script e imprime o primeiro commit ruim."
+    - id: finish
+      type: command
+      manual: git-bisect
+      prompt:
+        en: Bisect found the culprit. Go back to the branch you were on before.
+        pt-BR: O bisect achou o culpado. Volte para o branch em que você estava antes.
+      accept:
+        - git bisect reset
+      explanation:
+        en: "`git bisect reset` ends the session and checks out where you started."
+        pt-BR: "O `git bisect reset` encerra a sessão e volta para onde você começou."
+    - id: cherry-pick
+      type: fill
+      manual: git-bisect
+      prompt:
+        en: "The fix `3f9a1c2` is on `main` and must also go to `release/1.4`. You are on `release/1.4`."
+        pt-BR: "A correção `3f9a1c2` está no `main` e precisa ir também para o `release/1.4`. Você está no `release/1.4`."
+      before: git
+      after: 3f9a1c2
+      options:
+        - en: cherry-pick
+        - en: merge
+        - en: rebase
+        - en: revert
+      answer: 0
+      explanation:
+        en: "`cherry-pick` copies one commit. Merging `main` would bring every other change on it too."
+        pt-BR: "O `cherry-pick` copia um commit só. Fazer merge do `main` traria todas as outras mudanças junto."

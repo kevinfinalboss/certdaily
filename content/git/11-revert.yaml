@@ -1,0 +1,87 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: git-revert
+spec:
+  trackRef:
+    name: git
+  unit: history
+  order: 2
+  title:
+    en: Revert or reset?
+    pt-BR: Revert ou reset?
+  concepts: [git-undo]
+  exercises:
+    - id: pushed-bug
+      type: choice
+      manual: git-undo
+      prompt:
+        en: Commit `3f9a1c2` broke checkout and it is already on `origin/main`, pulled by the whole team. How do you undo it?
+        pt-BR: O commit `3f9a1c2` quebrou o checkout e já está no `origin/main`, puxado pelo time todo. Como desfazer?
+      options:
+        - en: git revert 3f9a1c2, then push
+          pt-BR: git revert 3f9a1c2, e depois push
+        - en: git reset --hard 3f9a1c2~1, then push --force
+          pt-BR: git reset --hard 3f9a1c2~1, e depois push --force
+        - en: git commit --amend
+        - en: git rebase -i and drop it, then push --force
+          pt-BR: git rebase -i e drop, e depois push --force
+      answer: 0
+      explanation:
+        en: "`revert` adds a new commit that undoes the change. History only grows, so nobody's copy breaks."
+        pt-BR: "O `revert` adiciona um commit novo que desfaz a mudança. O histórico só cresce, então a cópia de ninguém quebra."
+    - id: revert-cmd
+      type: command
+      manual: git-undo
+      prompt:
+        en: Undo commit `3f9a1c2` with a new commit.
+        pt-BR: Desfaça o commit `3f9a1c2` com um commit novo.
+      accept:
+        - git revert 3f9a1c2
+        - git revert --no-edit 3f9a1c2
+      explanation:
+        en: "Git opens the editor with a ready message, `Revert \"...\"`. Add why, save, and push."
+        pt-BR: "O Git abre o editor com uma mensagem pronta, `Revert \"...\"`. Escreva o porquê, salve e envie."
+    - id: local-only
+      type: choice
+      manual: git-undo
+      prompt:
+        en: Your last 3 commits are only on your machine and you want them gone, changes included. Which is right?
+        pt-BR: Seus 3 últimos commits estão só na sua máquina e você quer que sumam, com as mudanças. Qual é o certo?
+      options:
+        - en: git reset --hard HEAD~3
+        - en: git revert HEAD~3
+        - en: git reset --soft HEAD~3
+        - en: git restore HEAD~3
+      answer: 0
+      explanation:
+        en: "Nobody else has them, so rewriting is fine. `--hard` drops the commits and their changes; `--soft` would keep the changes staged."
+        pt-BR: "Ninguém mais tem eles, então reescrever não tem problema. O `--hard` descarta os commits e as mudanças; o `--soft` manteria as mudanças preparadas."
+    - id: match-remote
+      type: command
+      manual: git-undo
+      prompt:
+        en: Your local `main` is a mess. Make it exactly like `origin/main`, discarding your local commits and edits. You already ran `git fetch`.
+        pt-BR: Seu `main` local está uma bagunça. Deixe ele exatamente igual ao `origin/main`, descartando commits e edições locais. Você já rodou `git fetch`.
+      accept:
+        - git reset --hard origin/main
+        - git reset --hard @{u}
+        - git reset --hard @{upstream}
+      explanation:
+        en: "`reset --hard` moves the branch to `origin/main` and makes the files match it."
+        pt-BR: "O `reset --hard` move o branch para o `origin/main` e deixa os arquivos iguais a ele."
+    - id: rule
+      type: choice
+      manual: git-undo
+      prompt:
+        en: Which of these is safe on a branch others have already pulled?
+        pt-BR: Qual destes é seguro num branch que outras pessoas já puxaram?
+      options:
+        - en: git revert
+        - en: git commit --amend
+        - en: git reset --hard
+        - en: git rebase -i
+      answer: 0
+      explanation:
+        en: "Amend, reset and rebase rewrite commits that others already have. Revert only adds."
+        pt-BR: "Amend, reset e rebase reescrevem commits que os outros já têm. O revert só adiciona."

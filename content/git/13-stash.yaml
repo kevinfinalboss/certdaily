@@ -1,0 +1,83 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: git-stash
+spec:
+  trackRef:
+    name: git
+  unit: rescue
+  order: 1
+  title:
+    en: Stash
+    pt-BR: Stash
+  concepts: [git-stash]
+  exercises:
+    - id: interrupt
+      type: build
+      manual: git-stash
+      prompt:
+        en: You have half-done edits on `feat/search` and must fix a bug on `main` now. Put the edits aside and switch.
+        pt-BR: Você tem edições pela metade no `feat/search` e precisa corrigir um bug no `main` agora. Guarde as edições e troque.
+      tokens: ["git stash", "&&", "git switch main", "git stash pop", "git commit -am wip", "git reset --hard"]
+      answerTokens: ["git stash", "&&", "git switch main"]
+      explanation:
+        en: "`git stash` saves the edits and cleans the working tree, so the switch can happen."
+        pt-BR: "O `git stash` guarda as edições e limpa a área de trabalho, e aí a troca acontece."
+    - id: pop
+      type: command
+      manual: git-stash
+      prompt:
+        en: The bug is fixed and you are back on `feat/search`. Bring back the newest stash and remove it from the list.
+        pt-BR: O bug está corrigido e você voltou para o `feat/search`. Traga de volta o stash mais novo e tire ele da lista.
+      accept:
+        - git stash pop
+      explanation:
+        en: "`pop` applies and drops. `apply` would apply and keep it in the list."
+        pt-BR: "O `pop` aplica e apaga. O `apply` aplicaria e manteria na lista."
+    - id: untracked
+      type: choice
+      manual: git-stash
+      prompt:
+        en: After `git stash`, your new file `search.css` is still in the working tree. Why?
+        pt-BR: Depois do `git stash`, o arquivo novo `search.css` continua na área de trabalho. Por quê?
+      options:
+        - en: Plain git stash leaves untracked files behind
+          pt-BR: O git stash puro deixa para trás arquivos não acompanhados
+        - en: CSS files are never stashed
+          pt-BR: Arquivos CSS nunca vão para o stash
+        - en: The stash failed
+          pt-BR: O stash falhou
+        - en: It was in .gitignore
+          pt-BR: Ele estava no .gitignore
+      answer: 0
+      explanation:
+        en: "Use `git stash -u` to include untracked files."
+        pt-BR: "Use `git stash -u` para incluir os arquivos não acompanhados."
+    - id: list
+      type: command
+      manual: git-stash
+      prompt:
+        en: You lost count of your stashes. List them.
+        pt-BR: Você perdeu a conta dos seus stashes. Liste todos.
+      accept:
+        - git stash list
+      explanation:
+        en: "They show as `stash@{0}` (newest), `stash@{1}`... with the branch and message."
+        pt-BR: "Eles aparecem como `stash@{0}` (mais novo), `stash@{1}`... com o branch e a mensagem."
+    - id: named
+      type: fill
+      manual: git-stash
+      prompt:
+        en: Stash with a message, so you know later what it was.
+        pt-BR: Guarde no stash com uma mensagem, para saber depois o que era.
+      before: git stash push
+      after: "\"half of the search page\""
+      options:
+        - en: -m
+        - en: -u
+        - en: -p
+        - en: -a
+      answer: 0
+      explanation:
+        en: "`-m` sets the message shown in `git stash list`."
+        pt-BR: "O `-m` define a mensagem que aparece no `git stash list`."

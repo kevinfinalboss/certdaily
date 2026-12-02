@@ -1,0 +1,96 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: git-gitignore
+spec:
+  trackRef:
+    name: git
+  unit: basics
+  order: 4
+  title:
+    en: Ignoring files
+    pt-BR: Ignorando arquivos
+  concepts: [git-ignore]
+  exercises:
+    - id: what-to-ignore
+      type: choice
+      manual: git-ignore
+      prompt:
+        en: Which of these belongs in the repository?
+        pt-BR: Qual destes deve ir para o repositório?
+      options:
+        - en: package-lock.json
+        - en: node_modules/
+        - en: .env with the production database password
+          pt-BR: .env com a senha do banco de produção
+        - en: dist/ with the built JavaScript
+          pt-BR: dist/ com o JavaScript compilado
+      answer: 0
+      explanation:
+        en: "The lock file pins dependency versions for everyone, so it is committed. Dependencies and build output can be rebuilt, and secrets never go in."
+        pt-BR: "O lock file fixa as versões das dependências para todo mundo, então vai no commit. Dependências e build dá para gerar de novo, e segredos nunca entram."
+    - id: pattern-log
+      type: fill
+      manual: git-ignore
+      prompt:
+        en: Ignore every file that ends in `.log`, in any folder.
+        pt-BR: Ignore todo arquivo terminado em `.log`, em qualquer pasta.
+      before: echo
+      after: ">> .gitignore"
+      options:
+        - en: "'*.log'"
+        - en: "'/*.log'"
+        - en: "'.log'"
+        - en: "'log/'"
+      answer: 0
+      explanation:
+        en: "`*.log` matches at any depth. A leading `/` would limit it to the root, and `log/` matches folders named log."
+        pt-BR: "O `*.log` pega em qualquer profundidade. Uma `/` no começo limitaria à raiz, e `log/` pega pastas chamadas log."
+    - id: negate
+      type: bug
+      manual: git-ignore
+      prompt:
+        en: The team wants to ignore `.env` files but keep `.env.example` in the repository. Yet `.env.example` is ignored. Tap the line to fix.
+        pt-BR: O time quer ignorar os arquivos `.env` mas manter o `.env.example` no repositório. Só que o `.env.example` está sendo ignorado. Toque na linha a corrigir.
+      file: .gitignore
+      lines:
+        - "node_modules/"
+        - "dist/"
+        - ".env*"
+        - "*.log"
+      answer: 2
+      explanation:
+        en: "`.env*` also matches `.env.example`. Use `.env` plus `!.env.example`, or list the real files only."
+        pt-BR: "O `.env*` pega também o `.env.example`. Use `.env` mais `!.env.example`, ou liste só os arquivos reais."
+    - id: already-tracked
+      type: command
+      manual: git-ignore
+      prompt:
+        en: "`config/local.yaml` was committed months ago and you just added it to `.gitignore`, but Git still tracks it. Stop tracking it without deleting your copy."
+        pt-BR: "O `config/local.yaml` foi commitado meses atrás e você acabou de pôr no `.gitignore`, mas o Git continua acompanhando. Pare de acompanhar sem apagar a sua cópia."
+      accept:
+        - git rm --cached config/local.yaml
+        - git rm --cached -- config/local.yaml
+        - git rm --cached ./config/local.yaml
+      explanation:
+        en: "`.gitignore` only affects untracked files. `git rm --cached` removes the file from the index and leaves it on disk; commit that."
+        pt-BR: "O `.gitignore` só vale para arquivos não acompanhados. O `git rm --cached` tira o arquivo do index e deixa no disco; depois commite."
+    - id: leaked
+      type: choice
+      manual: git-ignore
+      prompt:
+        en: An API key was committed and pushed to GitHub an hour ago. What must happen first?
+        pt-BR: Uma chave de API foi commitada e enviada para o GitHub há uma hora. O que precisa acontecer primeiro?
+      options:
+        - en: Revoke the key and create a new one
+          pt-BR: Revogar a chave e criar uma nova
+        - en: Add the file to .gitignore
+          pt-BR: Colocar o arquivo no .gitignore
+        - en: Delete the file and commit
+          pt-BR: Apagar o arquivo e commitar
+        - en: Make the repository private
+          pt-BR: Deixar o repositório privado
+      answer: 0
+      explanation:
+        en: "Once pushed, assume the key leaked: bots scan public pushes in seconds. Deleting it later does not remove it from history or from clones."
+        pt-BR: "Depois do push, considere que vazou: robôs varrem pushes públicos em segundos. Apagar depois não tira do histórico nem dos clones."

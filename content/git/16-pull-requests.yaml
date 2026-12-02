@@ -1,0 +1,98 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: git-pull-requests
+spec:
+  trackRef:
+    name: git
+  unit: teamwork
+  order: 1
+  title:
+    en: Pull requests and workflows
+    pt-BR: Pull requests e fluxos
+  concepts: [git-workflows]
+  exercises:
+    - id: pr-size
+      type: choice
+      manual: git-workflows
+      prompt:
+        en: Which pull request is easiest to review well?
+        pt-BR: Qual pull request é mais fácil de revisar bem?
+      options:
+        - en: 150 lines that add one feature, with the why in the description
+          pt-BR: 150 linhas que adicionam uma feature, com o porquê na descrição
+        - en: 3000 lines with a feature, a refactor and dependency bumps
+          pt-BR: 3000 linhas com uma feature, um refactor e atualização de dependências
+        - en: 40 commits named "wip"
+          pt-BR: 40 commits chamados "wip"
+        - en: An empty description, the code speaks for itself
+          pt-BR: Descrição vazia, o código fala por si
+      answer: 0
+      explanation:
+        en: "Small, single-purpose PRs get real reviews and are easy to revert. Big mixed ones get skimmed."
+        pt-BR: "PRs pequenos e com um propósito só recebem revisão de verdade e são fáceis de reverter. Os grandes e misturados só levam uma olhada."
+    - id: trunk
+      type: choice
+      manual: git-workflows
+      prompt:
+        en: In trunk-based development, how do you merge a feature that is not finished yet?
+        pt-BR: No trunk-based development, como fazer merge de uma feature que ainda não está pronta?
+      options:
+        - en: Behind a feature flag that keeps it off in production
+          pt-BR: Atrás de uma feature flag que deixa ela desligada em produção
+        - en: Keep it on a branch for months
+          pt-BR: Deixar num branch por meses
+        - en: Push it straight to main without review
+          pt-BR: Mandar direto para o main sem revisão
+        - en: In a separate repository
+          pt-BR: Num repositório separado
+      answer: 0
+      explanation:
+        en: "Code lands in small pieces and stays hidden until the flag is turned on, so branches stay short."
+        pt-BR: "O código entra em pedaços pequenos e fica escondido até a flag ser ligada, então os branches continuam curtos."
+    - id: squash-merge
+      type: choice
+      manual: git-workflows
+      prompt:
+        en: Your PR has 12 commits. The team uses "squash and merge". What ends up on `main`?
+        pt-BR: Seu PR tem 12 commits. O time usa "squash and merge". O que vai parar no `main`?
+      options:
+        - en: One commit with all the changes
+          pt-BR: Um commit com todas as mudanças
+        - en: The 12 commits and a merge commit
+          pt-BR: Os 12 commits e um commit de merge
+        - en: The 12 commits, in a line
+          pt-BR: Os 12 commits, em linha
+        - en: Only the last commit
+          pt-BR: Só o último commit
+      answer: 0
+      explanation:
+        en: "Squash folds the whole branch into a single commit on `main`."
+        pt-BR: "O squash junta o branch inteiro num único commit no `main`."
+    - id: conventional
+      type: bug
+      manual: git-workflows
+      prompt:
+        en: The team uses Conventional Commits. Which message breaks the format?
+        pt-BR: O time usa Conventional Commits. Qual mensagem quebra o formato?
+      file: git log --oneline
+      lines:
+        - "feat(cart): add coupon field"
+        - "fix(api): retry on 503 from payments"
+        - "Updated some stuff"
+        - "docs: explain local setup"
+      answer: 2
+      explanation:
+        en: "Each message starts with a type such as `feat`, `fix`, `docs` or `chore`, an optional scope, and a colon."
+        pt-BR: "Toda mensagem começa com um tipo como `feat`, `fix`, `docs` ou `chore`, um escopo opcional, e dois pontos."
+    - id: open-pr
+      type: build
+      manual: git-workflows
+      prompt:
+        en: Your work on `feat/search` is committed. Publish the branch for a pull request.
+        pt-BR: Seu trabalho no `feat/search` está commitado. Publique o branch para um pull request.
+      tokens: ["git push", "-u", "origin", "feat/search", "main", "--force", "--tags"]
+      answerTokens: ["git push", "-u", "origin", "feat/search"]
+      explanation:
+        en: "Push the branch with upstream, then open the PR on the website or with `gh pr create`."
+        pt-BR: "Envie o branch com upstream, depois abra o PR no site ou com `gh pr create`."

@@ -1,0 +1,111 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: git-first-commit
+spec:
+  trackRef:
+    name: git
+  unit: basics
+  order: 1
+  title:
+    en: Your first commit
+    pt-BR: Seu primeiro commit
+  concepts: [git-basics]
+  exercises:
+    - id: init
+      type: command
+      manual: git-basics
+      prompt:
+        en: You are in `~/shop`, a folder with code but no history. Turn it into a Git repository.
+        pt-BR: Você está no `~/shop`, uma pasta com código mas sem histórico. Transforme ela num repositório Git.
+      accept:
+        - git init
+        - git init .
+      explanation:
+        en: "`git init` creates the hidden `.git` folder where the whole history will live."
+        pt-BR: "O `git init` cria a pasta oculta `.git`, onde todo o histórico vai morar."
+    - id: three-places
+      type: choice
+      manual: git-basics
+      prompt:
+        en: You edited `app.py` and ran `git add app.py`. Where is that change now?
+        pt-BR: Você editou o `app.py` e rodou `git add app.py`. Onde está essa mudança agora?
+      options:
+        - en: In the staging area, ready for the next commit
+          pt-BR: Na staging area, pronta para o próximo commit
+        - en: In a new commit
+          pt-BR: Num commit novo
+        - en: On the remote repository
+          pt-BR: No repositório remoto
+        - en: Only in the working tree, Git does not know about it yet
+          pt-BR: Só na área de trabalho, o Git ainda não sabe dela
+      answer: 0
+      explanation:
+        en: "`git add` stages the change. Only `git commit` turns what is staged into a commit, and only `git push` sends it anywhere."
+        pt-BR: "O `git add` prepara a mudança. Só o `git commit` transforma o que está preparado em commit, e só o `git push` envia para algum lugar."
+    - id: commit-msg
+      type: command
+      manual: git-basics
+      prompt:
+        en: Everything is staged. Commit it with the message `Add product list`.
+        pt-BR: Está tudo preparado. Commite com a mensagem `Add product list`.
+      accept:
+        - git commit -m "Add product list"
+        - git commit -m 'Add product list'
+        - git commit --message "Add product list"
+        - git commit --message="Add product list"
+      explanation:
+        en: "`-m` gives the message on the command line. Without it, Git opens an editor for you to write it."
+        pt-BR: "O `-m` passa a mensagem na linha de comando. Sem ele, o Git abre um editor para você escrever."
+    - id: status-short
+      type: choice
+      manual: git-basics
+      prompt:
+        en: "What does `??` mean in front of `notes.txt` in `git status -s`?"
+        pt-BR: "O que significa o `??` na frente de `notes.txt` no `git status -s`?"
+      code: |-
+        $ git status -s
+        M  app.py
+         M README.md
+        ?? notes.txt
+      options:
+        - en: Git has never tracked notes.txt
+          pt-BR: O Git nunca acompanhou o notes.txt
+        - en: notes.txt has a conflict
+          pt-BR: O notes.txt tem um conflito
+        - en: notes.txt was deleted
+          pt-BR: O notes.txt foi apagado
+        - en: notes.txt is staged
+          pt-BR: O notes.txt está preparado
+      answer: 0
+      explanation:
+        en: "`??` is untracked. `M ` (left column) is staged, ` M` (right column) is modified but not staged."
+        pt-BR: "`??` é não acompanhado. `M ` (coluna da esquerda) é preparado, ` M` (coluna da direita) é modificado mas não preparado."
+    - id: identity
+      type: fill
+      manual: git-basics
+      prompt:
+        en: Set the email Git writes into your commits, for every repository on this machine.
+        pt-BR: Defina o email que o Git grava nos seus commits, para todos os repositórios desta máquina.
+      before: git config
+      after: user.email "ana@example.com"
+      options:
+        - en: --global
+        - en: --local
+        - en: --system
+        - en: --file
+      answer: 0
+      explanation:
+        en: "`--global` writes to `~/.gitconfig`, used by all your repositories. `--local` would set it only for the current one."
+        pt-BR: "O `--global` grava no `~/.gitconfig`, usado por todos os seus repositórios. O `--local` definiria só para o atual."
+    - id: partial
+      type: build
+      manual: git-basics
+      prompt:
+        en: You fixed two unrelated bugs, in `cart.py` and in `login.py`. Commit only the cart fix.
+        pt-BR: Você corrigiu dois bugs sem relação, no `cart.py` e no `login.py`. Commite só a correção do carrinho.
+      tokens: ["git add cart.py", "&&", "git commit -m \"Fix cart total\"", "git add .", "git commit -am \"Fix cart total\"", "git push"]
+      answerTokens: ["git add cart.py", "&&", "git commit -m \"Fix cart total\""]
+      explanation:
+        en: "Staging only `cart.py` keeps the login fix out of this commit. `git add .` or `commit -a` would take both."
+        pt-BR: "Preparar só o `cart.py` deixa a correção do login fora deste commit. `git add .` ou `commit -a` levariam os dois."

@@ -1,0 +1,108 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: git-log
+spec:
+  trackRef:
+    name: git
+  unit: basics
+  order: 3
+  title:
+    en: Reading the history
+    pt-BR: Lendo o histórico
+  concepts: [git-history]
+  exercises:
+    - id: oneline
+      type: command
+      manual: git-history
+      prompt:
+        en: Show the history with one short line per commit.
+        pt-BR: Mostre o histórico com uma linha curta por commit.
+      accept:
+        - git log --oneline
+        - git log --pretty=oneline
+        - git log --format=oneline
+      explanation:
+        en: "`--oneline` shows the short hash and the first line of each message."
+        pt-BR: "O `--oneline` mostra o hash curto e a primeira linha de cada mensagem."
+    - id: file-history
+      type: fill
+      manual: git-history
+      prompt:
+        en: List only the commits that changed `checkout.py`.
+        pt-BR: Liste só os commits que mexeram no `checkout.py`.
+      before: git log --oneline
+      after: checkout.py
+      options:
+        - en: "--"
+        - en: "-S"
+        - en: "--grep"
+        - en: "|"
+      answer: 0
+      explanation:
+        en: "`--` separates options from paths. `git log -- checkout.py` lists the commits that touched that file."
+        pt-BR: "O `--` separa opções de caminhos. `git log -- checkout.py` lista os commits que mexeram nesse arquivo."
+    - id: pickaxe
+      type: choice
+      manual: git-history
+      prompt:
+        en: Someone deleted the constant `MAX_RETRIES` some time ago. Which command finds the commit that removed it?
+        pt-BR: Alguém apagou a constante `MAX_RETRIES` faz tempo. Qual comando acha o commit que removeu?
+      options:
+        - en: git log -S MAX_RETRIES
+        - en: git log --grep MAX_RETRIES
+        - en: git blame MAX_RETRIES
+        - en: git diff MAX_RETRIES
+      answer: 0
+      explanation:
+        en: "`-S` searches the **changes** for text that was added or removed. `--grep` only searches commit messages."
+        pt-BR: "O `-S` procura nas **mudanças** um texto que foi adicionado ou removido. O `--grep` só procura nas mensagens."
+    - id: head-tilde
+      type: choice
+      manual: git-history
+      prompt:
+        en: "In this history, which commit is `HEAD~2`?"
+        pt-BR: "Neste histórico, qual commit é o `HEAD~2`?"
+      code: |-
+        $ git log --oneline
+        e4f5a6b (HEAD -> main) Add coupon field
+        c3d4e5f Fix cart total
+        a1b2c3d Add product list
+        9f8e7d6 Initial commit
+      options:
+        - en: a1b2c3d Add product list
+        - en: c3d4e5f Fix cart total
+        - en: 9f8e7d6 Initial commit
+        - en: e4f5a6b Add coupon field
+      answer: 0
+      explanation:
+        en: "`HEAD` is e4f5a6b, `HEAD~1` its parent c3d4e5f, and `HEAD~2` the grandparent a1b2c3d."
+        pt-BR: "O `HEAD` é o e4f5a6b, o `HEAD~1` é o pai c3d4e5f, e o `HEAD~2` é o avô a1b2c3d."
+    - id: show-file
+      type: command
+      manual: git-history
+      prompt:
+        en: Print `config.yaml` as it was in commit `a1b2c3d`, without changing any file.
+        pt-BR: Imprima o `config.yaml` como estava no commit `a1b2c3d`, sem mudar nenhum arquivo.
+      accept:
+        - git show a1b2c3d:config.yaml
+        - git show a1b2c3d:./config.yaml
+        - git cat-file -p a1b2c3d:config.yaml
+      explanation:
+        en: "`git show <commit>:<path>` prints a file from any commit. `git restore --source` would overwrite your copy instead."
+        pt-BR: "O `git show <commit>:<caminho>` imprime um arquivo de qualquer commit. O `git restore --source` sobrescreveria a sua cópia."
+    - id: blame
+      type: choice
+      manual: git-history
+      prompt:
+        en: A strange line in `pricing.py` makes no sense to you. What is the fastest way to find the commit, and its message, that wrote it?
+        pt-BR: Uma linha estranha no `pricing.py` não faz sentido para você. Qual o jeito mais rápido de achar o commit, e a mensagem dele, que escreveu essa linha?
+      options:
+        - en: git blame pricing.py
+        - en: git log --oneline
+        - en: git status pricing.py
+        - en: git diff pricing.py
+      answer: 0
+      explanation:
+        en: "`git blame` shows, for each line, the commit that last changed it. Then `git show <hash>` tells you why."
+        pt-BR: "O `git blame` mostra, para cada linha, o commit que mexeu nela por último. Depois o `git show <hash>` conta o porquê."

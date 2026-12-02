@@ -1,0 +1,92 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: git-tags
+spec:
+  trackRef:
+    name: git
+  unit: teamwork
+  order: 2
+  title:
+    en: Tags and versions
+    pt-BR: Tags e versões
+  concepts: [git-tags]
+  exercises:
+    - id: annotated
+      type: command
+      manual: git-tags
+      prompt:
+        en: Create an annotated tag `v1.3.0` on the current commit with the message `Release 1.3.0`.
+        pt-BR: Crie uma tag anotada `v1.3.0` no commit atual com a mensagem `Release 1.3.0`.
+      accept:
+        - git tag -a v1.3.0 -m "Release 1.3.0"
+        - git tag -a v1.3.0 -m 'Release 1.3.0'
+        - git tag -am "Release 1.3.0" v1.3.0
+        - git tag v1.3.0 -a -m "Release 1.3.0"
+        - git tag -m "Release 1.3.0" -a v1.3.0
+        - git tag -a -m "Release 1.3.0" v1.3.0
+      explanation:
+        en: "`-a` makes it annotated, recording who tagged, when and why."
+        pt-BR: "O `-a` deixa ela anotada, registrando quem marcou, quando e por quê."
+    - id: push-tag
+      type: command
+      manual: git-tags
+      prompt:
+        en: "`git push` did not send your tag. Push `v1.3.0` to `origin`."
+        pt-BR: "O `git push` não enviou sua tag. Envie a `v1.3.0` para o `origin`."
+      accept:
+        - git push origin v1.3.0
+        - git push origin tag v1.3.0
+        - git push origin refs/tags/v1.3.0
+      explanation:
+        en: "Tags are not pushed by default. Name it, or use `git push --follow-tags`."
+        pt-BR: "Tags não vão no push por padrão. Diga o nome, ou use `git push --follow-tags`."
+    - id: semver-fix
+      type: choice
+      manual: git-tags
+      prompt:
+        en: The current version is `2.4.1`. The release only fixes bugs. What is the next version?
+        pt-BR: A versão atual é `2.4.1`. A release só corrige bugs. Qual é a próxima versão?
+      options:
+        - en: 2.4.2
+        - en: 2.5.0
+        - en: 3.0.0
+        - en: 2.4.1.1
+      answer: 0
+      explanation:
+        en: "Bug fixes bump PATCH."
+        pt-BR: "Correções de bug aumentam o PATCH."
+    - id: semver-break
+      type: choice
+      manual: git-tags
+      prompt:
+        en: "From `2.4.2`, the release adds a feature and removes an old API endpoint clients still use. Next version?"
+        pt-BR: "A partir da `2.4.2`, a release adiciona uma feature e remove um endpoint antigo que clientes ainda usam. Próxima versão?"
+      options:
+        - en: 3.0.0
+        - en: 2.5.0
+        - en: 2.4.3
+        - en: 3.5.2
+      answer: 0
+      explanation:
+        en: "Removing something clients use is a breaking change: MAJOR, and the numbers to its right reset to 0."
+        pt-BR: "Remover algo que os clientes usam é uma mudança incompatível: MAJOR, e os números à direita voltam a 0."
+    - id: move-tag
+      type: choice
+      manual: git-tags
+      prompt:
+        en: You pushed `v1.3.0` on the wrong commit an hour ago, and CI already built and published it. What now?
+        pt-BR: Você enviou a `v1.3.0` no commit errado há uma hora, e o CI já fez build e publicou. E agora?
+      options:
+        - en: Release v1.3.1 from the right commit
+          pt-BR: Lançar a v1.3.1 a partir do commit certo
+        - en: Move v1.3.0 with git tag -f and push --force
+          pt-BR: Mover a v1.3.0 com git tag -f e push --force
+        - en: Delete the remote repository
+          pt-BR: Apagar o repositório remoto
+        - en: Nothing, tags do not matter
+          pt-BR: Nada, tags não importam
+      answer: 0
+      explanation:
+        en: "Others already used `v1.3.0`. Moving it means two different things share one name. Ship a new version instead."
+        pt-BR: "Outras pessoas já usaram a `v1.3.0`. Mover faz duas coisas diferentes terem o mesmo nome. Lance uma versão nova."

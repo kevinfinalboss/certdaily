@@ -1,0 +1,114 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: git-conflicts
+spec:
+  trackRef:
+    name: git
+  unit: branches
+  order: 3
+  title:
+    en: Resolving conflicts
+    pt-BR: Resolvendo conflitos
+  concepts: [git-merge]
+  exercises:
+    - id: why
+      type: choice
+      manual: git-merge
+      prompt:
+        en: When does a merge stop with a conflict?
+        pt-BR: Quando um merge para com conflito?
+      options:
+        - en: Both branches changed the same lines of a file
+          pt-BR: Os dois branches mudaram as mesmas linhas de um arquivo
+        - en: Both branches changed the same file, anywhere in it
+          pt-BR: Os dois branches mudaram o mesmo arquivo, em qualquer lugar
+        - en: The branch is older than a week
+          pt-BR: O branch tem mais de uma semana
+        - en: The branches have different authors
+          pt-BR: Os branches têm autores diferentes
+      answer: 0
+      explanation:
+        en: "Git merges changes to different parts of the same file on its own. It only asks you when both sides touched the same lines."
+        pt-BR: "O Git junta sozinho mudanças em partes diferentes do mesmo arquivo. Ele só pergunta quando os dois lados mexeram nas mesmas linhas."
+    - id: sides
+      type: choice
+      manual: git-merge
+      prompt:
+        en: You are on `main` and ran `git merge feat/slow-clients`. Which value came from `main`?
+        pt-BR: Você está no `main` e rodou `git merge feat/slow-clients`. Qual valor veio do `main`?
+      code: |-
+        <<<<<<< HEAD
+        timeout: 30
+        =======
+        timeout: 60
+        >>>>>>> feat/slow-clients
+      options:
+        - en: "timeout: 30"
+        - en: "timeout: 60"
+        - en: Both
+          pt-BR: Os dois
+        - en: Neither, these are the merge base values
+          pt-BR: Nenhum, são os valores da base do merge
+      answer: 0
+      explanation:
+        en: "The top part, up to `=======`, is HEAD: the branch you are on. The bottom part is the branch being merged in."
+        pt-BR: "A parte de cima, até o `=======`, é o HEAD: o branch em que você está. A de baixo é o branch que está entrando."
+    - id: leftover
+      type: bug
+      manual: git-merge
+      prompt:
+        en: This file was committed after a conflict and now the app fails to parse it. Tap the line that should not be there.
+        pt-BR: Este arquivo foi commitado depois de um conflito e agora o app não consegue ler. Toque na linha que não devia estar ali.
+      file: config.yaml
+      lines:
+        - "server:"
+        - "  port: 8080"
+        - "  timeout: 60"
+        - ">>>>>>> feat/slow-clients"
+        - "  workers: 4"
+      answer: 3
+      explanation:
+        en: "A conflict marker survived the resolution. Before committing, search for them: `grep -rn '<<<<<<<\\|>>>>>>>' .`."
+        pt-BR: "Uma marcação de conflito sobrou da resolução. Antes de commitar, procure por elas: `grep -rn '<<<<<<<\\|>>>>>>>' .`."
+    - id: steps
+      type: build
+      manual: git-merge
+      prompt:
+        en: You fixed the conflict in `config.yaml` in your editor. Finish the merge.
+        pt-BR: Você corrigiu o conflito no `config.yaml` no editor. Termine o merge.
+      tokens: ["git add config.yaml", "&&", "git commit --no-edit", "git merge --abort", "git stash", "git push --force"]
+      answerTokens: ["git add config.yaml", "&&", "git commit --no-edit"]
+      explanation:
+        en: "`git add` marks the file as resolved, and the commit records the merge. `--no-edit` keeps Git's suggested message."
+        pt-BR: "O `git add` marca o arquivo como resolvido, e o commit registra o merge. O `--no-edit` mantém a mensagem sugerida pelo Git."
+    - id: abort
+      type: command
+      manual: git-merge
+      prompt:
+        en: The conflict is a mess and you want to talk to your teammate first. Cancel the merge and go back to how things were.
+        pt-BR: O conflito está uma bagunça e você quer conversar com o colega antes. Cancele o merge e volte como estava.
+      accept:
+        - git merge --abort
+      explanation:
+        en: "`git merge --abort` restores the branch and the files to before the merge started."
+        pt-BR: "O `git merge --abort` devolve o branch e os arquivos para antes do merge começar."
+    - id: avoid
+      type: choice
+      manual: git-merge
+      prompt:
+        en: What makes big conflicts less likely?
+        pt-BR: O que deixa conflitos grandes menos prováveis?
+      options:
+        - en: Short-lived branches, merged often
+          pt-BR: Branches curtos, mergeados com frequência
+        - en: Long branches merged once, at the end
+          pt-BR: Branches longos mergeados uma vez, no final
+        - en: Always using git push --force
+          pt-BR: Usar sempre git push --force
+        - en: Never pulling main into your branch
+          pt-BR: Nunca trazer o main para o seu branch
+      answer: 0
+      explanation:
+        en: "The longer two branches drift apart, the more lines both touch. Merging little and often keeps each conflict small."
+        pt-BR: "Quanto mais tempo dois branches ficam separados, mais linhas os dois tocam. Juntar pouco e sempre mantém cada conflito pequeno."

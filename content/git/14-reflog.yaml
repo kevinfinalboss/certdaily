@@ -1,0 +1,100 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: git-reflog
+spec:
+  trackRef:
+    name: git
+  unit: rescue
+  order: 2
+  title:
+    en: Recovering lost commits
+    pt-BR: Recuperando commits perdidos
+  concepts: [git-reflog]
+  exercises:
+    - id: show
+      type: command
+      manual: git-reflog
+      prompt:
+        en: You ran `git reset --hard HEAD~2` by mistake. Show the list of everywhere HEAD has been.
+        pt-BR: Você rodou `git reset --hard HEAD~2` sem querer. Mostre a lista de todos os lugares por onde o HEAD passou.
+      accept:
+        - git reflog
+        - git reflog show
+        - git log -g
+        - git reflog show HEAD
+      explanation:
+        en: "The reflog records every move of HEAD, including the commit you were on before the reset."
+        pt-BR: "O reflog registra cada movimento do HEAD, inclusive o commit em que você estava antes do reset."
+    - id: which
+      type: choice
+      manual: git-reflog
+      prompt:
+        en: Which commit do you want back?
+        pt-BR: Qual commit você quer de volta?
+      code: |-
+        $ git reflog
+        a1b2c3d HEAD@{0}: reset: moving to HEAD~2
+        9f8e7d6 HEAD@{1}: commit: Add payment retry
+        5c4b3a2 HEAD@{2}: commit: Add payment client
+        a1b2c3d HEAD@{3}: commit: Add order model
+      options:
+        - en: 9f8e7d6, where HEAD was right before the reset
+          pt-BR: 9f8e7d6, onde o HEAD estava logo antes do reset
+        - en: a1b2c3d, the current commit
+          pt-BR: a1b2c3d, o commit atual
+        - en: 5c4b3a2 only
+          pt-BR: Só o 5c4b3a2
+        - en: They are gone, nothing can be done
+          pt-BR: Eles se foram, não tem o que fazer
+      answer: 0
+      explanation:
+        en: "`HEAD@{1}`, 9f8e7d6, is the tip before the reset, and its parent 5c4b3a2 comes back with it."
+        pt-BR: "O `HEAD@{1}`, 9f8e7d6, é a ponta antes do reset, e o pai dele, 5c4b3a2, volta junto."
+    - id: restore-branch
+      type: command
+      manual: git-reflog
+      prompt:
+        en: Undo the bad reset by moving your branch back to `HEAD@{1}`.
+        pt-BR: Desfaça o reset errado voltando seu branch para o `HEAD@{1}`.
+      accept:
+        - git reset --hard HEAD@{1}
+        - git reset --hard 9f8e7d6
+      explanation:
+        en: "A reset is undone by another reset to where you were. `HEAD@{1}` names that place."
+        pt-BR: "Um reset se desfaz com outro reset para onde você estava. O `HEAD@{1}` dá nome a esse lugar."
+    - id: deleted-branch
+      type: fill
+      manual: git-reflog
+      prompt:
+        en: "`git branch -D feat/payments` printed `Deleted branch feat/payments (was 9f8e7d6).` Bring the branch back."
+        pt-BR: "O `git branch -D feat/payments` imprimiu `Deleted branch feat/payments (was 9f8e7d6).` Traga o branch de volta."
+      before: git branch feat/payments
+      options:
+        - en: 9f8e7d6
+        - en: HEAD
+        - en: origin/main
+        - en: --restore
+      answer: 0
+      explanation:
+        en: "A branch is only a name. Pointing a new one at the old hash brings it back, commits and all."
+        pt-BR: "Um branch é só um nome. Apontar um novo para o hash antigo traz de volta, com todos os commits."
+    - id: limits
+      type: choice
+      manual: git-reflog
+      prompt:
+        en: Which of these can the reflog NOT bring back?
+        pt-BR: Qual destes o reflog NÃO consegue trazer de volta?
+      options:
+        - en: Edits you never committed, discarded with git restore
+          pt-BR: Edições nunca commitadas, descartadas com git restore
+        - en: Commits removed by git reset --hard
+          pt-BR: Commits removidos por git reset --hard
+        - en: A branch deleted with git branch -D
+          pt-BR: Um branch apagado com git branch -D
+        - en: Commits dropped in an interactive rebase
+          pt-BR: Commits descartados num rebase interativo
+      answer: 0
+      explanation:
+        en: "The reflog only knows commits. Commit early, even as WIP, and almost nothing is ever really lost."
+        pt-BR: "O reflog só conhece commits. Commite cedo, nem que seja WIP, e quase nada se perde de verdade."

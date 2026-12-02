@@ -1,0 +1,96 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: git-merging
+spec:
+  trackRef:
+    name: git
+  unit: branches
+  order: 2
+  title:
+    en: Merging branches
+    pt-BR: Fazendo merge de branches
+  concepts: [git-merge, git-branches, git-history]
+  exercises:
+    - id: direction
+      type: build
+      manual: git-merge
+      prompt:
+        en: Bring the commits of `feat/search` into `main`.
+        pt-BR: Traga os commits do `feat/search` para o `main`.
+      tokens: ["git switch main", "&&", "git merge feat/search", "git switch feat/search", "git merge main", "git push"]
+      answerTokens: ["git switch main", "&&", "git merge feat/search"]
+      explanation:
+        en: "`git merge X` brings X into the branch you are **on**, so switch to the receiving branch first."
+        pt-BR: "O `git merge X` traz o X para o branch em que você **está**, então troque antes para o branch que recebe."
+    - id: fast-forward
+      type: choice
+      manual: git-merge
+      prompt:
+        en: "`main` has not changed since `feat/search` was created. What happens on `git merge feat/search`?"
+        pt-BR: "O `main` não mudou desde que o `feat/search` foi criado. O que acontece no `git merge feat/search`?"
+      options:
+        - en: main just moves forward to the branch's last commit
+          pt-BR: O main só avança até o último commit do branch
+        - en: Git creates a merge commit with two parents
+          pt-BR: O Git cria um commit de merge com dois pais
+        - en: Git reports a conflict
+          pt-BR: O Git reporta um conflito
+        - en: The branch is deleted
+          pt-BR: O branch é apagado
+      answer: 0
+      explanation:
+        en: "With nothing to combine, Git does a **fast-forward**: it slides the pointer. `--no-ff` would force a merge commit."
+        pt-BR: "Sem nada para combinar, o Git faz um **fast-forward**: desliza o ponteiro. O `--no-ff` forçaria um commit de merge."
+    - id: no-ff
+      type: fill
+      manual: git-merge
+      prompt:
+        en: Merge `feat/search` and always create a merge commit, so the branch stays visible in the graph.
+        pt-BR: Faça merge do `feat/search` sempre criando um commit de merge, para o branch continuar visível no grafo.
+      before: git merge
+      after: feat/search
+      options:
+        - en: --no-ff
+        - en: --ff-only
+        - en: --squash
+        - en: --abort
+      answer: 0
+      explanation:
+        en: "`--no-ff` disables fast-forward. `--ff-only` does the opposite: it refuses unless a fast-forward is possible."
+        pt-BR: "O `--no-ff` desliga o fast-forward. O `--ff-only` faz o contrário: recusa a não ser que dê fast-forward."
+    - id: merge-parents
+      type: choice
+      manual: git-merge
+      prompt:
+        en: What is special about a merge commit?
+        pt-BR: O que um commit de merge tem de especial?
+      options:
+        - en: It has two parents
+          pt-BR: Ele tem dois pais
+        - en: It cannot be reverted
+          pt-BR: Ele não pode ser revertido
+        - en: It has no changes of its own, ever
+          pt-BR: Ele nunca tem mudanças próprias
+        - en: It is only created by GitHub
+          pt-BR: Ele só é criado pelo GitHub
+      answer: 0
+      explanation:
+        en: "A merge commit joins two lines of history, so it points to the last commit of each branch."
+        pt-BR: "Um commit de merge junta duas linhas do histórico, então aponta para o último commit de cada branch."
+    - id: graph
+      type: command
+      manual: git-history
+      prompt:
+        en: Draw the history of every branch as a graph, one line per commit.
+        pt-BR: Desenhe o histórico de todos os branches como grafo, uma linha por commit.
+      accept:
+        - git log --oneline --graph --all
+        - git log --oneline --all --graph
+        - git log --graph --oneline --all
+        - git log --graph --all --oneline
+        - git log --all --graph --oneline
+        - git log --all --oneline --graph
+      explanation:
+        en: "`--graph` draws the lines, `--all` includes every branch and `--oneline` keeps it compact."
+        pt-BR: "O `--graph` desenha as linhas, o `--all` inclui todos os branches e o `--oneline` deixa compacto."

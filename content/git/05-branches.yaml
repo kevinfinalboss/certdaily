@@ -1,0 +1,118 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Lesson
+metadata:
+  name: git-branches
+spec:
+  trackRef:
+    name: git
+  unit: branches
+  order: 1
+  title:
+    en: Branches
+    pt-BR: Branches
+  concepts: [git-branches]
+  exercises:
+    - id: what-is
+      type: choice
+      manual: git-branches
+      prompt:
+        en: What does Git do when you create a branch?
+        pt-BR: O que o Git faz quando você cria um branch?
+      options:
+        - en: Creates a name that points to the current commit
+          pt-BR: Cria um nome que aponta para o commit atual
+        - en: Copies all files into a new folder
+          pt-BR: Copia todos os arquivos para uma pasta nova
+        - en: Creates an empty commit
+          pt-BR: Cria um commit vazio
+        - en: Pushes a copy of main to the remote
+          pt-BR: Envia uma cópia do main para o remoto
+      answer: 0
+      explanation:
+        en: "A branch is a pointer to a commit, which is why creating one is instant. It moves forward as you commit."
+        pt-BR: "Um branch é um ponteiro para um commit, por isso criar um é instantâneo. Ele avança conforme você commita."
+    - id: create-switch
+      type: command
+      manual: git-branches
+      prompt:
+        en: Create a branch named `feat/search` and switch to it, in one command.
+        pt-BR: Crie um branch chamado `feat/search` e troque para ele, num comando só.
+      accept:
+        - git switch -c feat/search
+        - git checkout -b feat/search
+        - git switch --create feat/search
+      explanation:
+        en: "`git switch -c` creates and switches. `git checkout -b` is the older way and still works."
+        pt-BR: "O `git switch -c` cria e troca. O `git checkout -b` é o jeito antigo e ainda funciona."
+    - id: list
+      type: choice
+      manual: git-branches
+      prompt:
+        en: Which branch are you on?
+        pt-BR: Em qual branch você está?
+      code: |-
+        $ git branch
+          feat/search
+        * fix/login
+          main
+      options:
+        - en: fix/login
+        - en: feat/search
+        - en: main
+        - en: None, HEAD is detached
+          pt-BR: Nenhum, o HEAD está destacado
+      answer: 0
+      explanation:
+        en: "The `*` marks the current branch, the one HEAD points to."
+        pt-BR: "O `*` marca o branch atual, aquele para onde o HEAD aponta."
+    - id: delete
+      type: fill
+      manual: git-branches
+      prompt:
+        en: "`fix/login` was merged into main. Delete it, letting Git refuse if it was not merged after all."
+        pt-BR: "O `fix/login` foi mergeado no main. Apague, deixando o Git recusar se no fim não tiver sido mergeado."
+      before: git branch
+      after: fix/login
+      options:
+        - en: -d
+        - en: -D
+        - en: -m
+        - en: -c
+      answer: 0
+      explanation:
+        en: "`-d` deletes only merged branches. `-D` forces it and can throw away unmerged work."
+        pt-BR: "O `-d` só apaga branches mergeados. O `-D` força e pode jogar fora trabalho não mergeado."
+    - id: detached
+      type: choice
+      manual: git-branches
+      prompt:
+        en: You ran `git checkout 3f9a1c2`, made two commits and now want to keep them. What do you do before switching away?
+        pt-BR: Você rodou `git checkout 3f9a1c2`, fez dois commits e agora quer mantê-los. O que você faz antes de trocar de lugar?
+      options:
+        - en: git switch -c keep-this
+        - en: git commit --amend
+        - en: git stash
+        - en: git push
+      answer: 0
+      explanation:
+        en: "On a detached HEAD, new commits belong to no branch. Creating a branch there gives them a name so they are not lost."
+        pt-BR: "Com o HEAD destacado, os commits novos não pertencem a nenhum branch. Criar um branch ali dá um nome a eles para não se perderem."
+    - id: blocked-switch
+      type: choice
+      manual: git-branches
+      prompt:
+        en: "`git switch main` fails with `Your local changes to the following files would be overwritten`. Which of these does NOT help?"
+        pt-BR: "O `git switch main` falha com `Your local changes to the following files would be overwritten`. Qual destes NÃO ajuda?"
+      options:
+        - en: git switch main again, a second time
+          pt-BR: git switch main de novo, uma segunda vez
+        - en: Commit the changes first
+          pt-BR: Commitar as mudanças antes
+        - en: git stash, then switch
+          pt-BR: git stash, e depois trocar
+        - en: Discard them with git restore, if they are not needed
+          pt-BR: Descartar com git restore, se não forem necessárias
+      answer: 0
+      explanation:
+        en: "Git refuses to overwrite uncommitted edits. Save them (commit or stash) or discard them, then switch."
+        pt-BR: "O Git se recusa a sobrescrever edições não commitadas. Salve (commit ou stash) ou descarte, e depois troque."

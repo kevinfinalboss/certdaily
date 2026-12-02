@@ -1,0 +1,234 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-network-policy
+spec:
+  trackRef:
+    name: kubernetes
+  unit: security
+  order: 3
+  readingMinutes: 6
+  title:
+    en: NetworkPolicy
+    pt-BR: NetworkPolicy
+  summary:
+    en: A firewall between pods. Once a policy selects a pod, only the traffic some policy allows gets through.
+    pt-BR: Um firewall entre pods. Quando uma policy seleciona um pod, só passa o tráfego que alguma policy permite.
+  related: [k8s-service, k8s-labels, k8s-security-context]
+  body:
+    en: |
+      ## Open by default
+
+      Without policies, every pod can talk to every other pod in the cluster, in any namespace. If one is compromised, the attacker can reach your database directly. **NetworkPolicies** close that.
+
+      They are enforced by the network plugin (Cilium, Calico...). A plugin without support, such as plain flannel, accepts the objects and **ignores** them.
+
+      ## How selection works
+
+      - `podSelector` picks the pods the policy **protects**.
+      - Once **any** policy selects a pod for a direction (`Ingress` or `Egress`), that direction is **deny by default** for it.
+      - Policies only **add** allowed traffic. Their rules are combined; there is no order and no deny rule.
+
+      ## Default deny, then allow
+
+      ```yaml
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: default-deny-ingress
+      spec:
+        podSelector: {}           # every pod in the namespace
+        policyTypes: [Ingress]    # no ingress rules: nothing comes in
+      ---
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: api-from-web
+      spec:
+        podSelector:
+          matchLabels: {app: api}         # protects the api pods
+        policyTypes: [Ingress]
+        ingress:
+          - from:
+              - podSelector:
+                  matchLabels: {app: web} # only web pods
+            ports:
+              - {protocol: TCP, port: 8080}
+      ```
+
+      ```diagram
+      title: web may call api, nothing else may
+      nodes:
+        - {id: web, icon: pod, label: web, at: [0, 0], state: ok}
+        - {id: api, icon: pod, label: api, note: ":8080", at: [2, 0], state: ok}
+        - {id: db, icon: database, label: db, note: ":5432", at: [4, 0], state: ok}
+        - {id: other, icon: pod, label: debug, at: [0, 1.5], state: bad}
+      edges:
+        - {from: web, to: api, label: allowed, flow: true}
+        - {from: api, to: db, label: allowed, flow: true}
+        - {from: other, to: api, label: denied, dashed: true}
+        - {from: web, to: db, label: denied, dashed: true}
+      ```
+
+      ## Who can be in `from` and `to`
+
+      | Peer | Matches |
+      |---|---|
+      | `podSelector` | pods in the **same namespace** |
+      | `namespaceSelector` | all pods in namespaces with those labels |
+      | `namespaceSelector` **and** `podSelector` in one item | those pods in those namespaces |
+      | `ipBlock` | IP ranges, usually outside the cluster |
+
+      The YAML detail that changes everything:
+
+      ```yaml
+      from:
+        - namespaceSelector: {matchLabels: {team: shop}}
+          podSelector: {matchLabels: {app: web}}     # one item: web pods IN shop namespaces
+      ---
+      from:
+        - namespaceSelector: {matchLabels: {team: shop}}
+        - podSelector: {matchLabels: {app: web}}     # two items: ANY pod in shop namespaces, OR web pods here
+      ```
+
+      To match one namespace by name, use the automatic label `kubernetes.io/metadata.name: shop`.
+
+      ## Egress and DNS
+
+      An egress default deny also blocks **DNS**, so nothing resolves names anymore. Allow it explicitly:
+
+      ```yaml
+        egress:
+          - to:
+              - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+                podSelector: {matchLabels: {k8s-app: kube-dns}}
+            ports:
+              - {protocol: UDP, port: 53}
+              - {protocol: TCP, port: 53}
+      ```
+
+      ## Testing
+
+      ```bash
+      kubectl get networkpolicy
+      kubectl describe networkpolicy api-from-web
+      kubectl exec deploy/web -- curl -s --max-time 3 http://api:8080/health   # should work
+      kubectl exec deploy/debug -- curl -s --max-time 3 http://api:8080/health # should time out
+      ```
+
+      Blocked traffic usually **times out**; it is not refused. Always use `--max-time`.
+
+      ## Common mistakes
+
+      - The ports in a policy are the **pod's** port (`targetPort`), not the Service's port.
+      - Labels that do not match: a typo in `podSelector` protects nothing, or allows nothing.
+      - Egress deny without the DNS rule.
+      - Expecting policies to work on a plugin that does not enforce them.
+    pt-BR: |
+      ## Aberto por padrão
+
+      Sem policies, todo pod consegue falar com todo outro pod do cluster, em qualquer namespace. Se um é comprometido, o atacante chega direto no seu banco. As **NetworkPolicies** fecham isso.
+
+      Quem aplica é o plugin de rede (Cilium, Calico...). Um plugin sem suporte, como o flannel puro, aceita os objetos e **ignora**.
+
+      ## Como a seleção funciona
+
+      - O `podSelector` escolhe os pods que a policy **protege**.
+      - Quando **qualquer** policy seleciona um pod numa direção (`Ingress` ou `Egress`), essa direção passa a ser **negada por padrão** para ele.
+      - As policies só **adicionam** tráfego permitido. As regras se somam; não existe ordem nem regra de negação.
+
+      ## Negar por padrão, depois permitir
+
+      ```yaml
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: default-deny-ingress
+      spec:
+        podSelector: {}           # todos os pods do namespace
+        policyTypes: [Ingress]    # sem regras de ingress: nada entra
+      ---
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: api-from-web
+      spec:
+        podSelector:
+          matchLabels: {app: api}         # protege os pods api
+        policyTypes: [Ingress]
+        ingress:
+          - from:
+              - podSelector:
+                  matchLabels: {app: web} # só os pods web
+            ports:
+              - {protocol: TCP, port: 8080}
+      ```
+
+      ```diagram
+      title: o web pode chamar a api, mais ninguém pode
+      nodes:
+        - {id: web, icon: pod, label: web, at: [0, 0], state: ok}
+        - {id: api, icon: pod, label: api, note: ":8080", at: [2, 0], state: ok}
+        - {id: db, icon: database, label: db, note: ":5432", at: [4, 0], state: ok}
+        - {id: other, icon: pod, label: debug, at: [0, 1.5], state: bad}
+      edges:
+        - {from: web, to: api, label: permitido, flow: true}
+        - {from: api, to: db, label: permitido, flow: true}
+        - {from: other, to: api, label: negado, dashed: true}
+        - {from: web, to: db, label: negado, dashed: true}
+      ```
+
+      ## Quem pode estar no `from` e no `to`
+
+      | Peer | Pega |
+      |---|---|
+      | `podSelector` | pods do **mesmo namespace** |
+      | `namespaceSelector` | todos os pods dos namespaces com esses labels |
+      | `namespaceSelector` **e** `podSelector` num item só | esses pods nesses namespaces |
+      | `ipBlock` | faixas de IP, normalmente fora do cluster |
+
+      O detalhe de YAML que muda tudo:
+
+      ```yaml
+      from:
+        - namespaceSelector: {matchLabels: {team: shop}}
+          podSelector: {matchLabels: {app: web}}     # um item: pods web NOS namespaces shop
+      ---
+      from:
+        - namespaceSelector: {matchLabels: {team: shop}}
+        - podSelector: {matchLabels: {app: web}}     # dois itens: QUALQUER pod dos namespaces shop, OU pods web daqui
+      ```
+
+      Para pegar um namespace pelo nome, use o label automático `kubernetes.io/metadata.name: shop`.
+
+      ## Egress e DNS
+
+      Um default deny de egress também bloqueia o **DNS**, e nada mais resolve nomes. Libere explicitamente:
+
+      ```yaml
+        egress:
+          - to:
+              - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+                podSelector: {matchLabels: {k8s-app: kube-dns}}
+            ports:
+              - {protocol: UDP, port: 53}
+              - {protocol: TCP, port: 53}
+      ```
+
+      ## Testando
+
+      ```bash
+      kubectl get networkpolicy
+      kubectl describe networkpolicy api-from-web
+      kubectl exec deploy/web -- curl -s --max-time 3 http://api:8080/health   # deve funcionar
+      kubectl exec deploy/debug -- curl -s --max-time 3 http://api:8080/health # deve dar timeout
+      ```
+
+      Tráfego bloqueado normalmente dá **timeout**; ele não é recusado. Use sempre `--max-time`.
+
+      ## Erros comuns
+
+      - As portas numa policy são as do **pod** (`targetPort`), não a porta do Service.
+      - Labels que não batem: um erro de digitação no `podSelector` não protege nada, ou não libera nada.
+      - Egress deny sem a regra de DNS.
+      - Esperar que as policies funcionem num plugin que não aplica elas.

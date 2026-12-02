@@ -1,0 +1,136 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-volumes
+spec:
+  trackRef:
+    name: kubernetes
+  unit: storage
+  order: 1
+  readingMinutes: 4
+  title:
+    en: Volumes
+    pt-BR: Volumes
+  summary:
+    en: Directories mounted into containers. Some live as long as the pod, some project ConfigMaps and Secrets, some point to real disks.
+    pt-BR: Diretórios montados nos containers. Alguns vivem o mesmo tempo que o pod, alguns projetam ConfigMaps e Secrets, alguns apontam para discos de verdade.
+  related: [k8s-persistent-volumes, k8s-configmap, k8s-multi-container]
+  body:
+    en: |
+      ## Why volumes
+
+      A container's filesystem is thrown away when the container restarts. A **volume** is a directory that outlives the container, and that several containers of the same pod can share. You declare volumes in the pod and mount them in each container:
+
+      ```yaml
+      spec:
+        volumes:
+          - name: cache
+            emptyDir: {sizeLimit: 500Mi}
+          - name: config
+            configMap: {name: shop-config}
+        containers:
+          - name: app
+            image: ghcr.io/acme/shop:1.4.2
+            volumeMounts:
+              - {name: cache, mountPath: /var/cache/shop}
+              - {name: config, mountPath: /etc/shop, readOnly: true}
+      ```
+
+      ## The common types
+
+      | Type | Lives as long as | Use for |
+      |---|---|---|
+      | `emptyDir` | the pod | scratch space, sharing files between containers |
+      | `emptyDir: {medium: Memory}` | the pod, in RAM (counts against memory) | fast temporary files |
+      | `configMap`, `secret` | the object | config files, certificates |
+      | `projected` | the objects | several ConfigMaps, Secrets and the ServiceAccount token in one folder |
+      | `persistentVolumeClaim` | the claim, beyond any pod | databases, uploads: real data |
+      | `hostPath` | the node | node agents only; dangerous for apps |
+      | `image` | the pod | mount files from an OCI image, read-only |
+
+      ## ConfigMaps and Secrets as files
+
+      Each key becomes a file. Mounted this way, the files **are updated** when the ConfigMap changes (after up to a minute or so), unlike environment variables. The app still has to notice and reload.
+
+      ```yaml
+      volumes:
+        - name: tls
+          secret:
+            secretName: shop-tls
+            defaultMode: 0400
+            items:                       # only some keys, with chosen file names
+              - {key: tls.crt, path: server.crt}
+              - {key: tls.key, path: server.key}
+      ```
+
+      A `subPath` mount places one file without hiding the rest of the folder, but it is **never** updated.
+
+      ## Where emptyDir lives
+
+      An `emptyDir` is on the node's disk and counts as the pod's `ephemeral-storage`. Over its `sizeLimit`, or over the container's ephemeral-storage limit, the kubelet evicts the pod. When the pod is deleted, the data is gone: for data that must survive, use a [PersistentVolumeClaim](man:k8s-persistent-volumes).
+
+      ## Common mistakes
+
+      - Writing a database to `emptyDir`: a reschedule loses everything.
+      - Mounting a volume over a folder that already has files in the image: the image's files are hidden.
+      - Expecting a `subPath` mount of a ConfigMap to update.
+      - `hostPath` in app pods: they get tied to a node and can read the node's files.
+    pt-BR: |
+      ## Por que volumes
+
+      O sistema de arquivos de um container é jogado fora quando o container reinicia. Um **volume** é um diretório que sobrevive ao container, e que vários containers do mesmo pod podem compartilhar. Você declara os volumes no pod e monta em cada container:
+
+      ```yaml
+      spec:
+        volumes:
+          - name: cache
+            emptyDir: {sizeLimit: 500Mi}
+          - name: config
+            configMap: {name: shop-config}
+        containers:
+          - name: app
+            image: ghcr.io/acme/shop:1.4.2
+            volumeMounts:
+              - {name: cache, mountPath: /var/cache/shop}
+              - {name: config, mountPath: /etc/shop, readOnly: true}
+      ```
+
+      ## Os tipos comuns
+
+      | Tipo | Vive enquanto existir | Use para |
+      |---|---|---|
+      | `emptyDir` | o pod | espaço temporário, compartilhar arquivos entre containers |
+      | `emptyDir: {medium: Memory}` | o pod, em RAM (conta como memória) | arquivos temporários rápidos |
+      | `configMap`, `secret` | o objeto | arquivos de config, certificados |
+      | `projected` | os objetos | vários ConfigMaps, Secrets e o token da ServiceAccount numa pasta só |
+      | `persistentVolumeClaim` | o claim, além de qualquer pod | bancos, uploads: dados de verdade |
+      | `hostPath` | o nó | só agentes de nó; perigoso para apps |
+      | `image` | o pod | montar arquivos de uma imagem OCI, só leitura |
+
+      ## ConfigMaps e Secrets como arquivos
+
+      Cada chave vira um arquivo. Montados assim, os arquivos **são atualizados** quando o ConfigMap muda (depois de mais ou menos um minuto), ao contrário das variáveis de ambiente. O app ainda precisa perceber e recarregar.
+
+      ```yaml
+      volumes:
+        - name: tls
+          secret:
+            secretName: shop-tls
+            defaultMode: 0400
+            items:                       # só algumas chaves, com nomes de arquivo escolhidos
+              - {key: tls.crt, path: server.crt}
+              - {key: tls.key, path: server.key}
+      ```
+
+      Uma montagem com `subPath` coloca um arquivo só sem esconder o resto da pasta, mas ela **nunca** é atualizada.
+
+      ## Onde o emptyDir mora
+
+      Um `emptyDir` fica no disco do nó e conta como `ephemeral-storage` do pod. Passando do `sizeLimit`, ou do limite de ephemeral-storage do container, o kubelet despeja o pod. Quando o pod é apagado, os dados somem: para dados que precisam sobreviver, use um [PersistentVolumeClaim](man:k8s-persistent-volumes).
+
+      ## Erros comuns
+
+      - Gravar um banco num `emptyDir`: um reagendamento perde tudo.
+      - Montar um volume por cima de uma pasta que já tem arquivos na imagem: os arquivos da imagem ficam escondidos.
+      - Esperar que uma montagem de ConfigMap com `subPath` seja atualizada.
+      - `hostPath` em pods de app: eles ficam presos a um nó e podem ler os arquivos do nó.

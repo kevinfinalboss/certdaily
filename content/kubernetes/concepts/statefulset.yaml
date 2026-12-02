@@ -1,0 +1,172 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-statefulset
+spec:
+  trackRef:
+    name: kubernetes
+  unit: storage
+  order: 3
+  readingMinutes: 5
+  title:
+    en: StatefulSet
+    pt-BR: StatefulSet
+  summary:
+    en: Replicas with stable names, stable DNS and their own disk each, started and stopped in order. Built for databases and clusters.
+    pt-BR: Réplicas com nomes estáveis, DNS estável e um disco próprio cada, iniciadas e paradas em ordem. Feito para bancos e clusters.
+  related: [k8s-persistent-volumes, k8s-deployment, k8s-service]
+  body:
+    en: |
+      ## What a Deployment cannot do
+
+      Deployment pods are interchangeable: random names (`web-7d9f-x2k4p`), any of them can be replaced by any other, and they would all share one PVC. A database cluster needs the opposite: member 0 is the primary, member 1 is a replica of it, and each keeps **its own data**.
+
+      | | Deployment | StatefulSet |
+      |---|---|---|
+      | Pod names | random | `db-0`, `db-1`, `db-2`, forever |
+      | DNS per pod | no | `db-0.db.<ns>.svc.cluster.local` |
+      | Storage | shared claim, if any | one claim per pod, from `volumeClaimTemplates` |
+      | Start and stop | all at once | in order: 0, 1, 2 up; 2, 1, 0 down |
+
+      ## Example
+
+      ```yaml
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: db
+      spec:
+        clusterIP: None              # headless: DNS names per pod, no load balancing
+        selector: {app: db}
+        ports: [{port: 5432}]
+      ---
+      apiVersion: apps/v1
+      kind: StatefulSet
+      metadata:
+        name: db
+      spec:
+        serviceName: db              # the headless Service above
+        replicas: 3
+        selector:
+          matchLabels: {app: db}
+        template:
+          metadata:
+            labels: {app: db}
+          spec:
+            containers:
+              - name: postgres
+                image: postgres:17
+                volumeMounts: [{name: data, mountPath: /var/lib/postgresql/data}]
+        volumeClaimTemplates:
+          - metadata:
+              name: data
+            spec:
+              accessModes: [ReadWriteOnce]
+              resources:
+                requests: {storage: 10Gi}
+      ```
+
+      This creates the pods `db-0`, `db-1`, `db-2` and the claims `data-db-0`, `data-db-1`, `data-db-2`. If `db-1` is deleted, a new `db-1` comes back **with the same claim and the same data**.
+
+      ## The headless Service
+
+      A Service with `clusterIP: None` has no virtual IP. Its DNS name returns the IPs of all ready pods, and each pod gets its own name: `db-0.db`, `db-1.db`. Clients that must talk to a specific member, such as replicas finding the primary, use those names.
+
+      ## Scaling and updates
+
+      - Scaling down deletes the highest ordinals first, and **keeps their claims**: scale up again and the data is back. Delete the claims yourself when you no longer need them.
+      - `podManagementPolicy: Parallel` starts and stops pods all at once, when order does not matter.
+      - `updateStrategy: RollingUpdate` updates from the highest ordinal down. `partition: 2` updates only pods with ordinal 2 or more: a canary for stateful apps.
+
+      ```bash
+      kubectl get statefulsets
+      kubectl rollout status sts/db
+      kubectl scale sts/db --replicas=5
+      ```
+
+      ## Should you run databases on Kubernetes?
+
+      A StatefulSet gives identity and storage; it does not do backups, failover or replication. Those come from the database itself or from an **operator** (CloudNativePG, Strimzi for Kafka) that manages a StatefulSet for you. Many teams prefer a managed database instead.
+
+      ## Common mistakes
+
+      - Forgetting the headless Service, or pointing `serviceName` to a normal Service: per-pod DNS names do not resolve.
+      - Expecting `kubectl delete sts` to delete the data: claims stay.
+      - Changing `volumeClaimTemplates` after creation: it cannot be changed.
+    pt-BR: |
+      ## O que um Deployment não faz
+
+      Os pods de um Deployment são intercambiáveis: nomes aleatórios (`web-7d9f-x2k4p`), qualquer um pode ser trocado por qualquer outro, e todos dividiriam um PVC só. Um cluster de banco precisa do contrário: o membro 0 é o primário, o membro 1 é réplica dele, e cada um guarda **os próprios dados**.
+
+      | | Deployment | StatefulSet |
+      |---|---|---|
+      | Nomes dos pods | aleatórios | `db-0`, `db-1`, `db-2`, para sempre |
+      | DNS por pod | não | `db-0.db.<ns>.svc.cluster.local` |
+      | Storage | claim compartilhado, se houver | um claim por pod, a partir de `volumeClaimTemplates` |
+      | Subir e parar | tudo de uma vez | em ordem: 0, 1, 2 subindo; 2, 1, 0 descendo |
+
+      ## Exemplo
+
+      ```yaml
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: db
+      spec:
+        clusterIP: None              # headless: nomes DNS por pod, sem balanceamento
+        selector: {app: db}
+        ports: [{port: 5432}]
+      ---
+      apiVersion: apps/v1
+      kind: StatefulSet
+      metadata:
+        name: db
+      spec:
+        serviceName: db              # o Service headless acima
+        replicas: 3
+        selector:
+          matchLabels: {app: db}
+        template:
+          metadata:
+            labels: {app: db}
+          spec:
+            containers:
+              - name: postgres
+                image: postgres:17
+                volumeMounts: [{name: data, mountPath: /var/lib/postgresql/data}]
+        volumeClaimTemplates:
+          - metadata:
+              name: data
+            spec:
+              accessModes: [ReadWriteOnce]
+              resources:
+                requests: {storage: 10Gi}
+      ```
+
+      Isso cria os pods `db-0`, `db-1`, `db-2` e os claims `data-db-0`, `data-db-1`, `data-db-2`. Se o `db-1` for apagado, um `db-1` novo volta **com o mesmo claim e os mesmos dados**.
+
+      ## O Service headless
+
+      Um Service com `clusterIP: None` não tem IP virtual. O nome DNS dele devolve os IPs de todos os pods prontos, e cada pod ganha um nome próprio: `db-0.db`, `db-1.db`. Clientes que precisam falar com um membro específico, como réplicas achando o primário, usam esses nomes.
+
+      ## Escala e atualizações
+
+      - Reduzir a escala apaga os ordinais mais altos primeiro, e **mantém os claims deles**: aumente de novo e os dados voltam. Apague os claims você mesmo quando não precisar mais.
+      - `podManagementPolicy: Parallel` sobe e para os pods todos de uma vez, quando a ordem não importa.
+      - `updateStrategy: RollingUpdate` atualiza do ordinal mais alto para baixo. `partition: 2` atualiza só os pods com ordinal 2 ou mais: um canary para apps com estado.
+
+      ```bash
+      kubectl get statefulsets
+      kubectl rollout status sts/db
+      kubectl scale sts/db --replicas=5
+      ```
+
+      ## Vale rodar bancos no Kubernetes?
+
+      Um StatefulSet dá identidade e storage; ele não faz backup, failover nem replicação. Isso vem do próprio banco ou de um **operator** (CloudNativePG, Strimzi para Kafka) que gerencia um StatefulSet por você. Muitos times preferem um banco gerenciado.
+
+      ## Erros comuns
+
+      - Esquecer o Service headless, ou apontar o `serviceName` para um Service normal: os nomes DNS por pod não resolvem.
+      - Esperar que `kubectl delete sts` apague os dados: os claims ficam.
+      - Mudar o `volumeClaimTemplates` depois de criado: ele não pode ser mudado.

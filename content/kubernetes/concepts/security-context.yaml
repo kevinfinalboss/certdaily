@@ -1,0 +1,172 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-security-context
+spec:
+  trackRef:
+    name: kubernetes
+  unit: security
+  order: 2
+  readingMinutes: 5
+  title:
+    en: securityContext and Pod Security
+    pt-BR: securityContext e Pod Security
+  summary:
+    en: Run containers as non-root, read-only and without extra privileges, and let Pod Security Admission enforce it per namespace.
+    pt-BR: Rodar containers sem root, só leitura e sem privilégios extras, e deixar o Pod Security Admission exigir isso por namespace.
+  related: [k8s-rbac, k8s-pod, k8s-network-policy]
+  body:
+    en: |
+      ## Why it matters
+
+      By default many images run as **root**, with a writable filesystem and Linux capabilities they never use. If the app is compromised, all of that is handed to the attacker, one kernel bug away from the node. A `securityContext` takes it away.
+
+      ## A locked-down container
+
+      ```yaml
+      spec:
+        securityContext:                 # pod level: applies to every container
+          runAsNonRoot: true
+          runAsUser: 10001
+          runAsGroup: 10001
+          fsGroup: 10001                 # volumes are writable by this group
+          seccompProfile: {type: RuntimeDefault}
+        containers:
+          - name: api
+            image: ghcr.io/acme/shop:1.4.2
+            securityContext:             # container level: overrides the pod
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+            volumeMounts:
+              - {name: tmp, mountPath: /tmp}   # the only writable place
+        volumes:
+          - name: tmp
+            emptyDir: {}
+      ```
+
+      | Field | Does |
+      |---|---|
+      | `runAsNonRoot: true` | refuses to start a container whose user is root |
+      | `runAsUser` | the UID to run as, whatever the image says |
+      | `allowPrivilegeEscalation: false` | no setuid binaries gaining privileges |
+      | `capabilities.drop: [ALL]` | no raw sockets, no changing file owners, no binding ports below 1024 |
+      | `readOnlyRootFilesystem: true` | the image cannot be modified at run time |
+      | `seccompProfile: RuntimeDefault` | blocks rarely needed, dangerous system calls |
+      | `privileged: true` | the opposite: full access to the node. Only for node agents |
+
+      ## Images that cooperate
+
+      An image that writes to `/var/run` or listens on port 80 breaks under these rules. Use images built for it (`nginxinc/nginx-unprivileged` listens on 8080), or mount `emptyDir` volumes on the folders the app writes to.
+
+      `runAsNonRoot: true` with an image whose user is a name, not a number, fails with `cannot verify user is non-root`: set `runAsUser`.
+
+      ## Pod Security Admission
+
+      Instead of reviewing every manifest, label the namespace with one of three **Pod Security Standards**:
+
+      | Level | Allows |
+      |---|---|
+      | `privileged` | anything |
+      | `baseline` | blocks the known escalations: privileged, hostNetwork, hostPath, added dangerous capabilities |
+      | `restricted` | baseline plus: non-root, no privilege escalation, drop ALL, seccomp |
+
+      ```bash
+      kubectl label namespace shop \
+        pod-security.kubernetes.io/enforce=baseline \
+        pod-security.kubernetes.io/warn=restricted
+      ```
+
+      | Mode | Effect |
+      |---|---|
+      | `enforce` | pods that violate are refused |
+      | `warn` | kubectl shows a warning, the pod is created |
+      | `audit` | recorded in the audit log |
+
+      A common rollout: `warn=restricted` first, fix what the warnings list, then `enforce=restricted`. A Deployment is not refused when its pods violate `enforce`: its ReplicaSet fails to create them, so look at `kubectl describe rs`.
+
+      For rules beyond these levels (allowed registries, required labels), clusters use policy engines such as **Kyverno** or ValidatingAdmissionPolicies.
+
+      ## Common mistakes
+
+      - `readOnlyRootFilesystem` without an `emptyDir` for `/tmp`: the app crashes on its first temporary file.
+      - Adding capabilities (`NET_ADMIN`) to "fix" a permission error instead of finding what the app really needs.
+      - Running as a UID that cannot read the files baked into the image.
+    pt-BR: |
+      ## Por que importa
+
+      Por padrão muitas imagens rodam como **root**, com sistema de arquivos gravável e capabilities do Linux que nunca usam. Se o app é comprometido, tudo isso vai de presente para o atacante, a um bug de kernel de distância do nó. Um `securityContext` tira isso.
+
+      ## Um container travado
+
+      ```yaml
+      spec:
+        securityContext:                 # nível do pod: vale para todos os containers
+          runAsNonRoot: true
+          runAsUser: 10001
+          runAsGroup: 10001
+          fsGroup: 10001                 # volumes ficam graváveis por este grupo
+          seccompProfile: {type: RuntimeDefault}
+        containers:
+          - name: api
+            image: ghcr.io/acme/shop:1.4.2
+            securityContext:             # nível do container: sobrescreve o pod
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+            volumeMounts:
+              - {name: tmp, mountPath: /tmp}   # o único lugar gravável
+        volumes:
+          - name: tmp
+            emptyDir: {}
+      ```
+
+      | Campo | Faz |
+      |---|---|
+      | `runAsNonRoot: true` | recusa subir um container cujo usuário é root |
+      | `runAsUser` | o UID usado, não importa o que a imagem diga |
+      | `allowPrivilegeEscalation: false` | nada de binários setuid ganhando privilégios |
+      | `capabilities.drop: [ALL]` | sem sockets raw, sem mudar dono de arquivos, sem abrir portas abaixo de 1024 |
+      | `readOnlyRootFilesystem: true` | a imagem não pode ser modificada em tempo de execução |
+      | `seccompProfile: RuntimeDefault` | bloqueia chamadas de sistema raramente necessárias e perigosas |
+      | `privileged: true` | o contrário: acesso total ao nó. Só para agentes de nó |
+
+      ## Imagens que colaboram
+
+      Uma imagem que grava em `/var/run` ou escuta na porta 80 quebra com essas regras. Use imagens feitas para isso (`nginxinc/nginx-unprivileged` escuta na 8080), ou monte volumes `emptyDir` nas pastas onde o app grava.
+
+      `runAsNonRoot: true` com uma imagem cujo usuário é um nome, não um número, falha com `cannot verify user is non-root`: defina o `runAsUser`.
+
+      ## Pod Security Admission
+
+      Em vez de revisar cada manifest, coloque no namespace o label de um dos três **Pod Security Standards**:
+
+      | Nível | Permite |
+      |---|---|
+      | `privileged` | qualquer coisa |
+      | `baseline` | bloqueia as escaladas conhecidas: privileged, hostNetwork, hostPath, capabilities perigosas adicionadas |
+      | `restricted` | baseline mais: sem root, sem escalada de privilégio, drop ALL, seccomp |
+
+      ```bash
+      kubectl label namespace shop \
+        pod-security.kubernetes.io/enforce=baseline \
+        pod-security.kubernetes.io/warn=restricted
+      ```
+
+      | Modo | Efeito |
+      |---|---|
+      | `enforce` | pods que violam são recusados |
+      | `warn` | o kubectl mostra um aviso, o pod é criado |
+      | `audit` | registrado no log de auditoria |
+
+      Uma adoção comum: `warn=restricted` primeiro, corrigir o que os avisos listam, depois `enforce=restricted`. Um Deployment não é recusado quando os pods dele violam o `enforce`: o ReplicaSet dele não consegue criar os pods, então olhe o `kubectl describe rs`.
+
+      Para regras além desses níveis (registries permitidos, labels obrigatórios), clusters usam motores de policy como o **Kyverno** ou ValidatingAdmissionPolicies.
+
+      ## Erros comuns
+
+      - `readOnlyRootFilesystem` sem um `emptyDir` para o `/tmp`: o app quebra no primeiro arquivo temporário.
+      - Adicionar capabilities (`NET_ADMIN`) para "resolver" um erro de permissão em vez de descobrir do que o app realmente precisa.
+      - Rodar com um UID que não consegue ler os arquivos que vêm na imagem.

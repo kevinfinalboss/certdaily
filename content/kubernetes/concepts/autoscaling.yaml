@@ -1,0 +1,184 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-autoscaling
+spec:
+  trackRef:
+    name: kubernetes
+  unit: resources
+  order: 2
+  readingMinutes: 5
+  title:
+    en: Autoscaling
+    pt-BR: Autoscaling
+  summary:
+    en: The HorizontalPodAutoscaler adds and removes replicas from metrics. VPA sizes pods, and node autoscalers add machines.
+    pt-BR: O HorizontalPodAutoscaler adiciona e remove réplicas a partir de métricas. O VPA dimensiona pods, e autoscalers de nó adicionam máquinas.
+  related: [k8s-resources, k8s-deployment]
+  body:
+    en: |
+      ## Three kinds of scaling
+
+      | Tool | Changes | Based on |
+      |---|---|---|
+      | **HorizontalPodAutoscaler** (HPA) | the number of replicas | CPU, memory or custom metrics |
+      | **VerticalPodAutoscaler** (VPA, an add-on) | requests and limits of each pod | measured usage over time |
+      | **Cluster Autoscaler / Karpenter** | the number of nodes | pods that are Pending for lack of room |
+
+      They work together: the HPA adds pods, and if they do not fit, the node autoscaler adds a node.
+
+      ## The HPA
+
+      ```yaml
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: api
+      spec:
+        scaleTargetRef:
+          apiVersion: apps/v1
+          kind: Deployment
+          name: api
+        minReplicas: 2
+        maxReplicas: 10
+        metrics:
+          - type: Resource
+            resource:
+              name: cpu
+              target:
+                type: Utilization
+                averageUtilization: 70     # percent of the CPU **request**
+      ```
+
+      The shortcut:
+
+      ```bash
+      kubectl autoscale deployment api --cpu-percent=70 --min=2 --max=10
+      ```
+
+      Every 15 seconds the HPA computes:
+
+      `desired = ceil(current replicas × current usage / target)`
+
+      With 4 replicas at 140% of the request and a target of 70%, it asks for 8.
+
+      ## What it needs
+
+      - **metrics-server** in the cluster, which feeds `kubectl top` and the HPA.
+      - **CPU requests** on the pods: utilization is a percentage of the request. Without requests, the HPA shows `<unknown>` and does nothing.
+      - Not to fight anyone: remove `replicas` from the Deployment manifest you apply (or from Git), or every apply resets the count.
+
+      ## Reading it
+
+      ```bash
+      kubectl get hpa                 # TARGETS 45%/70%   REPLICAS 3
+      kubectl describe hpa api        # conditions and scaling events
+      ```
+
+      | Condition | False means |
+      |---|---|
+      | `AbleToScale` | it cannot read or change the target |
+      | `ScalingActive` | no metrics: missing metrics-server or missing requests |
+      | `ScalingLimited` (True) | it wants more or fewer pods than min or max allow |
+
+      ## Behavior
+
+      Scaling up is fast; scaling down waits 5 minutes by default, so a short dip does not remove pods you will need again. Tune it under `spec.behavior`:
+
+      ```yaml
+        behavior:
+          scaleDown:
+            stabilizationWindowSeconds: 600
+            policies: [{type: Percent, value: 50, periodSeconds: 60}]
+      ```
+
+      Beyond CPU, the HPA can scale on memory, on custom metrics from Prometheus (requests per second, queue length) through an adapter, or with **KEDA**, which also scales to zero on events.
+
+      ## Common mistakes
+
+      - No CPU request: `TARGETS <unknown>`.
+      - Scaling on memory for apps whose memory never goes down after load (JVM, caches): it scales up and never back.
+      - `maxReplicas` larger than the namespace quota allows: new pods are refused.
+    pt-BR: |
+      ## Três tipos de escala
+
+      | Ferramenta | Muda | Com base em |
+      |---|---|---|
+      | **HorizontalPodAutoscaler** (HPA) | o número de réplicas | CPU, memória ou métricas customizadas |
+      | **VerticalPodAutoscaler** (VPA, um add-on) | requests e limits de cada pod | o uso medido ao longo do tempo |
+      | **Cluster Autoscaler / Karpenter** | o número de nós | pods Pending por falta de espaço |
+
+      Eles trabalham juntos: o HPA adiciona pods, e se não couberem, o autoscaler de nós adiciona um nó.
+
+      ## O HPA
+
+      ```yaml
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: api
+      spec:
+        scaleTargetRef:
+          apiVersion: apps/v1
+          kind: Deployment
+          name: api
+        minReplicas: 2
+        maxReplicas: 10
+        metrics:
+          - type: Resource
+            resource:
+              name: cpu
+              target:
+                type: Utilization
+                averageUtilization: 70     # porcentagem do **request** de CPU
+      ```
+
+      O atalho:
+
+      ```bash
+      kubectl autoscale deployment api --cpu-percent=70 --min=2 --max=10
+      ```
+
+      A cada 15 segundos o HPA calcula:
+
+      `desejado = teto(réplicas atuais × uso atual / alvo)`
+
+      Com 4 réplicas a 140% do request e alvo de 70%, ele pede 8.
+
+      ## O que ele precisa
+
+      - O **metrics-server** no cluster, que alimenta o `kubectl top` e o HPA.
+      - **Requests de CPU** nos pods: a utilização é uma porcentagem do request. Sem requests, o HPA mostra `<unknown>` e não faz nada.
+      - Não brigar com ninguém: tire o `replicas` do manifest do Deployment que você aplica (ou do Git), senão cada apply volta a contagem.
+
+      ## Lendo o HPA
+
+      ```bash
+      kubectl get hpa                 # TARGETS 45%/70%   REPLICAS 3
+      kubectl describe hpa api        # condições e eventos de escala
+      ```
+
+      | Condição | False significa |
+      |---|---|
+      | `AbleToScale` | ele não consegue ler ou mudar o alvo |
+      | `ScalingActive` | sem métricas: falta metrics-server ou faltam requests |
+      | `ScalingLimited` (True) | ele quer mais ou menos pods do que o min ou o max deixam |
+
+      ## Comportamento
+
+      Escalar para cima é rápido; para baixo, ele espera 5 minutos por padrão, para que uma queda curta não tire pods que você vai precisar de novo. Ajuste em `spec.behavior`:
+
+      ```yaml
+        behavior:
+          scaleDown:
+            stabilizationWindowSeconds: 600
+            policies: [{type: Percent, value: 50, periodSeconds: 60}]
+      ```
+
+      Além de CPU, o HPA pode escalar por memória, por métricas customizadas do Prometheus (requisições por segundo, tamanho de fila) através de um adapter, ou com o **KEDA**, que também escala até zero com eventos.
+
+      ## Erros comuns
+
+      - Sem request de CPU: `TARGETS <unknown>`.
+      - Escalar por memória em apps cuja memória nunca desce depois da carga (JVM, caches): sobe e nunca volta.
+      - `maxReplicas` maior do que a quota do namespace permite: os pods novos são recusados.

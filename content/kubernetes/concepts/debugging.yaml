@@ -1,0 +1,160 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-debugging
+spec:
+  trackRef:
+    name: kubernetes
+  unit: troubleshooting
+  order: 3
+  readingMinutes: 6
+  title:
+    en: Debugging apps and the network
+    pt-BR: Depurando apps e a rede
+  summary:
+    en: A path from symptom to cause. Events, endpoints, DNS, ports, kubectl debug and the node, checked in order.
+    pt-BR: Um caminho do sintoma até a causa. Eventos, endpoints, DNS, portas, kubectl debug e o nó, conferidos em ordem.
+  related: [k8s-pod-lifecycle, k8s-service, k8s-probes, k8s-network-policy]
+  body:
+    en: |
+      ## Start wide, then narrow
+
+      ```bash
+      kubectl get pods -o wide                  # status, restarts, node, IP
+      kubectl get events --sort-by=.lastTimestamp
+      kubectl describe pod <pod>                # events at the bottom
+      kubectl logs <pod> --previous             # logs of the crashed container
+      ```
+
+      Events expire after about an hour, and they are where scheduling, image, probe, quota and volume errors show up.
+
+      ## "The app is up but I cannot reach it"
+
+      Follow the request, one hop at a time:
+
+      | Step | Check | Broken looks like |
+      |---|---|---|
+      | 1. The pod answers | `kubectl exec <pod> -- wget -qO- localhost:8080/health` | the app listens on another port, or only on 127.0.0.1 when called from outside |
+      | 2. The Service has endpoints | `kubectl get endpointslices -l kubernetes.io/service-name=<svc>` | empty: selector does not match the pod labels, or pods are not Ready |
+      | 3. The ports line up | `kubectl get svc <svc> -o yaml` | `targetPort` is not the port the container listens on |
+      | 4. The name resolves | `nslookup <svc>` from a pod | typo, wrong namespace: use `<svc>.<ns>.svc.cluster.local` |
+      | 5. Nothing blocks it | `kubectl get networkpolicy` | a policy selects the pod and does not allow the caller |
+      | 6. Outside traffic | Ingress or HTTPRoute status | route not accepted, wrong host or backend port |
+
+      `kubectl port-forward svc/<svc> 8080:80` skips DNS and policies: if it works but in-cluster calls fail, look at steps 4 and 5.
+
+      ## A shell where there is none
+
+      Distroless and minimal images have no shell or curl. **`kubectl debug`** adds an **ephemeral container** to the running pod, with your tools, sharing its network:
+
+      ```bash
+      kubectl debug -it api-7d9 --image=nicolaka/netshoot --target=api
+      # inside: curl localhost:8080, ss -tlnp, dig, tcpdump...
+      ```
+
+      `--target` also shares the process namespace, so `ps` shows the app's processes. Other modes:
+
+      ```bash
+      kubectl debug api-7d9 -it --copy-to=api-debug --container=api -- sh   # a copy you can change
+      kubectl debug node/worker-1 -it --image=busybox:1.37                   # a pod on the node, host filesystem at /host
+      ```
+
+      Or a throwaway pod in the namespace:
+
+      ```bash
+      kubectl run tmp --rm -it --image=nicolaka/netshoot -- bash
+      ```
+
+      ## When the node is the problem
+
+      ```bash
+      kubectl get nodes                       # NotReady?
+      kubectl describe node <node>            # Conditions: MemoryPressure, DiskPressure, PIDPressure
+      kubectl top nodes
+      ```
+
+      On the node itself (SSH or `kubectl debug node`):
+
+      ```bash
+      systemctl status kubelet
+      journalctl -u kubelet --since "10 min ago"
+      crictl ps                               # containers, even when the API is down
+      crictl logs <container-id>
+      ```
+
+      ## Habits that save time
+
+      - Read the **whole** event message: `Insufficient memory`, `exceeded quota`, `forbidden` and `no such host` already name the cause.
+      - Change one thing at a time, then check again.
+      - `kubectl get <kind> <name> -o yaml` shows defaults and `status` that the manifest you wrote does not.
+    pt-BR: |
+      ## Comece amplo, depois afunile
+
+      ```bash
+      kubectl get pods -o wide                  # status, restarts, nó, IP
+      kubectl get events --sort-by=.lastTimestamp
+      kubectl describe pod <pod>                # eventos no final
+      kubectl logs <pod> --previous             # logs do container que quebrou
+      ```
+
+      Os eventos expiram depois de mais ou menos uma hora, e é neles que aparecem erros de agendamento, imagem, probe, quota e volume.
+
+      ## "O app está de pé mas não consigo acessar"
+
+      Siga a requisição, um salto por vez:
+
+      | Passo | Confira | Quebrado parece |
+      |---|---|---|
+      | 1. O pod responde | `kubectl exec <pod> -- wget -qO- localhost:8080/health` | o app escuta em outra porta, ou só em 127.0.0.1 quando chamado de fora |
+      | 2. O Service tem endpoints | `kubectl get endpointslices -l kubernetes.io/service-name=<svc>` | vazio: o selector não bate com os labels do pod, ou os pods não estão Ready |
+      | 3. As portas batem | `kubectl get svc <svc> -o yaml` | o `targetPort` não é a porta em que o container escuta |
+      | 4. O nome resolve | `nslookup <svc>` de dentro de um pod | erro de digitação, namespace errado: use `<svc>.<ns>.svc.cluster.local` |
+      | 5. Nada bloqueia | `kubectl get networkpolicy` | uma policy seleciona o pod e não libera quem chama |
+      | 6. Tráfego de fora | status do Ingress ou do HTTPRoute | rota não aceita, host ou porta do backend errados |
+
+      O `kubectl port-forward svc/<svc> 8080:80` pula DNS e policies: se ele funciona mas as chamadas de dentro do cluster falham, olhe os passos 4 e 5.
+
+      ## Um shell onde não existe shell
+
+      Imagens distroless e mínimas não têm shell nem curl. O **`kubectl debug`** adiciona um **container efêmero** ao pod rodando, com as suas ferramentas, compartilhando a rede dele:
+
+      ```bash
+      kubectl debug -it api-7d9 --image=nicolaka/netshoot --target=api
+      # dentro: curl localhost:8080, ss -tlnp, dig, tcpdump...
+      ```
+
+      O `--target` também compartilha o namespace de processos, então o `ps` mostra os processos do app. Outros modos:
+
+      ```bash
+      kubectl debug api-7d9 -it --copy-to=api-debug --container=api -- sh   # uma cópia que você pode mudar
+      kubectl debug node/worker-1 -it --image=busybox:1.37                   # um pod no nó, sistema de arquivos do host em /host
+      ```
+
+      Ou um pod descartável no namespace:
+
+      ```bash
+      kubectl run tmp --rm -it --image=nicolaka/netshoot -- bash
+      ```
+
+      ## Quando o problema é o nó
+
+      ```bash
+      kubectl get nodes                       # NotReady?
+      kubectl describe node <nó>              # Conditions: MemoryPressure, DiskPressure, PIDPressure
+      kubectl top nodes
+      ```
+
+      No próprio nó (SSH ou `kubectl debug node`):
+
+      ```bash
+      systemctl status kubelet
+      journalctl -u kubelet --since "10 min ago"
+      crictl ps                               # containers, mesmo com a API fora do ar
+      crictl logs <container-id>
+      ```
+
+      ## Hábitos que economizam tempo
+
+      - Leia a mensagem **inteira** do evento: `Insufficient memory`, `exceeded quota`, `forbidden` e `no such host` já dizem a causa.
+      - Mude uma coisa por vez, e confira de novo.
+      - O `kubectl get <tipo> <nome> -o yaml` mostra os padrões e o `status` que o manifest que você escreveu não mostra.

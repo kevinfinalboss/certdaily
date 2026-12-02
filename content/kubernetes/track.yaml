@@ -33,6 +33,27 @@ spec:
       description:
         en: Expose apps with Services and configure them with ConfigMaps and Secrets.
         pt-BR: Exponha apps com Services e configure com ConfigMaps e Secrets.
+    - id: storage
+      title:
+        en: Storage and stateful apps
+        pt-BR: Storage e apps com estado
+      description:
+        en: Keep data beyond a pod's life with volumes, claims and StatefulSets.
+        pt-BR: Guardar dados além da vida de um pod com volumes, claims e StatefulSets.
+    - id: resources
+      title:
+        en: Resources, scaling and scheduling
+        pt-BR: Recursos, escala e agendamento
+      description:
+        en: Size containers, share a namespace fairly, scale on load and decide where pods run.
+        pt-BR: Dimensionar containers, dividir um namespace de forma justa, escalar com a carga e decidir onde os pods rodam.
+    - id: security
+      title:
+        en: Security
+        pt-BR: Segurança
+      description:
+        en: Give each workload only the access it needs, run containers locked down and control who talks to whom.
+        pt-BR: Dar a cada workload só o acesso de que precisa, rodar containers travados e controlar quem fala com quem.
     - id: troubleshooting
       title:
         en: Troubleshooting
@@ -61,3 +82,10 @@ spec:
       description:
         en: Let Git be the source of truth and a controller keep the cluster in sync with it.
         pt-BR: Deixar o Git ser a fonte da verdade e um controller manter o cluster em sincronia com ele.
+    - id: cluster
+      title:
+        en: Cluster architecture and operations
+        pt-BR: Arquitetura e operação do cluster
+      description:
+        en: What runs the cluster, how to maintain and upgrade it, and how operators extend it.
+        pt-BR: O que roda o cluster, como manter e atualizar, e como operators estendem ele.

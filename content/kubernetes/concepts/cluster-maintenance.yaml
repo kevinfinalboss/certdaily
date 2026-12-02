@@ -1,0 +1,182 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-cluster-maintenance
+spec:
+  trackRef:
+    name: kubernetes
+  unit: cluster
+  order: 2
+  readingMinutes: 6
+  title:
+    en: Maintenance, upgrades and backups
+    pt-BR: Manutenção, upgrades e backups
+  summary:
+    en: Drain nodes without downtime thanks to PodDisruptionBudgets, upgrade with kubeadm one minor version at a time, and back up etcd.
+    pt-BR: Drenar nós sem downtime graças aos PodDisruptionBudgets, atualizar com kubeadm uma versão minor por vez, e fazer backup do etcd.
+  related: [k8s-architecture, k8s-scheduling, k8s-deployment]
+  body:
+    en: |
+      ## Taking a node out
+
+      ```bash
+      kubectl cordon worker-1         # no new pods here; running ones stay
+      kubectl drain worker-1 --ignore-daemonsets --delete-emptydir-data
+      # ...patch the OS, reboot, replace the disk...
+      kubectl uncordon worker-1       # schedulable again
+      ```
+
+      `drain` cordons the node, then **evicts** its pods so their controllers recreate them elsewhere. DaemonSet pods are skipped (they would come back anyway), and pods with `emptyDir` data need the flag because that data is lost. A bare pod with no controller is not recreated, so `drain` refuses unless you add `--force`.
+
+      ## PodDisruptionBudget
+
+      Evictions go through the API and respect **PodDisruptionBudgets**. A PDB says how many pods of an app may be down **voluntarily** at once:
+
+      ```yaml
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: api
+      spec:
+        minAvailable: 2          # or maxUnavailable: 1
+        selector:
+          matchLabels: {app: api}
+      ```
+
+      With 3 replicas and `minAvailable: 2`, a drain evicts one, waits until its replacement is Ready elsewhere, then the next. A PDB that can never be satisfied (`minAvailable: 3` with 3 replicas) blocks drains forever: `kubectl get pdb` shows `ALLOWED DISRUPTIONS 0`.
+
+      PDBs protect against **voluntary** disruptions: drains, upgrades, autoscaler scale-downs. A node that crashes ignores them.
+
+      ## Upgrading with kubeadm
+
+      Rules: one **minor** version at a time (1.36 to 1.37, never to 1.38), the control plane first, then the nodes. The kubelet may be up to three minor versions older than the API server, never newer.
+
+      ```bash
+      # first control plane node
+      apt-get install -y kubeadm=1.37.x-*
+      kubeadm upgrade plan
+      kubeadm upgrade apply v1.37.x
+      kubectl drain cp-1 --ignore-daemonsets
+      apt-get install -y kubelet=1.37.x-* kubectl=1.37.x-*
+      systemctl daemon-reload && systemctl restart kubelet
+      kubectl uncordon cp-1
+
+      # every other node: kubeadm upgrade node, then drain, kubelet, uncordon
+      ```
+
+      Managed clusters do the control plane for you; node pools are replaced or upgraded with the same drain logic.
+
+      ## Backing up etcd
+
+      etcd holds every object. Back it up regularly, and test the restore:
+
+      ```bash
+      ETCDCTL_API=3 etcdctl snapshot save /backup/etcd-$(date +%F).db \
+        --endpoints=https://127.0.0.1:2379 \
+        --cacert=/etc/kubernetes/pki/etcd/ca.crt \
+        --cert=/etc/kubernetes/pki/etcd/server.crt \
+        --key=/etc/kubernetes/pki/etcd/server.key
+
+      etcdutl snapshot status /backup/etcd-2026-12-02.db
+      etcdutl snapshot restore /backup/etcd-2026-12-02.db --data-dir /var/lib/etcd-restored
+      # then point the etcd static pod's hostPath to /var/lib/etcd-restored
+      ```
+
+      An etcd snapshot does **not** include the data in PersistentVolumes. Tools such as **Velero** back up objects and volumes together, per namespace.
+
+      ## Certificates
+
+      kubeadm certificates last a year and are renewed on every `kubeadm upgrade`. Check and renew them by hand with:
+
+      ```bash
+      kubeadm certs check-expiration
+      kubeadm certs renew all
+      ```
+
+      ## Common mistakes
+
+      - Skipping a minor version in an upgrade.
+      - Draining without PDBs: all replicas of an app can be evicted at the same time.
+      - A backup that was never restored, or stored on the same machine as etcd.
+    pt-BR: |
+      ## Tirando um nó de operação
+
+      ```bash
+      kubectl cordon worker-1         # nada de pods novos aqui; os que estão rodando ficam
+      kubectl drain worker-1 --ignore-daemonsets --delete-emptydir-data
+      # ...atualizar o sistema, reiniciar, trocar o disco...
+      kubectl uncordon worker-1       # volta a receber pods
+      ```
+
+      O `drain` faz cordon no nó e depois **despeja** os pods dele, para que os controllers recriem eles em outro lugar. Pods de DaemonSet são pulados (voltariam de qualquer jeito), e pods com dados em `emptyDir` precisam da flag porque esses dados se perdem. Um pod solto, sem controller, não é recriado, então o `drain` recusa a menos que você use `--force`.
+
+      ## PodDisruptionBudget
+
+      Os despejos passam pela API e respeitam os **PodDisruptionBudgets**. Um PDB diz quantos pods de um app podem ficar fora **voluntariamente** ao mesmo tempo:
+
+      ```yaml
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: api
+      spec:
+        minAvailable: 2          # ou maxUnavailable: 1
+        selector:
+          matchLabels: {app: api}
+      ```
+
+      Com 3 réplicas e `minAvailable: 2`, um drain despeja uma, espera a substituta ficar Ready em outro lugar, e então a próxima. Um PDB impossível de cumprir (`minAvailable: 3` com 3 réplicas) trava os drains para sempre: o `kubectl get pdb` mostra `ALLOWED DISRUPTIONS 0`.
+
+      PDBs protegem contra interrupções **voluntárias**: drains, upgrades, redução de nós pelo autoscaler. Um nó que cai ignora eles.
+
+      ## Atualizando com kubeadm
+
+      Regras: uma versão **minor** por vez (1.36 para 1.37, nunca para 1.38), o control plane primeiro, depois os nós. O kubelet pode estar até três versões minor atrás do API server, nunca à frente.
+
+      ```bash
+      # primeiro nó de control plane
+      apt-get install -y kubeadm=1.37.x-*
+      kubeadm upgrade plan
+      kubeadm upgrade apply v1.37.x
+      kubectl drain cp-1 --ignore-daemonsets
+      apt-get install -y kubelet=1.37.x-* kubectl=1.37.x-*
+      systemctl daemon-reload && systemctl restart kubelet
+      kubectl uncordon cp-1
+
+      # cada um dos outros nós: kubeadm upgrade node, depois drain, kubelet, uncordon
+      ```
+
+      Clusters gerenciados fazem o control plane por você; os node pools são trocados ou atualizados com a mesma lógica de drain.
+
+      ## Backup do etcd
+
+      O etcd guarda todos os objetos. Faça backup com frequência, e teste a restauração:
+
+      ```bash
+      ETCDCTL_API=3 etcdctl snapshot save /backup/etcd-$(date +%F).db \
+        --endpoints=https://127.0.0.1:2379 \
+        --cacert=/etc/kubernetes/pki/etcd/ca.crt \
+        --cert=/etc/kubernetes/pki/etcd/server.crt \
+        --key=/etc/kubernetes/pki/etcd/server.key
+
+      etcdutl snapshot status /backup/etcd-2026-12-02.db
+      etcdutl snapshot restore /backup/etcd-2026-12-02.db --data-dir /var/lib/etcd-restored
+      # depois aponte o hostPath do static pod do etcd para /var/lib/etcd-restored
+      ```
+
+      Um snapshot do etcd **não** inclui os dados dos PersistentVolumes. Ferramentas como o **Velero** fazem backup de objetos e volumes juntos, por namespace.
+
+      ## Certificados
+
+      Os certificados do kubeadm duram um ano e são renovados a cada `kubeadm upgrade`. Confira e renove na mão com:
+
+      ```bash
+      kubeadm certs check-expiration
+      kubeadm certs renew all
+      ```
+
+      ## Erros comuns
+
+      - Pular uma versão minor num upgrade.
+      - Drenar sem PDBs: todas as réplicas de um app podem ser despejadas ao mesmo tempo.
+      - Um backup que nunca foi restaurado, ou guardado na mesma máquina do etcd.

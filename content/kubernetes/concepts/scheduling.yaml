@@ -1,0 +1,216 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-scheduling
+spec:
+  trackRef:
+    name: kubernetes
+  unit: resources
+  order: 3
+  readingMinutes: 6
+  title:
+    en: Scheduling
+    pt-BR: Agendamento
+  summary:
+    en: How the scheduler picks a node, and how nodeSelector, affinity, taints, tolerations and topology spread steer it.
+    pt-BR: Como o scheduler escolhe um nó, e como nodeSelector, affinity, taints, tolerations e topology spread guiam essa escolha.
+  related: [k8s-resources, k8s-daemonset, k8s-cluster-maintenance]
+  body:
+    en: |
+      ## How a pod gets a node
+
+      The **scheduler** watches pods with no node. For each one it **filters** out nodes that cannot run it (not enough free requests, wrong labels, taints, ports in use), then **scores** the rest and binds the pod to the best. If no node passes the filters, the pod stays **Pending** with a `FailedScheduling` event that says why:
+
+      ```text
+      0/3 nodes are available: 1 node(s) had untolerated taint {dedicated: gpu},
+      2 Insufficient memory.
+      ```
+
+      ## nodeSelector: the simple way
+
+      ```yaml
+      spec:
+        nodeSelector:
+          disktype: ssd
+      ```
+
+      Only nodes labeled `disktype=ssd` qualify. `kubectl get nodes --show-labels` and `kubectl label node <node> disktype=ssd`.
+
+      ## Node affinity: required or preferred
+
+      ```yaml
+      spec:
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:     # a hard rule
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - {key: kubernetes.io/arch, operator: In, values: [amd64, arm64]}
+            preferredDuringSchedulingIgnoredDuringExecution:    # a wish, with a weight
+              - weight: 50
+                preference:
+                  matchExpressions:
+                    - {key: topology.kubernetes.io/zone, operator: In, values: [us-east-1a]}
+      ```
+
+      `IgnoredDuringExecution` means a pod already running stays even if the node's labels change later.
+
+      ## Pod affinity and anti-affinity
+
+      Place pods relative to **other pods**: near them (affinity) or away from them (anti-affinity). The `topologyKey` says what "near" means: the same node (`kubernetes.io/hostname`) or the same zone (`topology.kubernetes.io/zone`).
+
+      ```yaml
+          podAntiAffinity:
+            preferredDuringSchedulingIgnoredDuringExecution:
+              - weight: 100
+                podAffinityTerm:
+                  labelSelector: {matchLabels: {app: web}}
+                  topologyKey: kubernetes.io/hostname
+      ```
+
+      **Required** anti-affinity on the hostname with 3 replicas and 2 nodes leaves one replica Pending forever. Prefer **preferred**, or topology spread.
+
+      ## Topology spread constraints
+
+      The modern way to spread replicas evenly:
+
+      ```yaml
+        topologySpreadConstraints:
+          - maxSkew: 1
+            topologyKey: topology.kubernetes.io/zone
+            whenUnsatisfiable: ScheduleAnyway    # or DoNotSchedule
+            labelSelector: {matchLabels: {app: web}}
+      ```
+
+      `maxSkew: 1` means no zone may have more than one pod above another.
+
+      ## Taints and tolerations
+
+      Affinity pulls pods **to** nodes. A **taint** pushes pods **away** from a node, unless the pod has a matching **toleration**.
+
+      ```bash
+      kubectl taint nodes gpu-1 dedicated=gpu:NoSchedule
+      kubectl taint nodes gpu-1 dedicated=gpu:NoSchedule-     # remove
+      ```
+
+      ```yaml
+        tolerations:
+          - {key: dedicated, operator: Equal, value: gpu, effect: NoSchedule}
+      ```
+
+      | Effect | New pods without toleration | Running pods without it |
+      |---|---|---|
+      | `NoSchedule` | not placed | stay |
+      | `PreferNoSchedule` | avoided if possible | stay |
+      | `NoExecute` | not placed | **evicted** |
+
+      A toleration only **allows** a pod on the node; to also **force** it there, add a nodeSelector or affinity. Control plane nodes carry `node-role.kubernetes.io/control-plane:NoSchedule`, and Kubernetes adds `NoExecute` taints to nodes that are not ready.
+
+      ## Priority and preemption
+
+      A **PriorityClass** ranks pods. When a high-priority pod cannot fit, the scheduler can **evict** lower-priority pods to make room.
+
+      ## Common mistakes
+
+      - A nodeSelector with a label no node has: Pending with `didn't match Pod's node affinity/selector`.
+      - Thinking a toleration attracts the pod to the tainted node.
+      - Required anti-affinity with more replicas than nodes.
+    pt-BR: |
+      ## Como um pod ganha um nó
+
+      O **scheduler** observa pods sem nó. Para cada um ele **filtra** os nós que não podem rodar o pod (requests livres insuficientes, labels errados, taints, portas em uso), depois **pontua** o resto e liga o pod ao melhor. Se nenhum nó passa nos filtros, o pod fica **Pending** com um evento `FailedScheduling` que diz o motivo:
+
+      ```text
+      0/3 nodes are available: 1 node(s) had untolerated taint {dedicated: gpu},
+      2 Insufficient memory.
+      ```
+
+      ## nodeSelector: o jeito simples
+
+      ```yaml
+      spec:
+        nodeSelector:
+          disktype: ssd
+      ```
+
+      Só os nós com o label `disktype=ssd` servem. `kubectl get nodes --show-labels` e `kubectl label node <nó> disktype=ssd`.
+
+      ## Node affinity: obrigatória ou preferida
+
+      ```yaml
+      spec:
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:     # regra rígida
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - {key: kubernetes.io/arch, operator: In, values: [amd64, arm64]}
+            preferredDuringSchedulingIgnoredDuringExecution:    # um desejo, com peso
+              - weight: 50
+                preference:
+                  matchExpressions:
+                    - {key: topology.kubernetes.io/zone, operator: In, values: [us-east-1a]}
+      ```
+
+      `IgnoredDuringExecution` significa que um pod que já está rodando fica, mesmo que os labels do nó mudem depois.
+
+      ## Pod affinity e anti-affinity
+
+      Posicionam pods em relação a **outros pods**: perto deles (affinity) ou longe (anti-affinity). O `topologyKey` diz o que é "perto": o mesmo nó (`kubernetes.io/hostname`) ou a mesma zona (`topology.kubernetes.io/zone`).
+
+      ```yaml
+          podAntiAffinity:
+            preferredDuringSchedulingIgnoredDuringExecution:
+              - weight: 100
+                podAffinityTerm:
+                  labelSelector: {matchLabels: {app: web}}
+                  topologyKey: kubernetes.io/hostname
+      ```
+
+      Anti-affinity **obrigatória** por hostname com 3 réplicas e 2 nós deixa uma réplica Pending para sempre. Prefira a **preferida**, ou topology spread.
+
+      ## Topology spread constraints
+
+      O jeito moderno de espalhar réplicas por igual:
+
+      ```yaml
+        topologySpreadConstraints:
+          - maxSkew: 1
+            topologyKey: topology.kubernetes.io/zone
+            whenUnsatisfiable: ScheduleAnyway    # ou DoNotSchedule
+            labelSelector: {matchLabels: {app: web}}
+      ```
+
+      `maxSkew: 1` quer dizer que nenhuma zona pode ter mais de um pod acima de outra.
+
+      ## Taints e tolerations
+
+      A affinity puxa pods **para** nós. Um **taint** empurra pods **para longe** de um nó, a menos que o pod tenha uma **toleration** que combine.
+
+      ```bash
+      kubectl taint nodes gpu-1 dedicated=gpu:NoSchedule
+      kubectl taint nodes gpu-1 dedicated=gpu:NoSchedule-     # remover
+      ```
+
+      ```yaml
+        tolerations:
+          - {key: dedicated, operator: Equal, value: gpu, effect: NoSchedule}
+      ```
+
+      | Efeito | Pods novos sem toleration | Pods rodando sem ela |
+      |---|---|---|
+      | `NoSchedule` | não entram | ficam |
+      | `PreferNoSchedule` | evitados se possível | ficam |
+      | `NoExecute` | não entram | **despejados** |
+
+      Uma toleration só **permite** o pod no nó; para também **forçar** ele lá, adicione um nodeSelector ou affinity. Os nós de control plane têm `node-role.kubernetes.io/control-plane:NoSchedule`, e o Kubernetes coloca taints `NoExecute` em nós que não estão prontos.
+
+      ## Prioridade e preempção
+
+      Uma **PriorityClass** ordena os pods. Quando um pod de prioridade alta não cabe, o scheduler pode **despejar** pods de prioridade mais baixa para abrir espaço.
+
+      ## Erros comuns
+
+      - Um nodeSelector com um label que nenhum nó tem: Pending com `didn't match Pod's node affinity/selector`.
+      - Achar que uma toleration atrai o pod para o nó com taint.
+      - Anti-affinity obrigatória com mais réplicas do que nós.

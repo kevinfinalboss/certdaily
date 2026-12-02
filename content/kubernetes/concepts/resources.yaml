@@ -1,0 +1,210 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-resources
+spec:
+  trackRef:
+    name: kubernetes
+  unit: resources
+  order: 1
+  readingMinutes: 6
+  title:
+    en: Requests, limits and quotas
+    pt-BR: Requests, limits e quotas
+  summary:
+    en: Requests reserve CPU and memory for scheduling, limits cap them at run time, and LimitRanges and ResourceQuotas keep a namespace within budget.
+    pt-BR: Requests reservam CPU e memória para o agendamento, limits travam no uso, e LimitRanges e ResourceQuotas mantêm um namespace dentro do orçamento.
+  related: [k8s-autoscaling, k8s-scheduling, k8s-pod-lifecycle]
+  body:
+    en: |
+      ## Requests and limits
+
+      ```yaml
+      containers:
+        - name: api
+          image: ghcr.io/acme/shop:1.4.2
+          resources:
+            requests:
+              cpu: 250m          # a quarter of a core
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+      ```
+
+      | | Request | Limit |
+      |---|---|---|
+      | Used by | the **scheduler**: a node needs that much free to take the pod | the **kubelet and kernel**, while the container runs |
+      | CPU over it | fine, if the node has spare CPU | **throttled**: slower, never killed |
+      | Memory over it | fine, but first to be evicted if the node runs short | **OOMKilled**: the container is killed and restarted |
+
+      Units: CPU in cores or millicores (`1`, `500m`); memory in bytes with binary suffixes (`128Mi`, `2Gi`). `100M` is megabytes, not mebibytes, a classic typo.
+
+      ## The usual advice
+
+      - **Always set requests**: without them the scheduler packs pods blindly and autoscaling cannot work.
+      - **Set a memory limit**, usually equal to or a bit above the request.
+      - **Be careful with CPU limits**: throttling causes latency spikes even on an idle node. Many teams set CPU requests only.
+
+      ## QoS classes
+
+      Kubernetes ranks pods for eviction when a node runs out of memory:
+
+      | Class | When | Evicted |
+      |---|---|---|
+      | `Guaranteed` | every container has requests equal to limits, for CPU and memory | last |
+      | `Burstable` | some requests or limits set | in between |
+      | `BestEffort` | nothing set | first |
+
+      `kubectl get pod api-0 -o jsonpath='{.status.qosClass}'`
+
+      ## Measuring
+
+      ```bash
+      kubectl top pods                    # needs metrics-server
+      kubectl top pods --containers
+      kubectl top nodes
+      kubectl describe node <node>        # "Allocated resources": requests vs capacity
+      ```
+
+      Set requests from what `top` shows under normal load, and limits with headroom for peaks.
+
+      ## LimitRange: defaults per namespace
+
+      A **LimitRange** fills in requests and limits for containers that do not set them, and can refuse values outside a range:
+
+      ```yaml
+      apiVersion: v1
+      kind: LimitRange
+      metadata: {name: defaults}
+      spec:
+        limits:
+          - type: Container
+            defaultRequest: {cpu: 100m, memory: 128Mi}
+            default: {memory: 256Mi}     # the default limit
+            max: {memory: 2Gi}
+      ```
+
+      ## ResourceQuota: a budget per namespace
+
+      A **ResourceQuota** caps the total of a namespace:
+
+      ```yaml
+      apiVersion: v1
+      kind: ResourceQuota
+      metadata: {name: team-shop}
+      spec:
+        hard:
+          requests.cpu: "4"
+          requests.memory: 8Gi
+          limits.memory: 16Gi
+          pods: "40"
+          persistentvolumeclaims: "10"
+      ```
+
+      ```bash
+      kubectl describe resourcequota      # Used versus Hard
+      ```
+
+      When a quota on CPU or memory exists, **every** new pod must set those values, or get them from a LimitRange. A pod that would exceed the quota is refused at creation: a Deployment then shows fewer ready replicas, and the reason is in its ReplicaSet's events, `exceeded quota`.
+
+      ## Common mistakes
+
+      - Memory limit below what the app needs at startup: `OOMKilled` in a loop, seen as `CrashLoopBackOff`.
+      - Huge requests "to be safe": pods stay Pending because no node has that much free.
+      - Looking for a quota error in the Deployment: it is in `kubectl describe rs` or `kubectl get events`.
+    pt-BR: |
+      ## Requests e limits
+
+      ```yaml
+      containers:
+        - name: api
+          image: ghcr.io/acme/shop:1.4.2
+          resources:
+            requests:
+              cpu: 250m          # um quarto de core
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+      ```
+
+      | | Request | Limit |
+      |---|---|---|
+      | Usado por | o **scheduler**: um nó precisa ter isso livre para aceitar o pod | o **kubelet e o kernel**, enquanto o container roda |
+      | CPU acima | tudo bem, se o nó tiver CPU sobrando | **throttling**: mais lento, nunca morto |
+      | Memória acima | tudo bem, mas é o primeiro a ser despejado se o nó apertar | **OOMKilled**: o container é morto e reiniciado |
+
+      Unidades: CPU em cores ou milicores (`1`, `500m`); memória em bytes com sufixos binários (`128Mi`, `2Gi`). `100M` é megabyte, não mebibyte, um erro de digitação clássico.
+
+      ## O conselho de sempre
+
+      - **Sempre defina requests**: sem eles o scheduler empilha pods às cegas e o autoscaling não funciona.
+      - **Defina um limit de memória**, normalmente igual ou um pouco acima do request.
+      - **Cuidado com limit de CPU**: o throttling causa picos de latência mesmo num nó ocioso. Muitos times definem só o request de CPU.
+
+      ## Classes de QoS
+
+      O Kubernetes ordena os pods para despejo quando um nó fica sem memória:
+
+      | Classe | Quando | Despejado |
+      |---|---|---|
+      | `Guaranteed` | todo container tem requests iguais aos limits, de CPU e memória | por último |
+      | `Burstable` | alguns requests ou limits definidos | no meio |
+      | `BestEffort` | nada definido | primeiro |
+
+      `kubectl get pod api-0 -o jsonpath='{.status.qosClass}'`
+
+      ## Medindo
+
+      ```bash
+      kubectl top pods                    # precisa do metrics-server
+      kubectl top pods --containers
+      kubectl top nodes
+      kubectl describe node <nó>          # "Allocated resources": requests contra capacidade
+      ```
+
+      Defina os requests pelo que o `top` mostra com carga normal, e os limits com folga para os picos.
+
+      ## LimitRange: padrões por namespace
+
+      Um **LimitRange** preenche requests e limits nos containers que não definem, e pode recusar valores fora de uma faixa:
+
+      ```yaml
+      apiVersion: v1
+      kind: LimitRange
+      metadata: {name: defaults}
+      spec:
+        limits:
+          - type: Container
+            defaultRequest: {cpu: 100m, memory: 128Mi}
+            default: {memory: 256Mi}     # o limit padrão
+            max: {memory: 2Gi}
+      ```
+
+      ## ResourceQuota: um orçamento por namespace
+
+      Uma **ResourceQuota** limita o total de um namespace:
+
+      ```yaml
+      apiVersion: v1
+      kind: ResourceQuota
+      metadata: {name: team-shop}
+      spec:
+        hard:
+          requests.cpu: "4"
+          requests.memory: 8Gi
+          limits.memory: 16Gi
+          pods: "40"
+          persistentvolumeclaims: "10"
+      ```
+
+      ```bash
+      kubectl describe resourcequota      # Used contra Hard
+      ```
+
+      Quando existe uma quota de CPU ou memória, **todo** pod novo precisa definir esses valores, ou receber de um LimitRange. Um pod que passaria da quota é recusado na criação: o Deployment mostra menos réplicas prontas, e o motivo está nos eventos do ReplicaSet dele, `exceeded quota`.
+
+      ## Erros comuns
+
+      - Limit de memória abaixo do que o app precisa para subir: `OOMKilled` em loop, visto como `CrashLoopBackOff`.
+      - Requests enormes "por segurança": os pods ficam Pending porque nenhum nó tem tudo isso livre.
+      - Procurar o erro de quota no Deployment: ele está no `kubectl describe rs` ou no `kubectl get events`.

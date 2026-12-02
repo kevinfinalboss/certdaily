@@ -1,0 +1,146 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-multi-container
+spec:
+  trackRef:
+    name: kubernetes
+  unit: basics
+  order: 4
+  readingMinutes: 5
+  title:
+    en: Init containers and sidecars
+    pt-BR: Init containers e sidecars
+  summary:
+    en: Pods with more than one container. Init containers prepare the pod before the app starts; sidecars run next to it for its whole life.
+    pt-BR: Pods com mais de um container. Init containers preparam o pod antes do app subir; sidecars rodam ao lado dele a vida toda.
+  related: [k8s-pod, k8s-volumes, k8s-pod-lifecycle]
+  body:
+    en: |
+      ## Why more than one container
+
+      The containers of a pod share the network (same IP, they talk over `localhost`) and can share volumes. Put two containers in one pod only when they must live and die together, such as an app and the agent that ships its logs. Two independent apps belong in two pods.
+
+      ## Init containers
+
+      **Init containers** run one at a time, in order, before the app containers start. Each must finish successfully; if one fails, the kubelet retries it and the app never starts.
+
+      ```yaml
+      spec:
+        initContainers:
+          - name: wait-for-db
+            image: busybox:1.37
+            command: ["sh", "-c", "until nc -z postgres 5432; do sleep 2; done"]
+          - name: migrate
+            image: ghcr.io/acme/shop:1.4.2
+            command: ["./migrate", "up"]
+        containers:
+          - name: app
+            image: ghcr.io/acme/shop:1.4.2
+      ```
+
+      Typical uses: wait for a dependency, run migrations, download or render config into a shared volume, fix file permissions.
+
+      While they run, `kubectl get pods` shows `Init:0/2`, then `Init:1/2`. A failing one shows `Init:Error` or `Init:CrashLoopBackOff`; read it with `kubectl logs <pod> -c wait-for-db`.
+
+      ## Sidecars
+
+      A **sidecar** runs for the whole life of the pod next to the app: a log shipper, a proxy, a config reloader. Since Kubernetes 1.33 the native way is an init container with `restartPolicy: Always`:
+
+      ```yaml
+      spec:
+        initContainers:
+          - name: log-shipper
+            image: fluent/fluent-bit:4.0
+            restartPolicy: Always          # this makes it a sidecar
+            volumeMounts: [{name: logs, mountPath: /var/log/app}]
+        containers:
+          - name: app
+            image: ghcr.io/acme/shop:1.4.2
+            volumeMounts: [{name: logs, mountPath: /var/log/app}]
+        volumes:
+          - name: logs
+            emptyDir: {}
+      ```
+
+      Native sidecars start **before** the app containers and keep running; they stop **after** them, so the last log lines are shipped. In a Job, they do not keep the pod alive when the main container finishes. An old-style sidecar, a second entry in `containers`, has none of these guarantees.
+
+      ## Working with containers of a pod
+
+      ```bash
+      kubectl logs shop-7d9 -c log-shipper
+      kubectl exec -it shop-7d9 -c app -- sh
+      kubectl get pod shop-7d9 -o jsonpath='{.spec.initContainers[*].name}'
+      ```
+
+      `READY 2/2` counts app containers and sidecars that are ready.
+
+      ## Common mistakes
+
+      - An init container that waits forever for something that never comes: the pod stays in `Init:0/1` with no error.
+      - Forgetting `-c` on a multi-container pod: kubectl picks the default container, which may not be the one you want.
+      - Sharing files between containers without a shared volume: each container has its own filesystem.
+    pt-BR: |
+      ## Por que mais de um container
+
+      Os containers de um pod compartilham a rede (mesmo IP, conversam por `localhost`) e podem compartilhar volumes. Coloque dois containers num pod só quando eles precisam viver e morrer juntos, como um app e o agente que envia os logs dele. Dois apps independentes vão em dois pods.
+
+      ## Init containers
+
+      **Init containers** rodam um de cada vez, em ordem, antes dos containers do app subirem. Cada um precisa terminar com sucesso; se um falha, o kubelet tenta de novo e o app nunca sobe.
+
+      ```yaml
+      spec:
+        initContainers:
+          - name: wait-for-db
+            image: busybox:1.37
+            command: ["sh", "-c", "until nc -z postgres 5432; do sleep 2; done"]
+          - name: migrate
+            image: ghcr.io/acme/shop:1.4.2
+            command: ["./migrate", "up"]
+        containers:
+          - name: app
+            image: ghcr.io/acme/shop:1.4.2
+      ```
+
+      Usos típicos: esperar uma dependência, rodar migrations, baixar ou gerar config num volume compartilhado, ajustar permissões de arquivos.
+
+      Enquanto eles rodam, o `kubectl get pods` mostra `Init:0/2`, depois `Init:1/2`. Um que falha aparece como `Init:Error` ou `Init:CrashLoopBackOff`; leia com `kubectl logs <pod> -c wait-for-db`.
+
+      ## Sidecars
+
+      Um **sidecar** roda a vida toda do pod ao lado do app: um enviador de logs, um proxy, um recarregador de config. Desde o Kubernetes 1.33 o jeito nativo é um init container com `restartPolicy: Always`:
+
+      ```yaml
+      spec:
+        initContainers:
+          - name: log-shipper
+            image: fluent/fluent-bit:4.0
+            restartPolicy: Always          # é isto que faz dele um sidecar
+            volumeMounts: [{name: logs, mountPath: /var/log/app}]
+        containers:
+          - name: app
+            image: ghcr.io/acme/shop:1.4.2
+            volumeMounts: [{name: logs, mountPath: /var/log/app}]
+        volumes:
+          - name: logs
+            emptyDir: {}
+      ```
+
+      Sidecars nativos sobem **antes** dos containers do app e continuam rodando; eles param **depois** deles, então as últimas linhas de log são enviadas. Numa Job, eles não mantêm o pod vivo quando o container principal termina. Um sidecar do jeito antigo, uma segunda entrada em `containers`, não tem nenhuma dessas garantias.
+
+      ## Trabalhando com os containers de um pod
+
+      ```bash
+      kubectl logs shop-7d9 -c log-shipper
+      kubectl exec -it shop-7d9 -c app -- sh
+      kubectl get pod shop-7d9 -o jsonpath='{.spec.initContainers[*].name}'
+      ```
+
+      O `READY 2/2` conta os containers do app e os sidecars que estão prontos.
+
+      ## Erros comuns
+
+      - Um init container que espera para sempre algo que nunca chega: o pod fica em `Init:0/1` sem erro nenhum.
+      - Esquecer o `-c` num pod com vários containers: o kubectl escolhe o container padrão, que pode não ser o que você quer.
+      - Compartilhar arquivos entre containers sem um volume compartilhado: cada container tem o próprio sistema de arquivos.

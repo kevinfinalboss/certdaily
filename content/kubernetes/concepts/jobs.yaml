@@ -1,0 +1,208 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-jobs
+spec:
+  trackRef:
+    name: kubernetes
+  unit: workloads
+  order: 3
+  readingMinutes: 5
+  title:
+    en: Jobs and CronJobs
+    pt-BR: Jobs e CronJobs
+  summary:
+    en: Workloads that run to completion, once or on a schedule, with retries, parallelism and history.
+    pt-BR: Workloads que rodam até terminar, uma vez ou num horário, com novas tentativas, paralelismo e histórico.
+  related: [k8s-pod, k8s-deployment, k8s-pod-lifecycle]
+  body:
+    en: |
+      ## Job: run until done
+
+      A Deployment keeps pods running forever. A **Job** runs pods until a number of them **succeed**, then stops. Use it for migrations, backups, batch processing, sending a report.
+
+      ```yaml
+      apiVersion: batch/v1
+      kind: Job
+      metadata:
+        name: report
+      spec:
+        completions: 1            # successful pods needed (default 1)
+        parallelism: 1            # pods at the same time
+        backoffLimit: 4           # failed attempts before the Job fails
+        activeDeadlineSeconds: 600
+        ttlSecondsAfterFinished: 3600   # delete the Job an hour after it ends
+        template:
+          spec:
+            restartPolicy: Never  # or OnFailure; Always is not allowed
+            containers:
+              - name: report
+                image: ghcr.io/acme/report:2.1
+                args: ["--since=24h"]
+      ```
+
+      | Field | Means |
+      |---|---|
+      | `completions` | how many successful pods finish the Job |
+      | `parallelism` | how many run at once |
+      | `backoffLimit` | failures tolerated, with growing delays between retries |
+      | `activeDeadlineSeconds` | the whole Job fails after this time |
+      | `completionMode: Indexed` | each pod gets `JOB_COMPLETION_INDEX` 0, 1, 2... to split work |
+
+      With `restartPolicy: Never`, every failure creates a new pod, so you can read the logs of each attempt. With `OnFailure`, the same pod restarts its container.
+
+      ```bash
+      kubectl create job report --image=ghcr.io/acme/report:2.1 -- --since=24h
+      kubectl get jobs                    # COMPLETIONS 1/1
+      kubectl logs job/report
+      kubectl wait --for=condition=complete job/report --timeout=300s
+      ```
+
+      ## CronJob: a Job on a schedule
+
+      A **CronJob** creates a Job at times written in cron syntax.
+
+      ```yaml
+      apiVersion: batch/v1
+      kind: CronJob
+      metadata:
+        name: nightly-report
+      spec:
+        schedule: "0 2 * * *"            # minute hour day month weekday
+        timeZone: America/Sao_Paulo      # default: the controller's time zone, usually UTC
+        concurrencyPolicy: Forbid        # Allow (default), Forbid or Replace
+        startingDeadlineSeconds: 300
+        successfulJobsHistoryLimit: 3
+        failedJobsHistoryLimit: 1
+        jobTemplate:
+          spec:
+            backoffLimit: 2
+            template:
+              spec:
+                restartPolicy: OnFailure
+                containers:
+                  - name: report
+                    image: ghcr.io/acme/report:2.1
+      ```
+
+      | `concurrencyPolicy` | If the previous run is still going |
+      |---|---|
+      | `Allow` | start another one anyway |
+      | `Forbid` | skip this run |
+      | `Replace` | stop the old run and start the new one |
+
+      | Schedule | Runs |
+      |---|---|
+      | `*/15 * * * *` | every 15 minutes |
+      | `0 2 * * *` | every day at 02:00 |
+      | `0 9 * * 1-5` | weekdays at 09:00 |
+      | `0 0 1 * *` | the first day of each month |
+
+      Run a CronJob now, without waiting for the schedule, and pause it:
+
+      ```bash
+      kubectl create job report-manual --from=cronjob/nightly-report
+      kubectl patch cronjob nightly-report -p '{"spec":{"suspend":true}}'
+      ```
+
+      ## Common mistakes
+
+      - `restartPolicy: Always` in a Job template: rejected. Jobs need `Never` or `OnFailure`.
+      - A CronJob that runs longer than its interval with `Allow`: runs pile up. Use `Forbid`.
+      - Expecting a CronJob to run exactly once: it can, rarely, run twice or skip. Make the work safe to repeat.
+      - Forgetting the time zone: `0 2 * * *` is 02:00 UTC unless `timeZone` says otherwise.
+    pt-BR: |
+      ## Job: rodar até terminar
+
+      Um Deployment mantém pods rodando para sempre. Uma **Job** roda pods até um número deles **terminar com sucesso**, e então para. Use para migrations, backups, processamento em lote, enviar um relatório.
+
+      ```yaml
+      apiVersion: batch/v1
+      kind: Job
+      metadata:
+        name: report
+      spec:
+        completions: 1            # pods com sucesso necessários (padrão 1)
+        parallelism: 1            # pods ao mesmo tempo
+        backoffLimit: 4           # tentativas com falha antes da Job falhar
+        activeDeadlineSeconds: 600
+        ttlSecondsAfterFinished: 3600   # apaga a Job uma hora depois de acabar
+        template:
+          spec:
+            restartPolicy: Never  # ou OnFailure; Always não é permitido
+            containers:
+              - name: report
+                image: ghcr.io/acme/report:2.1
+                args: ["--since=24h"]
+      ```
+
+      | Campo | Significa |
+      |---|---|
+      | `completions` | quantos pods com sucesso encerram a Job |
+      | `parallelism` | quantos rodam ao mesmo tempo |
+      | `backoffLimit` | falhas toleradas, com esperas crescentes entre as tentativas |
+      | `activeDeadlineSeconds` | a Job inteira falha depois desse tempo |
+      | `completionMode: Indexed` | cada pod recebe `JOB_COMPLETION_INDEX` 0, 1, 2... para dividir o trabalho |
+
+      Com `restartPolicy: Never`, cada falha cria um pod novo, então dá para ler os logs de cada tentativa. Com `OnFailure`, o mesmo pod reinicia o container.
+
+      ```bash
+      kubectl create job report --image=ghcr.io/acme/report:2.1 -- --since=24h
+      kubectl get jobs                    # COMPLETIONS 1/1
+      kubectl logs job/report
+      kubectl wait --for=condition=complete job/report --timeout=300s
+      ```
+
+      ## CronJob: uma Job num horário
+
+      Uma **CronJob** cria uma Job nos horários escritos em sintaxe de cron.
+
+      ```yaml
+      apiVersion: batch/v1
+      kind: CronJob
+      metadata:
+        name: nightly-report
+      spec:
+        schedule: "0 2 * * *"            # minuto hora dia mês dia-da-semana
+        timeZone: America/Sao_Paulo      # padrão: o fuso do controller, normalmente UTC
+        concurrencyPolicy: Forbid        # Allow (padrão), Forbid ou Replace
+        startingDeadlineSeconds: 300
+        successfulJobsHistoryLimit: 3
+        failedJobsHistoryLimit: 1
+        jobTemplate:
+          spec:
+            backoffLimit: 2
+            template:
+              spec:
+                restartPolicy: OnFailure
+                containers:
+                  - name: report
+                    image: ghcr.io/acme/report:2.1
+      ```
+
+      | `concurrencyPolicy` | Se a execução anterior ainda está rodando |
+      |---|---|
+      | `Allow` | começa outra mesmo assim |
+      | `Forbid` | pula esta execução |
+      | `Replace` | para a antiga e começa a nova |
+
+      | Schedule | Roda |
+      |---|---|
+      | `*/15 * * * *` | a cada 15 minutos |
+      | `0 2 * * *` | todo dia às 02:00 |
+      | `0 9 * * 1-5` | dias úteis às 09:00 |
+      | `0 0 1 * *` | no primeiro dia de cada mês |
+
+      Rodar uma CronJob agora, sem esperar o horário, e pausar:
+
+      ```bash
+      kubectl create job report-manual --from=cronjob/nightly-report
+      kubectl patch cronjob nightly-report -p '{"spec":{"suspend":true}}'
+      ```
+
+      ## Erros comuns
+
+      - `restartPolicy: Always` no template de uma Job: é recusado. Jobs precisam de `Never` ou `OnFailure`.
+      - Uma CronJob que roda mais tempo que o intervalo com `Allow`: as execuções se acumulam. Use `Forbid`.
+      - Esperar que uma CronJob rode exatamente uma vez: raramente ela pode rodar duas vezes ou pular. Faça o trabalho ser seguro de repetir.
+      - Esquecer o fuso: `0 2 * * *` é 02:00 UTC, a menos que o `timeZone` diga outra coisa.

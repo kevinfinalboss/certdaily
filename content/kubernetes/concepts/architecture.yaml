@@ -1,0 +1,176 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-architecture
+spec:
+  trackRef:
+    name: kubernetes
+  unit: cluster
+  order: 1
+  readingMinutes: 5
+  title:
+    en: Cluster architecture
+    pt-BR: Arquitetura do cluster
+  summary:
+    en: The control plane (API server, etcd, scheduler, controllers) decides; the nodes (kubelet, container runtime, kube-proxy) run.
+    pt-BR: O control plane (API server, etcd, scheduler, controllers) decide; os nós (kubelet, container runtime, kube-proxy) executam.
+  related: [k8s-cluster-maintenance, k8s-crds-operators, k8s-pod]
+  body:
+    en: |
+      ## Two halves
+
+      ```diagram
+      title: What happens on kubectl apply
+      nodes:
+        - {id: you, icon: terminal, label: kubectl, at: [0, 0.5]}
+        - {id: api, icon: cluster, label: kube-apiserver, at: [1.5, 0.5]}
+        - {id: etcd, icon: database, label: etcd, at: [1.5, 2]}
+        - {id: cm, icon: process, label: controller-manager, at: [3, 0]}
+        - {id: sched, icon: process, label: scheduler, at: [3, 1]}
+        - {id: kubelet, icon: node, label: kubelet, note: worker-1, at: [4.5, 0.5]}
+        - {id: pod, icon: pod, label: pod, at: [6, 0.5]}
+      groups:
+        - {label: control plane, icon: cluster, nodes: [api, etcd, cm, sched]}
+      edges:
+        - {from: you, to: api, label: Deployment, flow: true}
+        - {from: api, to: etcd, label: stores, flow: true}
+        - {from: cm, to: api, dashed: true, label: watch}
+        - {from: sched, to: api, dashed: true, label: watch}
+        - {from: kubelet, to: api, dashed: true, label: watch}
+        - {from: kubelet, to: pod, label: starts, flow: true}
+      steps:
+        - caption: "kubectl sends the Deployment to the API server, which validates it and stores it in etcd."
+          flows: [you->api, api->etcd]
+          hide: [kubelet->pod]
+        - caption: "The controller-manager sees it and creates a ReplicaSet, then Pods with no node."
+          flows: [cm->api]
+          hide: [kubelet->pod]
+        - caption: "The scheduler sees the Pods and picks a node for each."
+          flows: [sched->api]
+          hide: [kubelet->pod]
+        - caption: "The kubelet of that node sees a Pod assigned to it and starts the containers."
+          flows: [kubelet->api, kubelet->pod]
+      ```
+
+      Every component talks **only to the API server**, and each one **watches** for objects it cares about. Nobody calls the scheduler or the kubelet directly.
+
+      ## Control plane
+
+      | Component | Does |
+      |---|---|
+      | **kube-apiserver** | the front door: authentication, RBAC, admission, validation, and the only one that reads and writes etcd |
+      | **etcd** | the key-value database with the whole cluster state. Lose it without a backup and you lose the cluster |
+      | **kube-scheduler** | assigns pods to nodes |
+      | **kube-controller-manager** | runs the built-in controllers: Deployment, ReplicaSet, Job, Node, EndpointSlice, ServiceAccount... |
+      | **cloud-controller-manager** | talks to the cloud: load balancers, node lifecycle, routes |
+
+      In production the control plane runs on 3 (or 5) machines, because etcd needs a majority to accept writes. Managed services (EKS, GKE, AKS) run it for you.
+
+      ## Nodes
+
+      | Component | Does |
+      |---|---|
+      | **kubelet** | runs the pods assigned to its node, runs probes, reports status |
+      | **container runtime** | containerd or CRI-O: pulls images and runs containers, through the CRI |
+      | **kube-proxy** | turns Services into packet rules on the node; Cilium can replace it |
+      | **CNI plugin** | gives pods IPs and connects them: Cilium, Calico, flannel |
+      | **CoreDNS** | a Deployment, not a node component, that answers `*.svc.cluster.local` |
+
+      ## Controllers and reconciliation
+
+      A **controller** is a loop: read the **desired state** (spec), look at the **actual state**, act to close the gap, repeat. That is why deleting a Deployment's pod brings a new one back, and why Kubernetes heals itself. The same pattern runs Argo CD and every operator.
+
+      ## Where things live on a kubeadm cluster
+
+      ```text
+      /etc/kubernetes/manifests/        static pods: apiserver, etcd, scheduler, controller-manager
+      /etc/kubernetes/pki/              certificates
+      /etc/kubernetes/admin.conf        an admin kubeconfig
+      /var/lib/kubelet/config.yaml      kubelet configuration
+      ```
+
+      **Static pods** are run by the kubelet straight from files in that folder, without the API server, which is how the control plane starts itself.
+
+      ```bash
+      kubectl get pods -n kube-system
+      kubectl get --raw='/readyz?verbose'
+      ```
+    pt-BR: |
+      ## Duas metades
+
+      ```diagram
+      title: O que acontece num kubectl apply
+      nodes:
+        - {id: you, icon: terminal, label: kubectl, at: [0, 0.5]}
+        - {id: api, icon: cluster, label: kube-apiserver, at: [1.5, 0.5]}
+        - {id: etcd, icon: database, label: etcd, at: [1.5, 2]}
+        - {id: cm, icon: process, label: controller-manager, at: [3, 0]}
+        - {id: sched, icon: process, label: scheduler, at: [3, 1]}
+        - {id: kubelet, icon: node, label: kubelet, note: worker-1, at: [4.5, 0.5]}
+        - {id: pod, icon: pod, label: pod, at: [6, 0.5]}
+      groups:
+        - {label: control plane, icon: cluster, nodes: [api, etcd, cm, sched]}
+      edges:
+        - {from: you, to: api, label: Deployment, flow: true}
+        - {from: api, to: etcd, label: grava, flow: true}
+        - {from: cm, to: api, dashed: true, label: watch}
+        - {from: sched, to: api, dashed: true, label: watch}
+        - {from: kubelet, to: api, dashed: true, label: watch}
+        - {from: kubelet, to: pod, label: sobe, flow: true}
+      steps:
+        - caption: "O kubectl manda o Deployment para o API server, que valida e grava no etcd."
+          flows: [you->api, api->etcd]
+          hide: [kubelet->pod]
+        - caption: "O controller-manager vê e cria um ReplicaSet, depois Pods sem nó."
+          flows: [cm->api]
+          hide: [kubelet->pod]
+        - caption: "O scheduler vê os Pods e escolhe um nó para cada um."
+          flows: [sched->api]
+          hide: [kubelet->pod]
+        - caption: "O kubelet daquele nó vê um Pod atribuído a ele e sobe os containers."
+          flows: [kubelet->api, kubelet->pod]
+      ```
+
+      Todo componente fala **só com o API server**, e cada um **observa** os objetos que interessam a ele. Ninguém chama o scheduler ou o kubelet diretamente.
+
+      ## Control plane
+
+      | Componente | Faz |
+      |---|---|
+      | **kube-apiserver** | a porta de entrada: autenticação, RBAC, admission, validação, e o único que lê e grava no etcd |
+      | **etcd** | o banco chave-valor com todo o estado do cluster. Perca ele sem backup e você perde o cluster |
+      | **kube-scheduler** | atribui pods a nós |
+      | **kube-controller-manager** | roda os controllers prontos: Deployment, ReplicaSet, Job, Node, EndpointSlice, ServiceAccount... |
+      | **cloud-controller-manager** | fala com a nuvem: load balancers, ciclo de vida dos nós, rotas |
+
+      Em produção o control plane roda em 3 (ou 5) máquinas, porque o etcd precisa de maioria para aceitar escritas. Serviços gerenciados (EKS, GKE, AKS) rodam ele para você.
+
+      ## Nós
+
+      | Componente | Faz |
+      |---|---|
+      | **kubelet** | roda os pods atribuídos ao nó, roda as probes, reporta status |
+      | **container runtime** | containerd ou CRI-O: baixa imagens e roda containers, através do CRI |
+      | **kube-proxy** | transforma Services em regras de pacote no nó; o Cilium pode substituir ele |
+      | **plugin CNI** | dá IPs aos pods e conecta eles: Cilium, Calico, flannel |
+      | **CoreDNS** | um Deployment, não um componente de nó, que responde `*.svc.cluster.local` |
+
+      ## Controllers e reconciliação
+
+      Um **controller** é um loop: lê o **estado desejado** (spec), olha o **estado atual**, age para fechar a diferença, repete. É por isso que apagar um pod de um Deployment traz um novo de volta, e por isso o Kubernetes se cura sozinho. O mesmo padrão roda o Argo CD e todo operator.
+
+      ## Onde as coisas ficam num cluster kubeadm
+
+      ```text
+      /etc/kubernetes/manifests/        static pods: apiserver, etcd, scheduler, controller-manager
+      /etc/kubernetes/pki/              certificados
+      /etc/kubernetes/admin.conf        um kubeconfig de admin
+      /var/lib/kubelet/config.yaml      configuração do kubelet
+      ```
+
+      **Static pods** são rodados pelo kubelet direto a partir dos arquivos dessa pasta, sem o API server, e é assim que o control plane sobe a si mesmo.
+
+      ```bash
+      kubectl get pods -n kube-system
+      kubectl get --raw='/readyz?verbose'
+      ```

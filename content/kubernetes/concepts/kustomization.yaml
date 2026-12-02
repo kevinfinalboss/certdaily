@@ -16,3 +16,20 @@ resources:
   - helm.yaml
   - gitops.yaml
   - argocd.yaml
+  - labels.yaml
+  - multi-container.yaml
+  - jobs.yaml
+  - daemonset.yaml
+  - volumes.yaml
+  - persistent-volumes.yaml
+  - statefulset.yaml
+  - resources.yaml
+  - autoscaling.yaml
+  - scheduling.yaml
+  - rbac.yaml
+  - security-context.yaml
+  - network-policy.yaml
+  - debugging.yaml
+  - architecture.yaml
+  - cluster-maintenance.yaml
+  - crds-operators.yaml

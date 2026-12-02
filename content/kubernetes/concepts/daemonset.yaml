@@ -1,0 +1,152 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-daemonset
+spec:
+  trackRef:
+    name: kubernetes
+  unit: workloads
+  order: 4
+  readingMinutes: 3
+  title:
+    en: DaemonSet
+    pt-BR: DaemonSet
+  summary:
+    en: One pod on every node, or on every node that matches, for agents such as log collectors, monitoring and networking.
+    pt-BR: Um pod em cada nó, ou em cada nó que combina, para agentes como coletores de log, monitoramento e rede.
+  related: [k8s-deployment, k8s-scheduling, k8s-architecture]
+  body:
+    en: |
+      ## What it does
+
+      A Deployment asks for N replicas and lets the scheduler place them. A **DaemonSet** asks for exactly **one pod per node**. When a node joins the cluster, it gets a pod; when a node leaves, its pod goes away.
+
+      It is the right tool for anything that belongs to the node rather than to an app:
+
+      | Agent | Examples |
+      |---|---|
+      | Logs | Fluent Bit, Vector, Promtail |
+      | Metrics | node-exporter, Datadog agent |
+      | Networking | Cilium, kube-proxy |
+      | Storage | CSI node plugins |
+
+      ```bash
+      kubectl get daemonsets -A          # cilium and kube-proxy live in kube-system
+      ```
+
+      ## Example
+
+      ```yaml
+      apiVersion: apps/v1
+      kind: DaemonSet
+      metadata:
+        name: node-exporter
+        namespace: monitoring
+      spec:
+        selector:
+          matchLabels: {app: node-exporter}
+        updateStrategy:
+          type: RollingUpdate
+          rollingUpdate: {maxUnavailable: 1}
+        template:
+          metadata:
+            labels: {app: node-exporter}
+          spec:
+            tolerations:
+              - key: node-role.kubernetes.io/control-plane
+                effect: NoSchedule        # also run on control plane nodes
+            nodeSelector:
+              kubernetes.io/os: linux     # only Linux nodes
+            containers:
+              - name: exporter
+                image: quay.io/prometheus/node-exporter:v1.9.1
+                ports: [{containerPort: 9100}]
+      ```
+
+      ## Choosing nodes
+
+      - `nodeSelector` or node affinity: run only on nodes with some labels, such as GPU nodes.
+      - `tolerations`: nodes with taints, such as control plane nodes, refuse pods without a matching toleration. Agents usually tolerate them to cover every node.
+
+      `kubectl get ds` shows `DESIRED` (matching nodes), `CURRENT` and `READY`. If `DESIRED` is lower than your node count, a selector or a taint is excluding nodes.
+
+      ## Updating
+
+      `RollingUpdate` (the default) replaces the pod node by node, up to `maxUnavailable` at a time. `OnDelete` waits until you delete each pod by hand, for agents that must be updated carefully.
+
+      ```bash
+      kubectl rollout status ds/node-exporter -n monitoring
+      kubectl rollout undo ds/node-exporter -n monitoring
+      ```
+
+      ## Common mistakes
+
+      - Using a DaemonSet for an app to "make sure it has enough replicas": replicas then follow the number of nodes, not the load. Use a Deployment.
+      - Forgetting resource requests: the pod runs on every node, so its cost is multiplied by the node count.
+    pt-BR: |
+      ## O que faz
+
+      Um Deployment pede N réplicas e deixa o scheduler escolher onde. Um **DaemonSet** pede exatamente **um pod por nó**. Quando um nó entra no cluster, ganha um pod; quando sai, o pod dele vai junto.
+
+      É a ferramenta certa para tudo que pertence ao nó e não a um app:
+
+      | Agente | Exemplos |
+      |---|---|
+      | Logs | Fluent Bit, Vector, Promtail |
+      | Métricas | node-exporter, agente do Datadog |
+      | Rede | Cilium, kube-proxy |
+      | Storage | plugins de nó do CSI |
+
+      ```bash
+      kubectl get daemonsets -A          # o cilium e o kube-proxy moram no kube-system
+      ```
+
+      ## Exemplo
+
+      ```yaml
+      apiVersion: apps/v1
+      kind: DaemonSet
+      metadata:
+        name: node-exporter
+        namespace: monitoring
+      spec:
+        selector:
+          matchLabels: {app: node-exporter}
+        updateStrategy:
+          type: RollingUpdate
+          rollingUpdate: {maxUnavailable: 1}
+        template:
+          metadata:
+            labels: {app: node-exporter}
+          spec:
+            tolerations:
+              - key: node-role.kubernetes.io/control-plane
+                effect: NoSchedule        # roda também nos nós de control plane
+            nodeSelector:
+              kubernetes.io/os: linux     # só nós Linux
+            containers:
+              - name: exporter
+                image: quay.io/prometheus/node-exporter:v1.9.1
+                ports: [{containerPort: 9100}]
+      ```
+
+      ## Escolhendo os nós
+
+      - `nodeSelector` ou node affinity: roda só nos nós com certos labels, como nós com GPU.
+      - `tolerations`: nós com taints, como os de control plane, recusam pods sem uma toleration que combine. Agentes normalmente toleram esses taints para cobrir todos os nós.
+
+      O `kubectl get ds` mostra `DESIRED` (nós que combinam), `CURRENT` e `READY`. Se o `DESIRED` é menor que o número de nós, um selector ou um taint está excluindo nós.
+
+      ## Atualizando
+
+      O `RollingUpdate` (padrão) troca o pod nó por nó, até `maxUnavailable` por vez. O `OnDelete` espera você apagar cada pod na mão, para agentes que precisam ser atualizados com cuidado.
+
+      ```bash
+      kubectl rollout status ds/node-exporter -n monitoring
+      kubectl rollout undo ds/node-exporter -n monitoring
+      ```
+
+      ## Erros comuns
+
+      - Usar um DaemonSet para um app "garantir réplicas suficientes": as réplicas passam a seguir o número de nós, não a carga. Use um Deployment.
+      - Esquecer os requests de recursos: o pod roda em todos os nós, então o custo dele é multiplicado pelo número de nós.

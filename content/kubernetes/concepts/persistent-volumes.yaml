@@ -1,0 +1,210 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-persistent-volumes
+spec:
+  trackRef:
+    name: kubernetes
+  unit: storage
+  order: 2
+  readingMinutes: 6
+  title:
+    en: PersistentVolumes and claims
+    pt-BR: PersistentVolumes e claims
+  summary:
+    en: A pod asks for storage with a PersistentVolumeClaim, a StorageClass provisions a PersistentVolume, and the data outlives every pod.
+    pt-BR: Um pod pede storage com um PersistentVolumeClaim, uma StorageClass provisiona um PersistentVolume, e os dados sobrevivem a qualquer pod.
+  related: [k8s-volumes, k8s-statefulset]
+  body:
+    en: |
+      ## Three objects
+
+      | Object | Scope | Who writes it | What it is |
+      |---|---|---|---|
+      | **PersistentVolumeClaim** (PVC) | namespace | the app team | "I need 10Gi, read-write, of this class" |
+      | **PersistentVolume** (PV) | cluster | usually the provisioner | a real disk: a cloud volume, an NFS export, a local folder |
+      | **StorageClass** | cluster | the platform team | how to create disks: provisioner, disk type, reclaim policy |
+
+      ```diagram
+      title: Dynamic provisioning
+      nodes:
+        - {id: pod, icon: pod, label: pod db-0, at: [0, 1]}
+        - {id: pvc, icon: file, label: PVC data, note: "10Gi RWO", at: [1.5, 1]}
+        - {id: sc, icon: configmap, label: StorageClass fast, at: [3, 0]}
+        - {id: pv, icon: volume, label: PV pvc-7f3a, at: [3, 1]}
+        - {id: disk, icon: database, label: cloud disk, at: [4.5, 1]}
+      edges:
+        - {from: pod, to: pvc, label: mounts}
+        - {from: pvc, to: sc, dashed: true, label: storageClassName}
+        - {from: sc, to: pv, label: provisions, flow: true}
+        - {from: pvc, to: pv, label: bound, flow: true}
+        - {from: pv, to: disk}
+      steps:
+        - caption: "The pod mounts a claim. The claim names a StorageClass."
+          flows: []
+        - caption: "The class's provisioner creates a disk and a PV for it, and the claim is Bound to that PV."
+          flows: [sc->pv, pvc->pv]
+      ```
+
+      ## A claim, and a pod that uses it
+
+      ```yaml
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: fast        # leave out to use the default class
+        resources:
+          requests:
+            storage: 10Gi
+      ---
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: db
+      spec:
+        volumes:
+          - name: data
+            persistentVolumeClaim: {claimName: data}
+        containers:
+          - name: postgres
+            image: postgres:17
+            volumeMounts: [{name: data, mountPath: /var/lib/postgresql/data}]
+      ```
+
+      Delete the pod and create it again: the data is still there, because it lives in the PV.
+
+      ## Access modes
+
+      | Mode | Short | Means |
+      |---|---|---|
+      | `ReadWriteOnce` | RWO | mounted read-write by pods on **one node** |
+      | `ReadWriteOncePod` | RWOP | mounted by **one pod** only |
+      | `ReadOnlyMany` | ROX | read-only by many nodes |
+      | `ReadWriteMany` | RWX | read-write by many nodes: needs NFS, CephFS, EFS and similar |
+
+      Most block storage (cloud disks, local-path) is RWO only. Three replicas of a Deployment sharing one RWO claim only work while all of them land on the same node.
+
+      ## Binding and its states
+
+      ```bash
+      kubectl get pvc          # STATUS: Pending or Bound
+      kubectl get pv           # cluster-wide
+      kubectl get storageclass # (default) marks the default
+      kubectl describe pvc data
+      ```
+
+      A PVC stays **Pending** when no PV can satisfy it: unknown `storageClassName`, a size or access mode the class cannot provide, or no default class. With `volumeBindingMode: WaitForFirstConsumer` it also stays Pending, normally, **until a pod uses it**, so the disk is created in the pod's zone.
+
+      ## When the claim is deleted
+
+      The StorageClass's `reclaimPolicy` decides:
+
+      - `Delete` (the usual default): the PV and the real disk are deleted. **The data is gone.**
+      - `Retain`: the PV stays as `Released` with the data; an admin decides what to do.
+
+      For important data, use `Retain`, or back it up. Claims can also grow when the class has `allowVolumeExpansion: true`: edit `spec.resources.requests.storage`.
+
+      ## Common mistakes
+
+      - Deleting the namespace to "clean up" with `Delete` reclaim: every claim and its data go too.
+      - Expecting the size to be enforced: some provisioners, such as local-path, do not limit how much is written.
+      - Waiting for a `WaitForFirstConsumer` claim to bind before creating the pod.
+    pt-BR: |
+      ## Três objetos
+
+      | Objeto | Escopo | Quem escreve | O que é |
+      |---|---|---|---|
+      | **PersistentVolumeClaim** (PVC) | namespace | o time do app | "preciso de 10Gi, leitura e escrita, desta classe" |
+      | **PersistentVolume** (PV) | cluster | normalmente o provisioner | um disco de verdade: um volume de nuvem, um export NFS, uma pasta local |
+      | **StorageClass** | cluster | o time de plataforma | como criar discos: provisioner, tipo de disco, política de retenção |
+
+      ```diagram
+      title: Provisionamento dinâmico
+      nodes:
+        - {id: pod, icon: pod, label: pod db-0, at: [0, 1]}
+        - {id: pvc, icon: file, label: PVC data, note: "10Gi RWO", at: [1.5, 1]}
+        - {id: sc, icon: configmap, label: StorageClass fast, at: [3, 0]}
+        - {id: pv, icon: volume, label: PV pvc-7f3a, at: [3, 1]}
+        - {id: disk, icon: database, label: disco de nuvem, at: [4.5, 1]}
+      edges:
+        - {from: pod, to: pvc, label: monta}
+        - {from: pvc, to: sc, dashed: true, label: storageClassName}
+        - {from: sc, to: pv, label: provisiona, flow: true}
+        - {from: pvc, to: pv, label: bound, flow: true}
+        - {from: pv, to: disk}
+      steps:
+        - caption: "O pod monta um claim. O claim nomeia uma StorageClass."
+          flows: []
+        - caption: "O provisioner da classe cria um disco e um PV para ele, e o claim fica Bound nesse PV."
+          flows: [sc->pv, pvc->pv]
+      ```
+
+      ## Um claim, e um pod que usa ele
+
+      ```yaml
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: fast        # deixe de fora para usar a classe padrão
+        resources:
+          requests:
+            storage: 10Gi
+      ---
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: db
+      spec:
+        volumes:
+          - name: data
+            persistentVolumeClaim: {claimName: data}
+        containers:
+          - name: postgres
+            image: postgres:17
+            volumeMounts: [{name: data, mountPath: /var/lib/postgresql/data}]
+      ```
+
+      Apague o pod e crie de novo: os dados continuam lá, porque moram no PV.
+
+      ## Modos de acesso
+
+      | Modo | Curto | Significa |
+      |---|---|---|
+      | `ReadWriteOnce` | RWO | montado com escrita por pods de **um nó** |
+      | `ReadWriteOncePod` | RWOP | montado por **um pod** só |
+      | `ReadOnlyMany` | ROX | só leitura por vários nós |
+      | `ReadWriteMany` | RWX | leitura e escrita por vários nós: precisa de NFS, CephFS, EFS e parecidos |
+
+      A maioria dos storages de bloco (discos de nuvem, local-path) é só RWO. Três réplicas de um Deployment dividindo um claim RWO só funcionam enquanto todas caem no mesmo nó.
+
+      ## Ligação e seus estados
+
+      ```bash
+      kubectl get pvc          # STATUS: Pending ou Bound
+      kubectl get pv           # no cluster todo
+      kubectl get storageclass # (default) marca a padrão
+      kubectl describe pvc data
+      ```
+
+      Um PVC fica **Pending** quando nenhum PV consegue atender: `storageClassName` que não existe, um tamanho ou modo de acesso que a classe não oferece, ou nenhuma classe padrão. Com `volumeBindingMode: WaitForFirstConsumer` ele também fica Pending, normalmente, **até um pod usar**, para o disco ser criado na zona do pod.
+
+      ## Quando o claim é apagado
+
+      A `reclaimPolicy` da StorageClass decide:
+
+      - `Delete` (o padrão comum): o PV e o disco de verdade são apagados. **Os dados somem.**
+      - `Retain`: o PV fica como `Released` com os dados; um admin decide o que fazer.
+
+      Para dados importantes, use `Retain`, ou faça backup. Claims também podem crescer quando a classe tem `allowVolumeExpansion: true`: edite o `spec.resources.requests.storage`.
+
+      ## Erros comuns
+
+      - Apagar o namespace para "limpar" com reclaim `Delete`: todos os claims e seus dados vão junto.
+      - Esperar que o tamanho seja respeitado: alguns provisioners, como o local-path, não limitam quanto é gravado.
+      - Esperar um claim `WaitForFirstConsumer` ficar Bound antes de criar o pod.

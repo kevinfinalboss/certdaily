@@ -1,0 +1,178 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-crds-operators
+spec:
+  trackRef:
+    name: kubernetes
+  unit: cluster
+  order: 3
+  readingMinutes: 5
+  title:
+    en: CRDs and operators
+    pt-BR: CRDs e operators
+  summary:
+    en: CustomResourceDefinitions add new kinds to the API, and operators are controllers that run them, turning operations knowledge into code.
+    pt-BR: CustomResourceDefinitions adicionam tipos novos à API, e operators são controllers que tocam esses tipos, transformando conhecimento de operação em código.
+  related: [k8s-architecture, k8s-argocd, k8s-statefulset]
+  body:
+    en: |
+      ## Extending the API
+
+      A **CustomResourceDefinition** (CRD) teaches the API server a new kind. After it is installed, the new kind works like any built-in one: `kubectl get`, RBAC, watch, validation, `kubectl explain`.
+
+      ```yaml
+      apiVersion: apiextensions.k8s.io/v1
+      kind: CustomResourceDefinition
+      metadata:
+        name: backups.example.com         # <plural>.<group>
+      spec:
+        group: example.com
+        scope: Namespaced
+        names: {kind: Backup, plural: backups, singular: backup, shortNames: [bk]}
+        versions:
+          - name: v1
+            served: true
+            storage: true
+            schema:
+              openAPIV3Schema:
+                type: object
+                properties:
+                  spec:
+                    type: object
+                    required: [database, schedule]
+                    properties:
+                      database: {type: string}
+                      schedule: {type: string}
+                      retentionDays: {type: integer, minimum: 1, default: 7}
+            subresources:
+              status: {}
+      ```
+
+      Then anyone with permission can write:
+
+      ```yaml
+      apiVersion: example.com/v1
+      kind: Backup
+      metadata: {name: orders-nightly}
+      spec:
+        database: orders
+        schedule: "0 3 * * *"
+      ```
+
+      ## A CRD alone does nothing
+
+      Like an Ingress without a controller, a custom resource is just data in etcd. A **controller** must watch it and act. A controller plus its CRDs, packaged to run one piece of software, is an **operator**: it encodes what a human operator would do (create a StatefulSet, take backups, promote a replica, upgrade in order).
+
+      ## Operators you will meet
+
+      | Operator | Kinds |
+      |---|---|
+      | cert-manager | `Certificate`, `Issuer`: TLS certificates, renewed automatically |
+      | Argo CD | `Application`, `AppProject`, `ApplicationSet` |
+      | Prometheus Operator | `Prometheus`, `ServiceMonitor`, `PrometheusRule` |
+      | CloudNativePG | `Cluster`: PostgreSQL with replicas, failover and backups |
+      | External Secrets | `ExternalSecret`: secrets synced from a vault |
+      | Gateway API implementations | `Gateway`, `HTTPRoute` |
+
+      ## Exploring them
+
+      ```bash
+      kubectl get crds
+      kubectl api-resources --api-group=cert-manager.io
+      kubectl explain certificate.spec          # documentation from the schema
+      kubectl get certificates -A
+      kubectl describe certificate shop-tls     # status and events from the operator
+      ```
+
+      The `status` and the events are the operator's answer: when something does not happen, read them, then the operator's logs.
+
+      ## Building one
+
+      Frameworks generate the CRDs, the controller loop and the RBAC: **Kubebuilder** and **Operator SDK** in Go, **kopf** in Python. The loop is the same one Kubernetes uses everywhere: read the spec, compare with reality, act, update the status, repeat.
+
+      ## Common mistakes
+
+      - Deleting a CRD: **every** object of that kind in the cluster is deleted with it.
+      - Applying custom resources before their CRD exists: `no matches for kind`.
+      - Objects stuck in `Terminating` after the operator was removed: a **finalizer** is waiting for a controller that no longer runs.
+    pt-BR: |
+      ## Estendendo a API
+
+      Uma **CustomResourceDefinition** (CRD) ensina um tipo novo ao API server. Depois de instalado, o tipo novo funciona como qualquer um que já vem pronto: `kubectl get`, RBAC, watch, validação, `kubectl explain`.
+
+      ```yaml
+      apiVersion: apiextensions.k8s.io/v1
+      kind: CustomResourceDefinition
+      metadata:
+        name: backups.example.com         # <plural>.<grupo>
+      spec:
+        group: example.com
+        scope: Namespaced
+        names: {kind: Backup, plural: backups, singular: backup, shortNames: [bk]}
+        versions:
+          - name: v1
+            served: true
+            storage: true
+            schema:
+              openAPIV3Schema:
+                type: object
+                properties:
+                  spec:
+                    type: object
+                    required: [database, schedule]
+                    properties:
+                      database: {type: string}
+                      schedule: {type: string}
+                      retentionDays: {type: integer, minimum: 1, default: 7}
+            subresources:
+              status: {}
+      ```
+
+      Aí qualquer um com permissão pode escrever:
+
+      ```yaml
+      apiVersion: example.com/v1
+      kind: Backup
+      metadata: {name: orders-nightly}
+      spec:
+        database: orders
+        schedule: "0 3 * * *"
+      ```
+
+      ## Uma CRD sozinha não faz nada
+
+      Como um Ingress sem controller, um recurso customizado é só dado no etcd. Um **controller** precisa observar e agir. Um controller com as suas CRDs, empacotado para tocar um software, é um **operator**: ele codifica o que um operador humano faria (criar um StatefulSet, fazer backups, promover uma réplica, atualizar em ordem).
+
+      ## Operators que você vai encontrar
+
+      | Operator | Tipos |
+      |---|---|
+      | cert-manager | `Certificate`, `Issuer`: certificados TLS, renovados automaticamente |
+      | Argo CD | `Application`, `AppProject`, `ApplicationSet` |
+      | Prometheus Operator | `Prometheus`, `ServiceMonitor`, `PrometheusRule` |
+      | CloudNativePG | `Cluster`: PostgreSQL com réplicas, failover e backups |
+      | External Secrets | `ExternalSecret`: segredos sincronizados de um cofre |
+      | Implementações da Gateway API | `Gateway`, `HTTPRoute` |
+
+      ## Explorando
+
+      ```bash
+      kubectl get crds
+      kubectl api-resources --api-group=cert-manager.io
+      kubectl explain certificate.spec          # documentação a partir do schema
+      kubectl get certificates -A
+      kubectl describe certificate shop-tls     # status e eventos vindos do operator
+      ```
+
+      O `status` e os eventos são a resposta do operator: quando algo não acontece, leia eles, e depois os logs do operator.
+
+      ## Construindo um
+
+      Frameworks geram as CRDs, o loop do controller e o RBAC: **Kubebuilder** e **Operator SDK** em Go, **kopf** em Python. O loop é o mesmo que o Kubernetes usa em todo lugar: ler o spec, comparar com a realidade, agir, atualizar o status, repetir.
+
+      ## Erros comuns
+
+      - Apagar uma CRD: **todos** os objetos daquele tipo no cluster são apagados junto.
+      - Aplicar recursos customizados antes da CRD existir: `no matches for kind`.
+      - Objetos presos em `Terminating` depois que o operator foi removido: um **finalizer** está esperando um controller que não roda mais.

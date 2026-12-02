@@ -1,0 +1,244 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-rbac
+spec:
+  trackRef:
+    name: kubernetes
+  unit: security
+  order: 1
+  readingMinutes: 6
+  title:
+    en: ServiceAccounts and RBAC
+    pt-BR: ServiceAccounts e RBAC
+  summary:
+    en: Who may do what. Roles list allowed actions, bindings give them to users, groups and ServiceAccounts, and kubectl auth can-i checks the result.
+    pt-BR: Quem pode fazer o quê. Roles listam ações permitidas, bindings dão essas ações a usuários, grupos e ServiceAccounts, e o kubectl auth can-i confere o resultado.
+  related: [k8s-namespace, k8s-security-context, k8s-secret]
+  body:
+    en: |
+      ## Who is asking
+
+      Every request to the API server has a **subject**:
+
+      | Subject | Who | Comes from |
+      |---|---|---|
+      | User | a person | a certificate, an OIDC token from your identity provider |
+      | Group | a set of users | the same credentials (`system:masters`, `devs`) |
+      | **ServiceAccount** | a program in a pod | a token mounted in the pod, namespaced |
+
+      Kubernetes has no user objects; it trusts what the authenticator says. ServiceAccounts are real objects: each namespace has a `default` one, and a pod uses `spec.serviceAccountName`.
+
+      ```bash
+      kubectl create serviceaccount reporter
+      ```
+
+      ## Roles: what is allowed
+
+      RBAC only **allows**; there are no deny rules. Anything not allowed is forbidden.
+
+      ```yaml
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: Role
+      metadata:
+        name: pod-reader
+        namespace: shop
+      rules:
+        - apiGroups: [""]               # "" is the core group: pods, services, configmaps...
+          resources: ["pods", "pods/log"]
+          verbs: ["get", "list", "watch"]
+        - apiGroups: ["apps"]
+          resources: ["deployments"]
+          resourceNames: ["web"]        # only this one
+          verbs: ["get", "patch"]
+      ```
+
+      Verbs: `get`, `list`, `watch`, `create`, `update`, `patch`, `delete`, `deletecollection`. Subresources such as `pods/log`, `pods/exec` and `deployments/scale` are listed separately.
+
+      ## Bindings: who gets it
+
+      ```yaml
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: RoleBinding
+      metadata:
+        name: reporter-reads-pods
+        namespace: shop
+      subjects:
+        - kind: ServiceAccount
+          name: reporter
+          namespace: shop
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: Role
+        name: pod-reader
+      ```
+
+      The shortcuts:
+
+      ```bash
+      kubectl create role pod-reader --verb=get,list,watch --resource=pods
+      kubectl create rolebinding reporter-reads-pods --role=pod-reader --serviceaccount=shop:reporter
+      ```
+
+      ## Namespaced or cluster-wide
+
+      | | In one namespace | In the whole cluster |
+      |---|---|---|
+      | Rules | `Role` | `ClusterRole` (also for nodes, PVs, namespaces) |
+      | Binding | `RoleBinding` | `ClusterRoleBinding` |
+
+      A **RoleBinding can point to a ClusterRole**: it grants that ClusterRole's rules **in the binding's namespace only**. That is how the built-in roles are reused:
+
+      | ClusterRole | Gives |
+      |---|---|
+      | `view` | read most objects, not Secrets |
+      | `edit` | read and write most objects, not Roles or bindings |
+      | `admin` | edit plus Roles and bindings in the namespace |
+      | `cluster-admin` | everything |
+
+      ```bash
+      kubectl create rolebinding ana-edit --clusterrole=edit --user=ana -n shop
+      ```
+
+      ## Checking
+
+      ```bash
+      kubectl auth can-i create deployments -n shop
+      kubectl auth can-i list secrets --as=system:serviceaccount:shop:reporter -n shop
+      kubectl auth can-i --list --as=system:serviceaccount:shop:reporter -n shop
+      ```
+
+      A forbidden request names exactly what is missing:
+
+      ```text
+      pods is forbidden: User "system:serviceaccount:shop:reporter" cannot list
+      resource "pods" in API group "" in the namespace "shop"
+      ```
+
+      ## Least privilege
+
+      - One ServiceAccount per app, not `default`.
+      - Pods that never call the API: `automountServiceAccountToken: false`.
+      - Avoid `*` in verbs and resources, and never bind `cluster-admin` to an app.
+      - `secrets` with `list` reads every Secret in the namespace; `pods/exec` and `create pods` are close to full access too.
+
+      Kubernetes also refuses **escalation**: you cannot create a Role or binding that grants more than you already have.
+
+      ## Common mistakes
+
+      - A RoleBinding in namespace A for a Role in namespace B: roleRef only finds Roles in the binding's own namespace.
+      - Forgetting `namespace` on a ServiceAccount subject.
+      - `apiGroups: [""]` for Deployments: they are in `apps`. `kubectl api-resources` lists every resource with its group.
+    pt-BR: |
+      ## Quem está pedindo
+
+      Toda requisição ao API server tem um **sujeito**:
+
+      | Sujeito | Quem | Vem de |
+      |---|---|---|
+      | User | uma pessoa | um certificado, um token OIDC do seu provedor de identidade |
+      | Group | um conjunto de usuários | as mesmas credenciais (`system:masters`, `devs`) |
+      | **ServiceAccount** | um programa num pod | um token montado no pod, com namespace |
+
+      O Kubernetes não tem objetos de usuário; ele confia no que o autenticador diz. ServiceAccounts são objetos de verdade: cada namespace tem uma `default`, e um pod usa o `spec.serviceAccountName`.
+
+      ```bash
+      kubectl create serviceaccount reporter
+      ```
+
+      ## Roles: o que é permitido
+
+      RBAC só **permite**; não existem regras de negação. Tudo que não é permitido é proibido.
+
+      ```yaml
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: Role
+      metadata:
+        name: pod-reader
+        namespace: shop
+      rules:
+        - apiGroups: [""]               # "" é o grupo core: pods, services, configmaps...
+          resources: ["pods", "pods/log"]
+          verbs: ["get", "list", "watch"]
+        - apiGroups: ["apps"]
+          resources: ["deployments"]
+          resourceNames: ["web"]        # só este
+          verbs: ["get", "patch"]
+      ```
+
+      Verbos: `get`, `list`, `watch`, `create`, `update`, `patch`, `delete`, `deletecollection`. Subrecursos como `pods/log`, `pods/exec` e `deployments/scale` são listados à parte.
+
+      ## Bindings: quem recebe
+
+      ```yaml
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: RoleBinding
+      metadata:
+        name: reporter-reads-pods
+        namespace: shop
+      subjects:
+        - kind: ServiceAccount
+          name: reporter
+          namespace: shop
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: Role
+        name: pod-reader
+      ```
+
+      Os atalhos:
+
+      ```bash
+      kubectl create role pod-reader --verb=get,list,watch --resource=pods
+      kubectl create rolebinding reporter-reads-pods --role=pod-reader --serviceaccount=shop:reporter
+      ```
+
+      ## No namespace ou no cluster todo
+
+      | | Num namespace | No cluster todo |
+      |---|---|---|
+      | Regras | `Role` | `ClusterRole` (também para nós, PVs, namespaces) |
+      | Binding | `RoleBinding` | `ClusterRoleBinding` |
+
+      Um **RoleBinding pode apontar para uma ClusterRole**: ele dá as regras dessa ClusterRole **só no namespace do binding**. É assim que os papéis prontos são reaproveitados:
+
+      | ClusterRole | Dá |
+      |---|---|
+      | `view` | ler a maioria dos objetos, menos Secrets |
+      | `edit` | ler e escrever a maioria dos objetos, menos Roles e bindings |
+      | `admin` | edit mais Roles e bindings no namespace |
+      | `cluster-admin` | tudo |
+
+      ```bash
+      kubectl create rolebinding ana-edit --clusterrole=edit --user=ana -n shop
+      ```
+
+      ## Conferindo
+
+      ```bash
+      kubectl auth can-i create deployments -n shop
+      kubectl auth can-i list secrets --as=system:serviceaccount:shop:reporter -n shop
+      kubectl auth can-i --list --as=system:serviceaccount:shop:reporter -n shop
+      ```
+
+      Uma requisição proibida diz exatamente o que falta:
+
+      ```text
+      pods is forbidden: User "system:serviceaccount:shop:reporter" cannot list
+      resource "pods" in API group "" in the namespace "shop"
+      ```
+
+      ## Menor privilégio
+
+      - Uma ServiceAccount por app, não a `default`.
+      - Pods que nunca chamam a API: `automountServiceAccountToken: false`.
+      - Evite `*` em verbos e recursos, e nunca dê `cluster-admin` a um app.
+      - `secrets` com `list` lê todos os Secrets do namespace; `pods/exec` e `create pods` também chegam perto de acesso total.
+
+      O Kubernetes também recusa **escalada**: você não consegue criar uma Role ou binding que dê mais do que você já tem.
+
+      ## Erros comuns
+
+      - Um RoleBinding no namespace A para uma Role do namespace B: o roleRef só acha Roles no namespace do próprio binding.
+      - Esquecer o `namespace` num sujeito do tipo ServiceAccount.
+      - `apiGroups: [""]` para Deployments: eles estão em `apps`. O `kubectl api-resources` lista todos os recursos com o grupo.

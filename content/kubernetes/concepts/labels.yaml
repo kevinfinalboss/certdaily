@@ -1,0 +1,152 @@
+apiVersion: content.certdaily.io/v1alpha1
+kind: Concept
+metadata:
+  name: k8s-labels
+spec:
+  trackRef:
+    name: kubernetes
+  unit: basics
+  order: 3
+  readingMinutes: 4
+  title:
+    en: Labels, selectors and annotations
+    pt-BR: Labels, selectors e annotations
+  summary:
+    en: Key-value tags that Kubernetes uses to group objects, and the selectors that tie Services, Deployments and policies to pods.
+    pt-BR: Etiquetas chave-valor que o Kubernetes usa para agrupar objetos, e os selectors que ligam Services, Deployments e policies aos pods.
+  related: [k8s-pod, k8s-service, k8s-deployment]
+  body:
+    en: |
+      ## Labels
+
+      A **label** is a key-value pair on any object. Kubernetes never interprets labels by itself: they exist so that you, and other objects, can pick groups of objects.
+
+      ```yaml
+      metadata:
+        labels:
+          app.kubernetes.io/name: shop
+          app.kubernetes.io/component: api
+          tier: backend
+          env: prod
+      ```
+
+      The `app.kubernetes.io/*` labels are the recommended common set: `name`, `instance`, `version`, `component`, `part-of`, `managed-by`. Tools such as Helm and dashboards understand them.
+
+      ## Selectors connect everything
+
+      Almost every link between objects is a selector, not a name:
+
+      | Object | Selects pods with |
+      |---|---|
+      | Service | `spec.selector` |
+      | Deployment, ReplicaSet, StatefulSet, DaemonSet, Job | `spec.selector`, which must match the pod template's labels |
+      | NetworkPolicy | `spec.podSelector` |
+      | PodDisruptionBudget | `spec.selector` |
+
+      If a Service's selector has a typo, nothing fails: the Service simply has no endpoints.
+
+      ## Selecting from the command line
+
+      ```bash
+      kubectl get pods -l app=web                       # equality
+      kubectl get pods -l 'env in (staging, prod)'      # set
+      kubectl get pods -l 'tier!=frontend,!canary'      # not equal, key absent
+      kubectl get pods --show-labels
+      kubectl get pods -L app,env                       # labels as columns
+
+      kubectl label pod web-0 tier=frontend             # add
+      kubectl label pod web-0 tier=backend --overwrite  # change
+      kubectl label pod web-0 tier-                     # remove
+      ```
+
+      Deleting by label is fast and dangerous: `kubectl delete pods -l app=web` deletes every match. Run the `get` first.
+
+      ## Annotations
+
+      **Annotations** are also key-value pairs, but they are not for selecting. They hold information for people and tools: a description, the Git commit that built the image, settings read by a controller.
+
+      ```yaml
+      metadata:
+        annotations:
+          kubernetes.io/change-cause: "Upgrade to 1.4.2"
+          prometheus.io/scrape: "true"
+      ```
+
+      | | Labels | Annotations |
+      |---|---|---|
+      | Used by selectors | yes | no |
+      | Value size | 63 characters | up to 256 KB in total |
+      | Typical use | grouping, routing | metadata, tool settings |
+
+      ## Common mistakes
+
+      - Changing the labels of a Deployment's pod template so they no longer match its `selector`: the API rejects it, because `selector` cannot change.
+      - Removing a label from a running pod managed by a ReplicaSet: the ReplicaSet stops counting it and creates a new pod. Handy for debugging, surprising otherwise.
+      - Putting long or free-form text in labels: use an annotation.
+    pt-BR: |
+      ## Labels
+
+      Um **label** é um par chave-valor em qualquer objeto. O Kubernetes nunca interpreta labels por conta própria: eles existem para que você, e outros objetos, possam escolher grupos de objetos.
+
+      ```yaml
+      metadata:
+        labels:
+          app.kubernetes.io/name: shop
+          app.kubernetes.io/component: api
+          tier: backend
+          env: prod
+      ```
+
+      Os labels `app.kubernetes.io/*` são o conjunto comum recomendado: `name`, `instance`, `version`, `component`, `part-of`, `managed-by`. Ferramentas como o Helm e dashboards entendem eles.
+
+      ## Selectors ligam tudo
+
+      Quase toda ligação entre objetos é um selector, não um nome:
+
+      | Objeto | Seleciona pods com |
+      |---|---|
+      | Service | `spec.selector` |
+      | Deployment, ReplicaSet, StatefulSet, DaemonSet, Job | `spec.selector`, que precisa bater com os labels do template do pod |
+      | NetworkPolicy | `spec.podSelector` |
+      | PodDisruptionBudget | `spec.selector` |
+
+      Se o selector de um Service tem um erro de digitação, nada falha: o Service só fica sem endpoints.
+
+      ## Selecionando pela linha de comando
+
+      ```bash
+      kubectl get pods -l app=web                       # igualdade
+      kubectl get pods -l 'env in (staging, prod)'      # conjunto
+      kubectl get pods -l 'tier!=frontend,!canary'      # diferente, chave ausente
+      kubectl get pods --show-labels
+      kubectl get pods -L app,env                       # labels como colunas
+
+      kubectl label pod web-0 tier=frontend             # adicionar
+      kubectl label pod web-0 tier=backend --overwrite  # mudar
+      kubectl label pod web-0 tier-                     # remover
+      ```
+
+      Apagar por label é rápido e perigoso: `kubectl delete pods -l app=web` apaga tudo que combina. Rode o `get` antes.
+
+      ## Annotations
+
+      **Annotations** também são pares chave-valor, mas não servem para selecionar. Elas guardam informação para pessoas e ferramentas: uma descrição, o commit do Git que gerou a imagem, configurações lidas por um controller.
+
+      ```yaml
+      metadata:
+        annotations:
+          kubernetes.io/change-cause: "Upgrade to 1.4.2"
+          prometheus.io/scrape: "true"
+      ```
+
+      | | Labels | Annotations |
+      |---|---|---|
+      | Usados por selectors | sim | não |
+      | Tamanho do valor | 63 caracteres | até 256 KB no total |
+      | Uso típico | agrupar, rotear | metadados, configuração de ferramentas |
+
+      ## Erros comuns
+
+      - Mudar os labels do template de pod de um Deployment para que não batam mais com o `selector`: a API recusa, porque o `selector` não pode mudar.
+      - Tirar um label de um pod rodando que pertence a um ReplicaSet: o ReplicaSet para de contar ele e cria um pod novo. Útil para depurar, surpreendente se não for de propósito.
+      - Colocar texto longo ou livre em labels: use uma annotation.

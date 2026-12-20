@@ -1,8 +1,38 @@
 # CertDaily
 
-Daily learning for tech professionals: short lessons, gamification and hands-on labs, built natively on Kubernetes. Available in English and Brazilian Portuguese.
+[![Tests](https://github.com/kevinfinalboss/certdaily/actions/workflows/test.yml/badge.svg)](https://github.com/kevinfinalboss/certdaily/actions/workflows/test.yml)
+[![Lint](https://github.com/kevinfinalboss/certdaily/actions/workflows/lint.yml/badge.svg)](https://github.com/kevinfinalboss/certdaily/actions/workflows/lint.yml)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
-CertDaily is open source and meant to be self-hosted: install it on your own cluster, such as a homelab, and run the labs there. By default it is a personal install with no sign-in (see [Accounts and sign-in](#accounts-and-sign-in)).
+**A self-hosted study lab for Linux, Git, Docker and Kubernetes.** Five-minute lessons in a terminal-style player, spaced-repetition review and hands-on labs that run against real objects in your own Kubernetes cluster. Built as a Kubernetes operator, in English and Brazilian Portuguese.
+
+CertDaily is meant for a homelab: you install it on your cluster, it runs as a personal install with no sign-in, and every lab gets its own isolated namespace that is deleted when the timer ends. A multi-user mode with sign-in by email exists for sharing it with friends or a team.
+
+## Features
+
+- **Lessons** with five exercise types: multiple choice, fill in the blank, build a command from blocks, find the bug, and type the command as in a shell. Answers are graded on the server.
+- **Manual**: a short reading for every concept, with animated diagrams, linked from the lessons and labs that practice it.
+- **Labs** in a browser terminal: each session gets a namespace with quotas, network policies and a workspace pod, and automated checks tell you when you are done. Shell labs cover Linux and Git; Kubernetes labs cover workloads, storage, RBAC, NetworkPolicies, autoscaling, Gateway API, Kustomize, Argo CD and a troubleshooting incident.
+- **Review shifts**: every exercise you pass comes back on a spaced-repetition schedule.
+- **Streaks and XP** with an SRE flavor: the streak is uptime, mistakes spend error budget and the daily goal is an SLO.
+- **Content as CRDs**: tracks, lessons, concepts and labs are YAML applied to the cluster, validated by the API server with CEL.
+
+| Track | Concepts | Lessons | Labs |
+|---|---|---|---|
+| Linux | 14 | 17 | 7 |
+| Git | 13 | 17 | 7 |
+| Docker | 11 | 15 | 0 |
+| Kubernetes (CKA and CKAD) | 32 | 29 | 18 |
+
+## Status
+
+CertDaily is young and runs on its author's homelab. Today the supported way to run it is the development environment below (kind, Tilt). Still to come:
+
+- install manifests or a Helm chart for an existing cluster (k3s, kubeadm), with your own Gateway and domain;
+- Docker labs, which need Docker-in-Docker or a separate node;
+- labs with a cluster of their own (vcluster or kind), for control plane, upgrades and etcd backups.
+
+Issues and pull requests are welcome.
 
 ## Architecture
 
@@ -305,3 +335,7 @@ make test-db-down
 ```
 
 CI starts Postgres as a service, so these tests always run there.
+
+## License
+
+[Apache License 2.0](LICENSE).

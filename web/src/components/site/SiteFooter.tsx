@@ -11,7 +11,7 @@ export function SiteFooter({ locale, t }: { locale: Locale; t: Dictionary }) {
         <span>© 2026 CertDaily</span>
         <nav aria-label="Footer">
           <Link href={`${home}#how`}>{t.nav.how}</Link>
-          <a href="https://github.com/doublekt-corporate/certdaily">GitHub</a>
+          <a href="https://github.com/kevinfinalboss/certdaily">GitHub</a>
           <LocaleSwitcher />
         </nav>
       </div>

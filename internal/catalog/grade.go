@@ -9,19 +9,27 @@ import (
 	"github.com/doublekt-corporate/certdaily/internal/learning"
 )
 
-// Submission is a learner's answer. Choice is used by choice, fill and bug
-// exercises; Tokens by build exercises; Text by command exercises; Recall by
+// Submission is a learner's answer. Choice is used by choice, fill, select
+// and bug exercises; Choices by multi (the picked options) and order (the item
+// indexes in the learner's order); Pairs by match (an option per item); Yes by
+// yesno (an answer per statement); Tokens by build; Text by command; Recall by
 // flashcards (card).
 type Submission struct {
-	Choice *int32          `json:"choice,omitempty"`
-	Tokens []string        `json:"tokens,omitempty"`
-	Text   string          `json:"text,omitempty"`
-	Recall learning.Recall `json:"recall,omitempty"`
+	Choice  *int32          `json:"choice,omitempty"`
+	Choices []int32         `json:"choices,omitempty"`
+	Pairs   []int32         `json:"pairs,omitempty"`
+	Yes     []bool          `json:"yes,omitempty"`
+	Tokens  []string        `json:"tokens,omitempty"`
+	Text    string          `json:"text,omitempty"`
+	Recall  learning.Recall `json:"recall,omitempty"`
 }
 
 // Solution is revealed after grading so the learner can see the right answer.
 type Solution struct {
 	Choice      *int32   `json:"choice,omitempty"`
+	Choices     []int32  `json:"choices,omitempty"`
+	Pairs       []int32  `json:"pairs,omitempty"`
+	Yes         []bool   `json:"yes,omitempty"`
 	Tokens      []string `json:"tokens,omitempty"`
 	Command     string   `json:"command,omitempty"`
 	Explanation string   `json:"explanation,omitempty"`
@@ -47,6 +55,18 @@ func Answerable(e *contentv1alpha1.Exercise, s Submission) bool {
 func Grade(e *contentv1alpha1.Exercise, s Submission, locale string) (bool, Solution) {
 	sol := Solution{Explanation: e.Explanation.In(locale)}
 	switch e.Type {
+	case contentv1alpha1.ExerciseMulti:
+		sol.Choices = slices.Sorted(slices.Values(e.Answers))
+		return slices.Equal(slices.Sorted(slices.Values(s.Choices)), sol.Choices), sol
+	case contentv1alpha1.ExerciseYesNo:
+		sol.Yes = e.Truths
+		return slices.Equal(s.Yes, e.Truths), sol
+	case contentv1alpha1.ExerciseMatch:
+		sol.Pairs = e.Pairs
+		return slices.Equal(s.Pairs, e.Pairs), sol
+	case contentv1alpha1.ExerciseOrder:
+		sol.Choices = e.AnswerOrder
+		return slices.Equal(s.Choices, e.AnswerOrder), sol
 	case contentv1alpha1.ExerciseCard:
 		// The learner grades a flashcard: it counts as right when they remembered it.
 		return s.Recall.Remembered(), sol

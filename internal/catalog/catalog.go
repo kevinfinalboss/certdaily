@@ -97,9 +97,15 @@ type Exercise struct {
 	Before  string   `json:"before,omitempty"`
 	After   string   `json:"after,omitempty"`
 	Options []string `json:"options,omitempty"`
-	Tokens  []string `json:"tokens,omitempty"`
-	File    string   `json:"file,omitempty"`
-	Lines   []string `json:"lines,omitempty"`
+	// Choose is how many options a multi exercise wants picked.
+	Choose int `json:"choose,omitempty"`
+	// Statements to answer yes or no to (yesno).
+	Statements []string `json:"statements,omitempty"`
+	// Items to match (match) or to put in order (order).
+	Items  []string `json:"items,omitempty"`
+	Tokens []string `json:"tokens,omitempty"`
+	File   string   `json:"file,omitempty"`
+	Lines  []string `json:"lines,omitempty"`
 	// Back is the answer side of a flashcard. It is not secret: the learner
 	// flips the card and grades their own recall.
 	Back string `json:"back,omitempty"`
@@ -309,9 +315,21 @@ func PublicExercise(e *contentv1alpha1.Exercise, locale string) Exercise {
 	}
 	return Exercise{
 		ID: e.ID, Type: string(e.Type), Prompt: e.Prompt.In(locale), Code: e.Code,
-		Before: e.Before, After: e.After, Options: options,
+		Before: e.Before, After: e.After, Options: options, Choose: len(e.Answers),
+		Statements: localize(e.Statements, locale), Items: localize(e.Items, locale),
 		Tokens: e.Tokens, File: e.File, Lines: e.Lines, Back: e.Back.In(locale), Manual: e.Manual,
 	}
+}
+
+func localize(texts []contentv1alpha1.LocalizedText, locale string) []string {
+	if len(texts) == 0 {
+		return nil
+	}
+	out := make([]string, len(texts))
+	for i, t := range texts {
+		out[i] = t.In(locale)
+	}
+	return out
 }
 
 // ExerciseIDs lists the exercise ids of a lesson in order.

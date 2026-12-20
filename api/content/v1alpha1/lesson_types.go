@@ -22,7 +22,7 @@ import (
 )
 
 // ExerciseType selects how an exercise is rendered and graded.
-// +kubebuilder:validation:Enum=choice;fill;build;bug;command;card
+// +kubebuilder:validation:Enum=choice;fill;build;bug;command;card;multi;yesno;match;order;select
 type ExerciseType string
 
 const (
@@ -39,10 +39,27 @@ const (
 	// ExerciseCard: a flashcard. The learner reads the prompt, recalls the
 	// answer, flips the card to see back and rates how well they remembered.
 	ExerciseCard ExerciseType = "card"
+	// ExerciseMulti: pick every right option ("choose two"). Uses options + answers.
+	ExerciseMulti ExerciseType = "multi"
+	// ExerciseYesNo: answer yes or no to each statement. Uses statements + truths.
+	ExerciseYesNo ExerciseType = "yesno"
+	// ExerciseMatch: drag each item to its option, as in "match the service to
+	// its description". An option may fit several items or none. Uses items +
+	// options + pairs.
+	ExerciseMatch ExerciseType = "match"
+	// ExerciseOrder: put the items in order. Uses items + answerOrder.
+	ExerciseOrder ExerciseType = "order"
+	// ExerciseSelect: complete a sentence from a drop-down list. Uses before,
+	// after, options + answer. Like fill, but shown as prose, not as a command.
+	ExerciseSelect ExerciseType = "select"
 )
 
 // Exercise is a single step of a lesson.
-// +kubebuilder:validation:XValidation:rule="!(self.type in ['choice', 'fill']) || (has(self.options) && size(self.options) >= 2 && has(self.answer) && self.answer < size(self.options))",message="choice and fill exercises need at least 2 options and an answer index within options"
+// +kubebuilder:validation:XValidation:rule="!(self.type in ['choice', 'fill', 'select']) || (has(self.options) && size(self.options) >= 2 && has(self.answer) && self.answer < size(self.options))",message="choice, fill and select exercises need at least 2 options and an answer index within options"
+// +kubebuilder:validation:XValidation:rule="self.type != 'multi' || (has(self.options) && has(self.answers) && size(self.answers) >= 2 && size(self.answers) < size(self.options) && self.answers.all(a, a < size(self.options)))",message="multi exercises need at least 2 answers, fewer than the options, each an index within options"
+// +kubebuilder:validation:XValidation:rule="self.type != 'yesno' || (has(self.statements) && has(self.truths) && size(self.statements) >= 1 && size(self.truths) == size(self.statements))",message="yesno exercises need statements and one truth for each"
+// +kubebuilder:validation:XValidation:rule="self.type != 'match' || (has(self.items) && has(self.options) && has(self.pairs) && size(self.items) >= 2 && size(self.pairs) == size(self.items) && self.pairs.all(p, p < size(self.options)))",message="match exercises need at least 2 items, options and one pair (an option index) for each item"
+// +kubebuilder:validation:XValidation:rule="self.type != 'order' || (has(self.items) && has(self.answerOrder) && size(self.items) >= 2 && size(self.answerOrder) == size(self.items) && self.answerOrder.all(i, i < size(self.items)))",message="order exercises need at least 2 items and answerOrder with an index for each item"
 // +kubebuilder:validation:XValidation:rule="self.type != 'build' || (has(self.tokens) && has(self.answerTokens) && self.answerTokens.all(t, t in self.tokens))",message="build exercises need tokens and answerTokens, and every answer token must be in tokens"
 // +kubebuilder:validation:XValidation:rule="self.type != 'bug' || (has(self.lines) && size(self.lines) >= 2 && has(self.answer) && self.answer < size(self.lines))",message="bug exercises need at least 2 lines and an answer index within lines"
 // +kubebuilder:validation:XValidation:rule="self.type != 'command' || (has(self.accept) && size(self.accept) >= 1)",message="command exercises need at least one accepted command"
@@ -67,26 +84,62 @@ type Exercise struct {
 	// +optional
 	Code string `json:"code,omitempty"`
 
-	// before is the command text before the blank (fill).
+	// before is the text before the blank: a command (fill) or a sentence (select).
 	// +kubebuilder:validation:MaxLength=300
 	// +optional
 	Before string `json:"before,omitempty"`
 
-	// after is the command text after the blank (fill).
+	// after is the text after the blank (fill, select).
 	// +kubebuilder:validation:MaxLength=300
 	// +optional
 	After string `json:"after,omitempty"`
 
-	// options to choose from (choice, fill). Commands only need en, since
+	// options to choose from (choice, fill, select, multi), or the targets
+	// items are matched to (match). Commands only need en, since
 	// learners in every locale see the English text when a translation is missing.
 	// +kubebuilder:validation:MaxItems=6
 	// +optional
 	Options []LocalizedText `json:"options,omitempty"`
 
-	// answer is the zero-based index of the correct option (choice, fill) or line (bug).
+	// answer is the zero-based index of the correct option (choice, fill, select) or line (bug).
 	// +kubebuilder:validation:Minimum=0
 	// +optional
 	Answer *int32 `json:"answer,omitempty"`
+
+	// answers are the indexes of every right option (multi).
+	// +kubebuilder:validation:MaxItems=6
+	// +kubebuilder:validation:items:Minimum=0
+	// +listType=set
+	// +optional
+	Answers []int32 `json:"answers,omitempty"`
+
+	// statements to answer yes or no to (yesno).
+	// +kubebuilder:validation:MaxItems=6
+	// +optional
+	Statements []LocalizedText `json:"statements,omitempty"`
+
+	// truths holds, for each statement, whether the right answer is yes (yesno).
+	// +kubebuilder:validation:MaxItems=6
+	// +optional
+	Truths []bool `json:"truths,omitempty"`
+
+	// items to match to options (match) or to put in order (order). For order,
+	// list them in any order: answerOrder holds the right one.
+	// +kubebuilder:validation:MaxItems=8
+	// +optional
+	Items []LocalizedText `json:"items,omitempty"`
+
+	// pairs holds, for each item, the index of the option it matches (match).
+	// +kubebuilder:validation:MaxItems=8
+	// +kubebuilder:validation:items:Minimum=0
+	// +optional
+	Pairs []int32 `json:"pairs,omitempty"`
+
+	// answerOrder lists the item indexes in the right order (order).
+	// +kubebuilder:validation:MaxItems=8
+	// +kubebuilder:validation:items:Minimum=0
+	// +optional
+	AnswerOrder []int32 `json:"answerOrder,omitempty"`
 
 	// tokens offered in the word bank, including distractors (build).
 	// +kubebuilder:validation:MaxItems=16

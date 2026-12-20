@@ -191,6 +191,52 @@ func (in *Exercise) DeepCopyInto(out *Exercise) {
 		*out = new(int32)
 		**out = **in
 	}
+	if in.Answers != nil {
+		in, out := &in.Answers, &out.Answers
+		*out = make([]int32, len(*in))
+		copy(*out, *in)
+	}
+	if in.Statements != nil {
+		in, out := &in.Statements, &out.Statements
+		*out = make([]LocalizedText, len(*in))
+		for i := range *in {
+			if (*in)[i] != nil {
+				in, out := &(*in)[i], &(*out)[i]
+				*out = make(LocalizedText, len(*in))
+				for key, val := range *in {
+					(*out)[key] = val
+				}
+			}
+		}
+	}
+	if in.Truths != nil {
+		in, out := &in.Truths, &out.Truths
+		*out = make([]bool, len(*in))
+		copy(*out, *in)
+	}
+	if in.Items != nil {
+		in, out := &in.Items, &out.Items
+		*out = make([]LocalizedText, len(*in))
+		for i := range *in {
+			if (*in)[i] != nil {
+				in, out := &(*in)[i], &(*out)[i]
+				*out = make(LocalizedText, len(*in))
+				for key, val := range *in {
+					(*out)[key] = val
+				}
+			}
+		}
+	}
+	if in.Pairs != nil {
+		in, out := &in.Pairs, &out.Pairs
+		*out = make([]int32, len(*in))
+		copy(*out, *in)
+	}
+	if in.AnswerOrder != nil {
+		in, out := &in.AnswerOrder, &out.AnswerOrder
+		*out = make([]int32, len(*in))
+		copy(*out, *in)
+	}
 	if in.Tokens != nil {
 		in, out := &in.Tokens, &out.Tokens
 		*out = make([]string, len(*in))

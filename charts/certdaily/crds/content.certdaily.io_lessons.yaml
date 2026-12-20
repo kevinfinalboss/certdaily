@@ -85,15 +85,24 @@ spec:
                       maxItems: 12
                       type: array
                     after:
-                      description: after is the command text after the blank (fill).
+                      description: after is the text after the blank (fill, select).
                       maxLength: 300
                       type: string
                     answer:
                       description: answer is the zero-based index of the correct option
-                        (choice, fill) or line (bug).
+                        (choice, fill, select) or line (bug).
                       format: int32
                       minimum: 0
                       type: integer
+                    answerOrder:
+                      description: answerOrder lists the item indexes in the right
+                        order (order).
+                      items:
+                        format: int32
+                        minimum: 0
+                        type: integer
+                      maxItems: 8
+                      type: array
                     answerTokens:
                       description: answerTokens is the correct sequence (build).
                       items:
@@ -101,6 +110,15 @@ spec:
                         type: string
                       maxItems: 16
                       type: array
+                    answers:
+                      description: answers are the indexes of every right option (multi).
+                      items:
+                        format: int32
+                        minimum: 0
+                        type: integer
+                      maxItems: 6
+                      type: array
+                      x-kubernetes-list-type: set
                     back:
                       additionalProperties:
                         type: string
@@ -113,7 +131,8 @@ spec:
                       - message: supported locales are en and pt-BR
                         rule: self.all(k, k in ['en', 'pt-BR'])
                     before:
-                      description: before is the command text before the blank (fill).
+                      description: 'before is the text before the blank: a command
+                        (fill) or a sentence (select).'
                       maxLength: 300
                       type: string
                     code:
@@ -141,6 +160,25 @@ spec:
                       maxLength: 63
                       pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
                       type: string
+                    items:
+                      description: |-
+                        items to match to options (match) or to put in order (order). For order,
+                        list them in any order: answerOrder holds the right one.
+                      items:
+                        additionalProperties:
+                          type: string
+                        description: |-
+                          LocalizedText maps a locale (en, pt-BR) to text shown to learners. At least
+                          one locale is required. English is the fallback when a locale is missing,
+                          and a text with a single locale is shown in it everywhere.
+                        maxProperties: 8
+                        minProperties: 1
+                        type: object
+                        x-kubernetes-validations:
+                        - message: supported locales are en and pt-BR
+                          rule: self.all(k, k in ['en', 'pt-BR'])
+                      maxItems: 8
+                      type: array
                     lines:
                       description: lines of the file (bug).
                       items:
@@ -156,7 +194,8 @@ spec:
                       type: string
                     options:
                       description: |-
-                        options to choose from (choice, fill). Commands only need en, since
+                        options to choose from (choice, fill, select, multi), or the targets
+                        items are matched to (match). Commands only need en, since
                         learners in every locale see the English text when a translation is missing.
                       items:
                         additionalProperties:
@@ -173,6 +212,15 @@ spec:
                           rule: self.all(k, k in ['en', 'pt-BR'])
                       maxItems: 6
                       type: array
+                    pairs:
+                      description: pairs holds, for each item, the index of the option
+                        it matches (match).
+                      items:
+                        format: int32
+                        minimum: 0
+                        type: integer
+                      maxItems: 8
+                      type: array
                     prompt:
                       additionalProperties:
                         type: string
@@ -183,6 +231,23 @@ spec:
                       x-kubernetes-validations:
                       - message: supported locales are en and pt-BR
                         rule: self.all(k, k in ['en', 'pt-BR'])
+                    statements:
+                      description: statements to answer yes or no to (yesno).
+                      items:
+                        additionalProperties:
+                          type: string
+                        description: |-
+                          LocalizedText maps a locale (en, pt-BR) to text shown to learners. At least
+                          one locale is required. English is the fallback when a locale is missing,
+                          and a text with a single locale is shown in it everywhere.
+                        maxProperties: 8
+                        minProperties: 1
+                        type: object
+                        x-kubernetes-validations:
+                        - message: supported locales are en and pt-BR
+                          rule: self.all(k, k in ['en', 'pt-BR'])
+                      maxItems: 6
+                      type: array
                     tokens:
                       description: tokens offered in the word bank, including distractors
                         (build).
@@ -190,6 +255,13 @@ spec:
                         maxLength: 80
                         type: string
                       maxItems: 16
+                      type: array
+                    truths:
+                      description: truths holds, for each statement, whether the right
+                        answer is yes (yesno).
+                      items:
+                        type: boolean
+                      maxItems: 6
                       type: array
                     type:
                       description: type of exercise.
@@ -200,6 +272,11 @@ spec:
                       - bug
                       - command
                       - card
+                      - multi
+                      - yesno
+                      - match
+                      - order
+                      - select
                       type: string
                   required:
                   - id
@@ -207,11 +284,29 @@ spec:
                   - type
                   type: object
                   x-kubernetes-validations:
-                  - message: choice and fill exercises need at least 2 options and
-                      an answer index within options
-                    rule: '!(self.type in [''choice'', ''fill'']) || (has(self.options)
+                  - message: choice, fill and select exercises need at least 2 options
+                      and an answer index within options
+                    rule: '!(self.type in [''choice'', ''fill'', ''select'']) || (has(self.options)
                       && size(self.options) >= 2 && has(self.answer) && self.answer
                       < size(self.options))'
+                  - message: multi exercises need at least 2 answers, fewer than the
+                      options, each an index within options
+                    rule: self.type != 'multi' || (has(self.options) && has(self.answers)
+                      && size(self.answers) >= 2 && size(self.answers) < size(self.options)
+                      && self.answers.all(a, a < size(self.options)))
+                  - message: yesno exercises need statements and one truth for each
+                    rule: self.type != 'yesno' || (has(self.statements) && has(self.truths)
+                      && size(self.statements) >= 1 && size(self.truths) == size(self.statements))
+                  - message: match exercises need at least 2 items, options and one
+                      pair (an option index) for each item
+                    rule: self.type != 'match' || (has(self.items) && has(self.options)
+                      && has(self.pairs) && size(self.items) >= 2 && size(self.pairs)
+                      == size(self.items) && self.pairs.all(p, p < size(self.options)))
+                  - message: order exercises need at least 2 items and answerOrder
+                      with an index for each item
+                    rule: self.type != 'order' || (has(self.items) && has(self.answerOrder)
+                      && size(self.items) >= 2 && size(self.answerOrder) == size(self.items)
+                      && self.answerOrder.all(i, i < size(self.items)))
                   - message: build exercises need tokens and answerTokens, and every
                       answer token must be in tokens
                     rule: self.type != 'build' || (has(self.tokens) && has(self.answerTokens)

@@ -130,6 +130,42 @@ var _ = Describe("Lesson Controller", func() {
 		DeferCleanup(func() { Expect(k8sClient.Delete(ctx, lesson)).To(Succeed()) })
 	})
 
+	It("validates the exam question types", func() {
+		bad := map[string]contentv1alpha1.Exercise{
+			"multi with one answer": {ID: "m", Type: contentv1alpha1.ExerciseMulti, Prompt: en("Pick"),
+				Options: []contentv1alpha1.LocalizedText{en("a"), en("b"), en("c")}, Answers: []int32{0}},
+			"yesno without truths": {ID: "y", Type: contentv1alpha1.ExerciseYesNo, Prompt: en("Yes?"),
+				Statements: []contentv1alpha1.LocalizedText{en("s1"), en("s2")}, Truths: []bool{true}},
+			"match pair out of range": {ID: "p", Type: contentv1alpha1.ExerciseMatch, Prompt: en("Match"),
+				Items: []contentv1alpha1.LocalizedText{en("a"), en("b")}, Options: []contentv1alpha1.LocalizedText{en("x")}, Pairs: []int32{0, 1}},
+			"order without answer": {ID: "o", Type: contentv1alpha1.ExerciseOrder, Prompt: en("Order"),
+				Items: []contentv1alpha1.LocalizedText{en("a"), en("b")}},
+			"select without answer": {ID: "s", Type: contentv1alpha1.ExerciseSelect, Prompt: en("Complete"),
+				Options: []contentv1alpha1.LocalizedText{en("a"), en("b")}},
+		}
+		for name, ex := range bad {
+			lesson := newLesson("exam-bad", "git", "basics", 1)
+			lesson.Spec.Exercises[0] = ex
+			Expect(k8sClient.Create(ctx, lesson)).NotTo(Succeed(), name)
+		}
+
+		good := newLesson("exam-good", "git", "basics", 1)
+		good.Spec.Exercises = []contentv1alpha1.Exercise{
+			{ID: "m", Type: contentv1alpha1.ExerciseMulti, Prompt: en("Pick two"),
+				Options: []contentv1alpha1.LocalizedText{en("a"), en("b"), en("c")}, Answers: []int32{0, 2}},
+			{ID: "y", Type: contentv1alpha1.ExerciseYesNo, Prompt: en("Yes?"),
+				Statements: []contentv1alpha1.LocalizedText{en("s1"), en("s2")}, Truths: []bool{true, false}},
+			{ID: "p", Type: contentv1alpha1.ExerciseMatch, Prompt: en("Match"),
+				Items: []contentv1alpha1.LocalizedText{en("a"), en("b"), en("c")}, Options: []contentv1alpha1.LocalizedText{en("x"), en("y")}, Pairs: []int32{0, 1, 0}},
+			{ID: "o", Type: contentv1alpha1.ExerciseOrder, Prompt: en("Order"),
+				Items: []contentv1alpha1.LocalizedText{en("b"), en("a")}, AnswerOrder: []int32{1, 0}},
+			{ID: "s", Type: contentv1alpha1.ExerciseSelect, Prompt: en("Complete"), Before: "A VM is", After: ".",
+				Options: []contentv1alpha1.LocalizedText{en("IaaS"), en("SaaS")}, Answer: ptr.To[int32](0)},
+		}
+		Expect(k8sClient.Create(ctx, good)).To(Succeed())
+		DeferCleanup(func() { Expect(k8sClient.Delete(ctx, good)).To(Succeed()) })
+	})
+
 	It("rejects exercises whose answer is out of range", func() {
 		lesson := newLesson("broken", "git", "basics", 1)
 		lesson.Spec.Exercises[0].Answer = ptr.To[int32](5)

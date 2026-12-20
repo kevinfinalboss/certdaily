@@ -11,6 +11,7 @@ CertDaily is meant for a homelab: you install it on your cluster, it runs as a p
 ## Features
 
 - **Lessons** with five exercise types: multiple choice, fill in the blank, build a command from blocks, find the bug, and type the command as in a shell. Answers are graded on the server.
+- **Exam-style questions** for certification tracks, in the formats Microsoft and AWS exams use: `multi` (choose two or three), `yesno` (a series of statements, yes or no to each), `match` (drag each item to its option; an option may fit several items or none), `order` (put the steps in order) and `select` (complete the sentence from a drop-down). Each is all or nothing.
 - **Manual**: a short reading for every concept, with animated diagrams, linked from the lessons and labs that practice it.
 - **Labs** in a browser terminal: each session gets a namespace with quotas, network policies and a workspace pod, and automated checks tell you when you are done. Shell labs cover Linux and Git; Kubernetes labs cover workloads, storage, RBAC, NetworkPolicies, autoscaling, Gateway API, Kustomize, Argo CD and a troubleshooting incident.
 - **Flashcards**: a `card` exercise shows a question, you flip it and rate how well you remembered (forgot, hard, good, easy). The rating sets when it comes back.
@@ -330,6 +331,8 @@ steps:                                          # optional: plays like a GIF
 
 Steps play on their own while the diagram is on screen; learners who prefer reduced motion get a step-by-step control instead. Each language has its own copy of the diagram, so labels are translated with the text.
 
+A node or group can show a media image in place of an icon, such as a cloud provider's product icon: `image: azure/functions.svg` instead of `icon:`. Images are shown as they are, not tinted. Put the product name in the label, as most icon guidelines ask.
+
 #### Images, GIFs and videos
 
 Put files in `content/media/<track>/` and reference them with `![alt text](media:kubernetes/crashloop.gif "caption")`. The API embeds the folder and serves it under `/api/v1/media/`. GIF, PNG, JPEG, WebP, SVG, MP4 and WebM are accepted, up to 3 MiB each. MP4 and WebM loop silently like a GIF and are much smaller, so prefer them for anything longer than a few seconds.
@@ -341,6 +344,8 @@ make media      # renders every content/media/**/*.cast to a .gif next to it
 ```
 
 `make test` checks that every diagram is valid, every `media:` file exists and every media file is used.
+
+Media that can't live in this repo, such as icons whose license allows training material but not redistribution in source code, can be mounted at run time from ConfigMaps with `api.extraMedia` in the chart values. A ConfigMap with `path: azure` and a key `functions.svg` is served as `media:azure/functions.svg`. Files in `content/media` win over mounted ones with the same path.
 
 ## Tests
 

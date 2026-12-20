@@ -4,9 +4,11 @@ import icons from "./icons.json";
 export type IconName = keyof typeof icons;
 export type NodeState = "ok" | "bad" | "pending" | "new" | "dim";
 
-export type DiagramNode = {
+/** A node or group shows a built-in icon or an image from the manual's media, such as an Azure icon. */
+export type Glyph = { icon?: IconName; image?: string };
+
+export type DiagramNode = Glyph & {
   id: string;
-  icon: IconName;
   label: string;
   note?: string;
   /** Grid cell as [column, row]; halves like 1.5 place a node between cells. */
@@ -14,7 +16,7 @@ export type DiagramNode = {
   state?: NodeState;
 };
 export type DiagramEdge = { id: string; from: string; to: string; label?: string; flow?: boolean; dashed?: boolean; both?: boolean };
-export type DiagramGroup = { id?: string; label: string; icon?: IconName; nodes: string[] };
+export type DiagramGroup = Glyph & { id?: string; label: string; nodes: string[] };
 export type DiagramStep = {
   caption: string;
   /** Node, edge or group ids hidden in this step. */
@@ -37,6 +39,18 @@ export type Diagram = {
 const STATES: NodeState[] = ["ok", "bad", "pending", "new", "dim"];
 const isIcon = (v: unknown): v is IconName => typeof v === "string" && v in icons;
 const isStr = (v: unknown): v is string => typeof v === "string" && v.length > 0;
+const IMAGE = /^[a-z0-9][a-z0-9_-]*(\/[a-z0-9][a-z0-9._-]*)*\.(svg|png|webp)$/;
+
+/** Checks a node's or group's glyph. The Go content tests apply the same rule. */
+function glyphError(g: { icon?: unknown; image?: unknown }, required: boolean): string | null {
+  if (g.icon !== undefined && g.image !== undefined) return "use icon or image, not both";
+  if (g.image !== undefined) return typeof g.image === "string" && IMAGE.test(g.image) && !g.image.includes("..") ? null : `bad image ${g.image}`;
+  if (g.icon === undefined && !required) return null;
+  return isIcon(g.icon) ? null : `unknown icon ${g.icon}`;
+}
+
+/** The URL of a media image, served by the API. */
+export const mediaURL = (image: string) => `/api/v1/media/${image}`;
 
 /** Parses the YAML of a ```diagram block. The Go content tests apply the same rules. */
 export function parseDiagram(source: string): { diagram: Diagram } | { error: string } {
@@ -55,7 +69,8 @@ export function parseDiagram(source: string): { diagram: Diagram } | { error: st
     const at = n?.at;
     if (!isStr(n?.id)) errors.push(`nodes[${i}]: id is required`);
     else if (ids.has(n.id)) errors.push(`nodes[${i}]: duplicate id ${n.id}`);
-    if (!isIcon(n?.icon)) errors.push(`nodes[${i}]: unknown icon ${n?.icon}`);
+    const nodeGlyph = glyphError(n ?? {}, true);
+    if (nodeGlyph) errors.push(`nodes[${i}]: ${nodeGlyph}`);
     if (!isStr(n?.label)) errors.push(`nodes[${i}]: label is required`);
     if (!Array.isArray(at) || at.length !== 2 || !at.every((v) => typeof v === "number" && v >= 0)) errors.push(`nodes[${i}]: at must be [column, row]`);
     if (n?.state !== undefined && !STATES.includes(n.state)) errors.push(`nodes[${i}]: unknown state ${n.state}`);
@@ -74,7 +89,8 @@ export function parseDiagram(source: string): { diagram: Diagram } | { error: st
   const groups: DiagramGroup[] = [];
   for (const [i, g] of (Array.isArray(raw.groups) ? raw.groups : []).entries()) {
     if (!isStr(g?.label)) errors.push(`groups[${i}]: label is required`);
-    if (g?.icon !== undefined && !isIcon(g.icon)) errors.push(`groups[${i}]: unknown icon ${g.icon}`);
+    const groupGlyph = glyphError(g ?? {}, false);
+    if (groupGlyph) errors.push(`groups[${i}]: ${groupGlyph}`);
     const members = Array.isArray(g?.nodes) ? g.nodes : [];
     if (members.length === 0) errors.push(`groups[${i}]: nodes is required`);
     for (const m of members) if (!ids.has(m)) errors.push(`groups[${i}]: unknown node ${m}`);

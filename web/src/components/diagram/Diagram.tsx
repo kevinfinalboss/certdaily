@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useI18n } from "@/i18n/I18nProvider";
-import { icons, parseDiagram, type Diagram as Spec, type DiagramNode, type IconName, type NodeState } from "./spec";
+import { icons, mediaURL, parseDiagram, type Diagram as Spec, type DiagramNode, type Glyph as GlyphSpec, type NodeState } from "./spec";
 
 const CELL_W = 176;
 const CELL_H = 132;
@@ -35,10 +35,13 @@ function useVisible(ref: React.RefObject<Element | null>) {
   return visible;
 }
 
-function Glyph({ name, x, y, size = 24 }: { name: IconName; x: number; y: number; size?: number }) {
+/** A built-in icon, drawn in the theme's color, or a media image shown as it is, such as a product icon. */
+function Glyph({ glyph, x, y, size = 24 }: { glyph: GlyphSpec; x: number; y: number; size?: number }) {
+  if (glyph.image) return <image href={mediaURL(glyph.image)} x={x} y={y} width={size} height={size} className="dg-image" />;
+  if (!glyph.icon) return null;
   return (
     <g transform={`translate(${x} ${y}) scale(${size / 24})`} className="dg-icon">
-      {icons[name].map((d, i) => (
+      {icons[glyph.icon].map((d, i) => (
         <path key={i} d={d} />
       ))}
     </g>
@@ -118,8 +121,8 @@ function DiagramView({ spec }: { spec: Spec }) {
           {groups.map((g, i) => (
             <g key={g.id ?? i} className="dg-group" style={{ opacity: g.id && hidden.has(g.id) ? 0 : 1 }}>
               <rect x={g.x} y={g.y} width={g.w} height={g.h} rx={16} />
-              {g.icon && <Glyph name={g.icon} x={g.x + 12} y={g.y + 7} size={14} />}
-              <text x={g.x + (g.icon ? 32 : 14)} y={g.y + 18} className="dg-group-label">
+              <Glyph glyph={g} x={g.x + 12} y={g.y + 7} size={14} />
+              <text x={g.x + (g.icon || g.image ? 32 : 14)} y={g.y + 18} className="dg-group-label">
                 {g.label}
               </text>
             </g>
@@ -165,7 +168,7 @@ function DiagramView({ spec }: { spec: Spec }) {
               <g key={n.id} className={`dg-node ${st ?? ""}`} style={{ opacity: hidden.has(n.id) ? 0 : 1 }}>
                 <g transform={`translate(${c.x - NODE_W / 2} ${c.y - NODE_H / 2})`}>
                   <rect width={NODE_W} height={NODE_H} rx={14} />
-                  <Glyph name={n.icon} x={NODE_W / 2 - 12} y={12} />
+                  <Glyph glyph={n} x={NODE_W / 2 - 12} y={12} />
                   <text x={NODE_W / 2} y={n.note ? 54 : 60} textAnchor="middle" className="dg-label">
                     {n.label}
                   </text>

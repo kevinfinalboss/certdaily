@@ -1,4 +1,4 @@
-export type ExerciseType = "choice" | "fill" | "build" | "bug" | "command" | "card";
+export type ExerciseType = "choice" | "fill" | "build" | "bug" | "command" | "card" | "multi" | "yesno" | "match" | "order" | "select";
 
 export type Exercise = {
   id: string;
@@ -8,6 +8,12 @@ export type Exercise = {
   before?: string;
   after?: string;
   options?: string[];
+  /** How many options a multi exercise wants picked. */
+  choose?: number;
+  /** Statements to answer yes or no to (yesno). */
+  statements?: string[];
+  /** Items to match to options (match) or to put in order (order). */
+  items?: string[];
   tokens?: string[];
   file?: string;
   lines?: string[];
@@ -109,8 +115,27 @@ export type Leaderboard = {
 
 /** How well a learner remembered a flashcard. */
 export type Recall = "again" | "hard" | "good" | "easy";
-export type Submission = { choice?: number; tokens?: string[]; text?: string; recall?: Recall };
-export type Solution = { choice?: number; tokens?: string[]; command?: string; explanation?: string };
+export type Submission = {
+  choice?: number;
+  /** multi: the picked options; order: the item indexes in order. */
+  choices?: number[];
+  /** match: the option index for each item. */
+  pairs?: number[];
+  /** yesno: the answer to each statement. */
+  yes?: boolean[];
+  tokens?: string[];
+  text?: string;
+  recall?: Recall;
+};
+export type Solution = {
+  choice?: number;
+  choices?: number[];
+  pairs?: number[];
+  yes?: boolean[];
+  tokens?: string[];
+  command?: string;
+  explanation?: string;
+};
 export type AnswerResult = { correct: boolean; solution: Solution };
 
 export type Score = {

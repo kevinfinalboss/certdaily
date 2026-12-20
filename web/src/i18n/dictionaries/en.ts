@@ -353,7 +353,15 @@ const en = {
     terminal: "Terminal",
   },
   lesson: {
-    kinds: { choice: "choose", fill: "complete", build: "compose", bug: "debug", command: "type", card: "recall" },
+    kinds: { choice: "choose", fill: "complete", build: "compose", bug: "debug", command: "type", card: "recall", multi: "choose", yesno: "yes or no", match: "match", order: "order", select: "complete" },
+    exam: {
+      chooseN: (n: number) => `Choose ${n}.`,
+      yes: "Yes",
+      no: "No",
+      matchHint: "Tap an item, then the option that fits it, or drag the option onto it. An option may fit more than one item.",
+      drop: "drop here",
+      orderHint: "Tap the items in the right order. Tap a placed one to take it back.",
+    },
     card: {
       hint: "Answer in your head, then flip the card.",
       show: "Show answer",

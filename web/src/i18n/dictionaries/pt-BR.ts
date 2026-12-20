@@ -342,7 +342,15 @@ const ptBR: Dictionary = {
     terminal: "Terminal",
   },
   lesson: {
-    kinds: { choice: "escolher", fill: "completar", build: "compor", bug: "depurar", command: "digitar", card: "lembrar" },
+    kinds: { choice: "escolher", fill: "completar", build: "compor", bug: "depurar", command: "digitar", card: "lembrar", multi: "escolher", yesno: "sim ou não", match: "associar", order: "ordenar", select: "completar" },
+    exam: {
+      chooseN: (n: number) => `Escolha ${n}.`,
+      yes: "Sim",
+      no: "Não",
+      matchHint: "Toque num item e depois na opção certa, ou arraste a opção até ele. Uma opção pode servir para mais de um item.",
+      drop: "solte aqui",
+      orderHint: "Toque nos itens na ordem certa. Toque num item já colocado para tirá-lo.",
+    },
     card: {
       hint: "Responda de cabeça e depois vire o cartão.",
       show: "Mostrar resposta",

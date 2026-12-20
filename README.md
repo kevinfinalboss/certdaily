@@ -2,6 +2,8 @@
 
 Daily learning for tech professionals: short lessons, gamification and hands-on labs, built natively on Kubernetes. Available in English and Brazilian Portuguese.
 
+CertDaily is open source and meant to be self-hosted: install it on your own cluster, such as a homelab, and run the labs there. By default it is a personal install with no sign-in (see [Accounts and sign-in](#accounts-and-sign-in)).
+
 ## Architecture
 
 | Component | Where | What it does |
@@ -9,7 +11,7 @@ Daily learning for tech professionals: short lessons, gamification and hands-on 
 | **Operator** | `cmd/main.go`, `internal/controller/` | Reconciles the content CRDs. `Track` builds the ordered syllabus of its lessons; `Lesson` checks that its track and unit exist. Both report missing translations in a `Translated` condition. |
 | **CRDs** | `api/content/v1alpha1/` | `Track` (units), `Lesson` (exercises) and `Concept` (a short reading in Markdown). Exercise rules and supported locales are validated with CEL by the API server. |
 | **API** | `cmd/api/`, `internal/httpapi/` | HTTP under `/api/v1`. Reads content from the Kubernetes cache, grades answers server side and stores XP, streaks and progress in Postgres. Also serves today's stats, activity and the weekly leaderboard. |
-| **Web** | `web/` | Next.js. Landing, pricing, the signed-in app and the lesson player under `/en/...` and `/pt-br/...`. |
+| **Web** | `web/` | Next.js. Landing, sign-in, the app and the lesson player under `/en/...` and `/pt-br/...`. |
 | **Content** | `content/` | Tracks and lessons as YAML, applied as CRDs in the `certdaily-content` namespace. |
 | **Labs** | `api/labs/v1alpha1/`, `internal/controller/labs/` | `LabTemplate` describes a hands-on lab; `LabSession` is one learner's run. The operator builds an isolated namespace per session, runs the setup and the checks as Jobs and deletes everything when the timer ends. |
 | **Terminal gateway** | `cmd/terminal-gateway/`, `internal/terminal/` | Bridges the browser terminal (WebSocket) to a shell in the learner's workspace pod through `pods/exec`. |
@@ -22,9 +24,8 @@ Correct answers never leave the API: the web app only gets the questions, and gr
 | Route | Page |
 |---|---|
 | `/` | Redirects to the visitor's language (saved choice, then `Accept-Language`, then English) |
-| `/{locale}` | Landing page |
-| `/{locale}/pricing` | Plans |
-| `/{locale}/login` | Sign in with GitHub, Google or a link by email |
+| `/{locale}` | Landing page (multi-user installs; a single-user install goes to `/learn`) |
+| `/{locale}/login` | Sign in with a link by email (multi-user installs) |
 | `/{locale}/learn` | Track as a pipeline, with daily SLO, jobs, leaderboard and activity |
 | `/{locale}/review` | Lessons already passed, to practice again |
 | `/{locale}/man` | Manual: every concept, grouped by track and unit, with search |
@@ -57,14 +58,14 @@ make dev-delete    # deletes the cluster
 
 ### Public URL through a Cloudflare Tunnel
 
-To reach the dev environment from the internet over HTTPS (for OAuth callbacks, phones and testers):
+To reach the dev environment from the internet over HTTPS (for phones and testers):
 
 1. In the Cloudflare dashboard (Zero Trust, Networks, Tunnels) create a `cloudflared` tunnel and add a public hostname, such as `dev.certdaily.com`, with service `http://certdaily-gateway.envoy-gateway-system.svc:80`.
 2. Store the tunnel token in the cluster:
    ```sh
    kubectl -n certdaily create secret generic cloudflared --from-literal=token=<tunnel token>
    ```
-3. Create `.dev.env` (not committed) with `PUBLIC_HOST=dev.certdaily.com`. Tilt reloads, deploys `cloudflared` and points sign-in links, OAuth callbacks and secure cookies at `https://dev.certdaily.com`.
+3. Create `.dev.env` (not committed) with `PUBLIC_HOST=dev.certdaily.com`. With `PUBLIC_HOST`, Tilt defaults to `AUTH_MODE=multi`, since in single-user mode anyone who opens the URL is the owner. Tilt reloads, deploys `cloudflared` and points sign-in links and secure cookies at `https://dev.certdaily.com`.
 
 To send real email through [Resend](https://resend.com) instead of Mailpit, verify the sending domain in Resend, store the API key and add `MAIL=resend` (and optionally `MAIL_FROM="CertDaily <oi@your.domain>"`) to `.dev.env`:
 
@@ -124,30 +125,26 @@ make lab-test LAB=scale-web-tier
 
 ## Accounts and sign-in
 
-A visitor who opens a lesson becomes a **guest**: a user without an email, with a session cookie, who can practice lessons and review shifts. Labs, renaming and the leaderboard need an **account**. When a guest signs in for the first time, the guest becomes that account and keeps its progress; signing in to an account that already exists switches to it.
+`AUTH_MODE` (API and web, same value in both) says who uses an install:
 
-| Way in | How |
-|---|---|
-| Link by email | `POST /api/v1/auth/email` sends a single-use link that expires in 15 minutes. The link opens `/{locale}/login/verify`, which posts the token to `/api/v1/auth/email/verify`, so mail scanners that follow links do not use it up. |
-| GitHub, Google | OAuth 2.0 code flow with PKCE under `/api/v1/auth/{provider}/start` and `/callback`. Only a verified email is accepted, and accounts with the same verified email are linked. |
+| Mode | Who | How |
+|---|---|---|
+| `single` (default) | One person, the owner | No sign-in, landing page or logout. Every browser that reaches the site gets a session of the owner, created on the API's first start. **The network is the lock**: keep the site on a LAN or a VPN such as Tailscale, or behind an authenticating proxy. |
+| `multi` | Several people | Guests and accounts that sign in with a link by email, as below. |
+
+The owner is a regular account, so labs, the leaderboard and emails work the same. Its address is `OWNER_EMAIL` (default `owner@certdaily.localhost`), where reminders and reports go when SMTP is set; changing it moves the owner's address. Switching an install from `multi` to `single` with `OWNER_EMAIL` set to an existing account makes that account the owner, with its progress.
+
+In `multi` mode, a visitor who opens a lesson becomes a **guest**: a user without an email, with a session cookie, who can practice lessons and review shifts. Labs, renaming and the leaderboard need an **account**. `POST /api/v1/auth/email` sends a single-use sign-in link that expires in 15 minutes. The link opens `/{locale}/login/verify`, which posts the token to `/api/v1/auth/email/verify`, so mail scanners that follow links do not use it up. When a guest signs in for the first time, the guest becomes that account and keeps its progress; signing in to an account that already exists switches to it.
 
 Sessions last 30 days. The cookie is `HttpOnly` and `SameSite=Lax`; over HTTPS it is `__Host-cd_session`, which a lab preview on a sibling subdomain cannot set. Only SHA-256 hashes of session and link tokens are stored. Browsers must send state-changing requests from the site's own origin (`http.CrossOriginProtection`), and the terminal gateway checks the same session cookie before it opens a shell.
 
 | Variable (API) | Meaning |
 |---|---|
-| `PUBLIC_URL` | Where the site is served. Links and OAuth redirects point here; `https` turns on secure cookies. |
-| `SMTP_ADDR`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | Outgoing email. Without `SMTP_ADDR` the links are written to the log, which is refused when `PUBLIC_URL` is `https`. |
-| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Enables GitHub sign-in. |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Enables Google sign-in. |
+| `AUTH_MODE` | `single` (default) or `multi`. Set the web app's `AUTH_MODE` to the same value. |
+| `OWNER_EMAIL` | The owner's address in `single` mode. |
+| `PUBLIC_URL` | Where the site is served. Sign-in links point here; `https` turns on secure cookies. |
+| `SMTP_ADDR`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | Outgoing email. Without `SMTP_ADDR` emails are written to the log, which `multi` mode refuses when `PUBLIC_URL` is `https`. |
 | `TRUST_PROXY` | `true` to rate limit by the last `X-Forwarded-For` entry, the one the gateway adds. |
-
-To try GitHub or Google locally, create an OAuth app whose callback is `http://certdaily.localhost/api/v1/auth/github/callback` (or `/google/callback`) and store its credentials in the cluster; the API picks them up on restart:
-
-```sh
-kubectl -n certdaily create secret generic oauth \
-  --from-literal=GITHUB_CLIENT_ID=... --from-literal=GITHUB_CLIENT_SECRET=...
-kubectl -n certdaily rollout restart deployment/api
-```
 
 ## Emails and reminders
 

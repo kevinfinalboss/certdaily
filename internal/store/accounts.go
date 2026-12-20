@@ -117,6 +117,23 @@ func (s *Store) ConsumeLoginToken(ctx context.Context, token string) (string, er
 	return email, err
 }
 
+// OwnerProvider is the identity of the owner of a single-user install.
+const OwnerProvider = "owner"
+
+// EnsureOwner returns the id of the owner of a single-user install, creating
+// the user on first start. An account that already has email, from a time the
+// install had sign-in, becomes the owner and keeps its progress. A later
+// change of email moves the owner's address along.
+func (s *Store) EnsureOwner(ctx context.Context, email string) (string, error) {
+	email = NormalizeEmail(email)
+	id, _, err := s.SignIn(ctx, Profile{Provider: OwnerProvider, Subject: OwnerProvider, Email: email}, "")
+	if err != nil {
+		return "", err
+	}
+	_, err = s.pool.Exec(ctx, `UPDATE users SET email = $2 WHERE id = $1 AND email <> $2`, id, email)
+	return id, err
+}
+
 // SignIn finds or creates the user behind a verified profile and returns its
 // id, and whether this sign-in created the account:
 //   - a known identity signs in to its user;

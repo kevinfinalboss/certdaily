@@ -53,6 +53,8 @@ export type Track = { name: string; title: string; description?: string; level: 
 export type Today = { xp: number; goalXp: number; lessons: number; labs: number };
 export type Me = {
   id: string;
+  /** "single": a personal install with no sign-in, where the visitor is always the owner. */
+  mode: "single" | "multi";
   /** A guest practices lessons without an account; labs and the leaderboard need one. */
   guest: boolean;
   name?: string;
@@ -165,14 +167,11 @@ async function call<T>(path: string, locale: string, init?: RequestInit): Promis
 
 /** Sign-in calls. They never start a guest session on their own. */
 export const auth = {
-  providers: () => request<{ providers: string[] }>("/api/v1/auth/providers").then((r) => r.providers),
   requestLink: (email: string, next: string, locale: string) =>
     request<void>("/api/v1/auth/email", { method: "POST", body: JSON.stringify({ email, next, locale }) }),
   verifyLink: (token: string, locale: string) =>
     request<void>("/api/v1/auth/email/verify", { method: "POST", body: JSON.stringify({ token, locale }) }),
   logout: () => request<void>("/api/v1/auth/logout", { method: "POST" }),
-  /** Where the provider button sends the browser. */
-  startUrl: (provider: string, next: string) => `/api/v1/auth/${encodeURIComponent(provider)}/start?next=${encodeURIComponent(next)}`,
 };
 
 /** Optional emails a learner can turn off. All are on by default. */

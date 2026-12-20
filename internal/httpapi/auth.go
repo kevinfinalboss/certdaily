@@ -2,21 +2,17 @@ package httpapi
 
 import (
 	"context"
-	"crypto/subtle"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
 	"net/mail"
 	"net/url"
-	"slices"
 	"strings"
 	"time"
 	"unicode"
 	"unicode/utf8"
 
-	"golang.org/x/oauth2"
 	"golang.org/x/time/rate"
 
 	"github.com/doublekt-corporate/certdaily/internal/emails"
@@ -29,18 +25,30 @@ const (
 	loginLinkTTL = 15 * time.Minute
 	// loginLinksPerHour caps the sign-in emails one address receives.
 	loginLinksPerHour = 5
-	oauthCookieTTL    = 10 * time.Minute
 	maxNameLength     = 40
+)
+
+// Mode says who uses an install.
+type Mode string
+
+const (
+	// ModeSingle is a personal install: there is no sign-in, and every
+	// browser that reaches the site is the owner. The network is the lock.
+	ModeSingle Mode = "single"
+	// ModeMulti lets several people learn, as guests or with an account
+	// they sign in to with a link by email.
+	ModeMulti Mode = "multi"
 )
 
 // Auth configures how learners sign in.
 type Auth struct {
-	// PublicURL is where the site is served, such as https://certdaily.io.
-	// Sign-in links and OAuth redirects point to it.
+	Mode Mode
+	// OwnerID is the user every request acts as in ModeSingle.
+	OwnerID string
+	// PublicURL is where the site is served, such as https://certdaily.example.
+	// Sign-in links point to it.
 	PublicURL *url.URL
 	Cookies   session.Cookies
-	// Providers are the OAuth providers that are configured, by name.
-	Providers map[string]*OAuthProvider
 	Mailer    mailer.Sender
 	// TrustProxy takes the client address from the last X-Forwarded-For
 	// entry, the one added by the gateway in front of the API.
@@ -48,6 +56,14 @@ type Auth struct {
 	// ClientIPHeader, when set, names a header with the client address that
 	// a trusted proxy in front of the gateway sets, such as CF-Connecting-IP.
 	ClientIPHeader string
+}
+
+// mode is the install's Mode; an empty one is ModeMulti.
+func (a Auth) mode() Mode {
+	if a.Mode == ModeSingle {
+		return ModeSingle
+	}
+	return ModeMulti
 }
 
 // limiters cap, per client address, the requests that create rows or send email.
@@ -79,9 +95,13 @@ func (s *Server) sessionUser(r *http.Request) (store.User, bool, error) {
 }
 
 // withUser requires a session, of a guest or of an account.
+// In ModeSingle a browser without the owner's session gets one.
 func (s *Server) withUser(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		u, ok, err := s.sessionUser(r)
+		if err == nil && s.Auth.Mode == ModeSingle && (!ok || u.ID != s.Auth.OwnerID) {
+			u, ok, err = s.ownerSession(w, r)
+		}
 		if err != nil {
 			s.fail(w, r, err)
 			return
@@ -103,6 +123,16 @@ func (s *Server) withAccount(h http.HandlerFunc) http.HandlerFunc {
 		}
 		h(w, r)
 	})
+}
+
+// ownerSession signs the browser in as the owner of a single-user install.
+// The terminal gateway checks the same cookie before it opens a shell.
+func (s *Server) ownerSession(w http.ResponseWriter, r *http.Request) (store.User, bool, error) {
+	if err := s.startSession(w, r, s.Auth.OwnerID); err != nil {
+		return store.User{}, false, err
+	}
+	u, err := s.Store.User(r.Context(), s.Auth.OwnerID)
+	return u, err == nil, err
 }
 
 // clientIP is the address used to rate limit a request.
@@ -161,16 +191,6 @@ func (s *Server) guestID(r *http.Request) (string, error) {
 		return "", err
 	}
 	return u.ID, nil
-}
-
-func (s *Server) providers(w http.ResponseWriter, _ *http.Request) {
-	names := make([]string, 0, len(s.Auth.Providers)+1)
-	for name := range s.Auth.Providers {
-		names = append(names, name)
-	}
-	slices.Sort(names)
-	names = append(names, store.EmailProvider)
-	writeJSON(w, http.StatusOK, map[string][]string{"providers": names})
 }
 
 // startGuest gives a visitor a session without an account, so they can try a lesson first.
@@ -374,107 +394,6 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request, p store.Profile,
 		}
 	}
 	return s.startSession(w, r, id)
-}
-
-// nextLocale is the site language of a post-sign-in path such as /pt-br/learn,
-// or of the request when the path has none.
-func nextLocale(next string, r *http.Request) string {
-	first, _, _ := strings.Cut(strings.TrimPrefix(next, "/"), "/")
-	if first == "en" || first == "pt-br" {
-		return first
-	}
-	return urlLocale(locale(r))
-}
-
-// oauthCookie holds the state, the PKCE verifier and where to go after sign-in.
-func (s *Server) oauthCookieName() string {
-	if s.Auth.Cookies.Secure {
-		return "__Host-cd_oauth"
-	}
-	return "cd_oauth"
-}
-
-func (s *Server) setOAuthCookie(w http.ResponseWriter, value string, maxAge int) {
-	http.SetCookie(w, &http.Cookie{
-		Name:     s.oauthCookieName(),
-		Value:    value,
-		Path:     "/",
-		MaxAge:   maxAge,
-		HttpOnly: true,
-		Secure:   s.Auth.Cookies.Secure,
-		// Lax, so the cookie comes back on the redirect from the provider.
-		SameSite: http.SameSiteLaxMode,
-	})
-}
-
-func (s *Server) oauthStart(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.Auth.Providers[r.PathValue("provider")]
-	if !ok {
-		http.NotFound(w, r)
-		return
-	}
-	state, verifier := store.NewToken(), oauth2.GenerateVerifier()
-	next := base64.RawURLEncoding.EncodeToString([]byte(safeNext(r.URL.Query().Get("next"))))
-	s.setOAuthCookie(w, state+"."+verifier+"."+next, int(oauthCookieTTL.Seconds()))
-	http.Redirect(w, r, p.config(s.Auth.PublicURL).AuthCodeURL(state, oauth2.S256ChallengeOption(verifier)), http.StatusFound)
-}
-
-func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
-	name := r.PathValue("provider")
-	p, ok := s.Auth.Providers[name]
-	if !ok {
-		http.NotFound(w, r)
-		return
-	}
-	fail := func(code string) { http.Redirect(w, r, "/login?error="+code, http.StatusFound) }
-
-	ck, err := r.Cookie(s.oauthCookieName())
-	s.setOAuthCookie(w, "", -1)
-	if err != nil {
-		fail("expired")
-		return
-	}
-	state, rest, _ := strings.Cut(ck.Value, ".")
-	verifier, rawNext, _ := strings.Cut(rest, ".")
-	got := r.URL.Query().Get("state")
-	if state == "" || verifier == "" || subtle.ConstantTimeCompare([]byte(state), []byte(got)) != 1 {
-		fail("expired")
-		return
-	}
-	if r.URL.Query().Get("error") != "" {
-		fail("denied")
-		return
-	}
-
-	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
-	defer cancel()
-	ctx = context.WithValue(ctx, oauth2.HTTPClient, &http.Client{Timeout: 10 * time.Second})
-	cfg := p.config(s.Auth.PublicURL)
-	tok, err := cfg.Exchange(ctx, r.URL.Query().Get("code"), oauth2.VerifierOption(verifier))
-	if err != nil {
-		s.Log.Warn("Could not exchange OAuth code", "provider", name, "err", err)
-		fail("provider")
-		return
-	}
-	profile, err := p.Profile(ctx, cfg.Client(ctx, tok))
-	if errors.Is(err, errNoVerifiedEmail) {
-		fail("email")
-		return
-	}
-	if err != nil {
-		s.Log.Warn("Could not read OAuth profile", "provider", name, "err", err)
-		fail("provider")
-		return
-	}
-	next := "/learn"
-	if b, err := base64.RawURLEncoding.DecodeString(rawNext); err == nil && safeNext(string(b)) != "" {
-		next = string(b)
-	}
-	if err := s.signIn(w, r, profile, nextLocale(next, r)); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, next, http.StatusFound)
 }
 
 // updateMe changes the name shown on the leaderboard.

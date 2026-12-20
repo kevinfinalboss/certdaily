@@ -1,15 +1,13 @@
 package httpapi
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
-
-	"golang.org/x/oauth2"
+	"time"
 
 	"github.com/doublekt-corporate/certdaily/internal/session"
 	"github.com/doublekt-corporate/certdaily/internal/store"
@@ -279,87 +277,63 @@ func TestSafeNext(t *testing.T) {
 	}
 }
 
-// fakeOAuth is an OAuth provider whose token endpoint is a test server.
-func fakeOAuth(t *testing.T, profile store.Profile) *OAuthProvider {
-	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if err := r.ParseForm(); err != nil || r.Form.Get("code") != "good-code" || r.Form.Get("code_verifier") == "" {
-			http.Error(w, `{"error":"invalid_grant"}`, http.StatusBadRequest)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"access_token":"at","token_type":"bearer"}`))
-	}))
-	t.Cleanup(srv.Close)
-	return &OAuthProvider{
-		Name:     "github",
-		ClientID: "id", ClientSecret: "secret",
-		Endpoint: oauth2.Endpoint{AuthURL: "https://provider.example/authorize", TokenURL: srv.URL + "/token"},
-		Profile: func(context.Context, *http.Client) (store.Profile, error) {
-			if profile.Email == "" {
-				return profile, errNoVerifiedEmail
-			}
-			return profile, nil
-		},
-	}
-}
-
-func TestOAuthSignIn(t *testing.T) {
+func TestSingleUserMode(t *testing.T) {
 	e := newEnv(t)
+	ctx := t.Context()
+	owner := must(e.store.EnsureOwner(ctx, "Me@Example.com"))
 	s := e.server()
-	s.Auth.Providers["github"] = fakeOAuth(t, store.Profile{Provider: "github", Subject: "42", Email: "ana@example.com", Name: "Ana"})
-	b := newBrowser(t, s.Handler())
+	s.Auth.Mode, s.Auth.OwnerID = ModeSingle, owner
+	h := s.Handler()
 
-	rec := b.do(http.MethodGet, "/api/v1/auth/github/start?next=/pt-br/labs", nil)
-	wantStatus(t, rec, http.StatusFound, "")
-	auth, err := url.Parse(rec.Header().Get("Location"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	q := auth.Query()
-	if auth.Host != "provider.example" || q.Get("state") == "" || q.Get("code_challenge_method") != "S256" ||
-		q.Get("redirect_uri") != "http://certdaily.test/api/v1/auth/github/callback" {
-		t.Fatalf("authorize URL: %s", auth)
-	}
-
-	// A callback whose state does not match the cookie is refused.
-	rec = b.do(http.MethodGet, "/api/v1/auth/github/callback?code=good-code&state=forged", nil)
-	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/login?error=expired" {
-		t.Fatalf("forged state: %d %s", rec.Code, rec.Header().Get("Location"))
-	}
-	if _, ok := b.cookies[cookieName]; ok {
-		t.Fatal("signed in with a forged state")
-	}
-
-	// The state cookie is single use: start again.
-	rec = b.do(http.MethodGet, "/api/v1/auth/github/start?next=/pt-br/labs", nil)
-	state := must(url.Parse(rec.Header().Get("Location"))).Query().Get("state")
-	rec = b.do(http.MethodGet, "/api/v1/auth/github/callback?code=good-code&state="+url.QueryEscape(state), nil)
-	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/pt-br/labs" {
-		t.Fatalf("callback: %d %s %s", rec.Code, rec.Header().Get("Location"), rec.Body)
-	}
-	if me := b.me(); me.Guest || me.Email != "ana@example.com" || me.Name != "Ana" {
+	// A browser without a session is signed in as the owner on its first request.
+	b := newBrowser(t, h)
+	if me := b.me(); me.ID != owner || me.Mode != ModeSingle || me.Guest || me.Email != "me@example.com" {
 		t.Fatalf("me: %+v", me)
 	}
-	// Replaying the callback does nothing: the state cookie is gone.
-	rec = b.do(http.MethodGet, "/api/v1/auth/github/callback?code=good-code&state="+url.QueryEscape(state), nil)
-	if rec.Header().Get("Location") != "/login?error=expired" {
-		t.Fatalf("replay: %s", rec.Header().Get("Location"))
+	if b.cookies[cookieName] == "" {
+		t.Fatal("no session cookie for the terminal gateway")
+	}
+	if u := must(e.store.SessionUser(ctx, b.cookies[cookieName])); u.ID != owner {
+		t.Fatalf("session user %s, want the owner", u.ID)
 	}
 
-	wantStatus(t, b.do(http.MethodGet, "/api/v1/auth/gitlab/start", nil), http.StatusNotFound, "")
+	// A session left from a time with sign-in is replaced by the owner's.
+	guest := must(e.store.CreateGuest(ctx))
+	other := newBrowser(t, h)
+	other.cookies[cookieName] = must(e.store.CreateSession(ctx, guest, time.Hour))
+	if me := other.me(); me.ID != owner {
+		t.Fatalf("me: %s, want the owner", me.ID)
+	}
+
+	// There is nothing to sign in to or out of.
+	for _, path := range []string{"/api/v1/auth/guest", "/api/v1/auth/email", "/api/v1/auth/logout"} {
+		wantStatus(t, b.do(http.MethodPost, path, nil), http.StatusNotFound, "")
+	}
+
+	// Restarts keep the owner, and a new OWNER_EMAIL moves the address along.
+	if again := must(e.store.EnsureOwner(ctx, "new@example.com")); again != owner {
+		t.Fatalf("owner changed: %s, want %s", again, owner)
+	}
+	if me := b.me(); me.Email != "new@example.com" {
+		t.Fatalf("email %q, want new@example.com", me.Email)
+	}
 }
 
-func TestOAuthWithoutVerifiedEmail(t *testing.T) {
+func TestSingleUserModeAdoptsTheAccountWithTheOwnersEmail(t *testing.T) {
 	e := newEnv(t)
-	s := e.server()
-	s.Auth.Providers["github"] = fakeOAuth(t, store.Profile{})
-	b := newBrowser(t, s.Handler())
-	rec := b.do(http.MethodGet, "/api/v1/auth/github/start?next=https://evil.example", nil)
-	state := must(url.Parse(rec.Header().Get("Location"))).Query().Get("state")
-	rec = b.do(http.MethodGet, "/api/v1/auth/github/callback?code=good-code&state="+url.QueryEscape(state), nil)
-	if rec.Header().Get("Location") != "/login?error=email" {
-		t.Fatalf("callback: %s", rec.Header().Get("Location"))
+	ctx := t.Context()
+	ana, _ := must2(e.store.SignIn(ctx, store.Profile{Provider: store.EmailProvider, Subject: "ana@example.com", Email: "ana@example.com"}, ""))
+	if owner := must(e.store.EnsureOwner(ctx, "ana@example.com")); owner != ana {
+		t.Fatalf("owner %s, want the existing account %s", owner, ana)
+	}
+}
+
+func TestMultiUserModeIsTheDefault(t *testing.T) {
+	e := newEnv(t)
+	b := newBrowser(t, e.server().Handler())
+	wantStatus(t, b.do(http.MethodPost, "/api/v1/auth/guest", nil), http.StatusNoContent, "")
+	if me := b.me(); me.Mode != ModeMulti || !me.Guest {
+		t.Fatalf("me: %+v", me)
 	}
 }
 
@@ -402,4 +376,11 @@ func must[T any](v T, err error) T {
 		panic(err)
 	}
 	return v
+}
+
+func must2[A, B any](a A, b B, err error) (A, B) {
+	if err != nil {
+		panic(err)
+	}
+	return a, b
 }

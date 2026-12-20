@@ -80,9 +80,11 @@ export function AccountPanel() {
           <button type="submit" className="btn sm" disabled={status === "saving" || value.trim() === ""}>
             {a.save}
           </button>
-          <button type="button" className="btn sm ghost" onClick={logout}>
-            {a.logout}
-          </button>
+          {me.mode !== "single" && (
+            <button type="button" className="btn sm ghost" onClick={logout}>
+              {a.logout}
+            </button>
+          )}
         </form>
         {status === "saved" && <p className="hint">{a.saved}</p>}
         {status === "error" && <p className="hint bad">{a.nameError}</p>}

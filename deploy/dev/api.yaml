@@ -78,6 +78,9 @@ spec:
               value: "10"
             - name: PUBLIC_URL
               value: http://certdaily.localhost
+            # A personal install: no sign-in, every visitor is the owner. Set in .dev.env.
+            - name: AUTH_MODE
+              value: single
             # Envoy Gateway appends the client address to X-Forwarded-For.
             - name: TRUST_PROXY
               value: "true"
@@ -89,11 +92,6 @@ spec:
               value: CertDaily <oi@certdaily.localhost>
             - name: MAIL_REPLY_TO
               value: CertDaily <suporte@certdaily.localhost>
-          # GITHUB_CLIENT_ID/SECRET and GOOGLE_CLIENT_ID/SECRET, when the oauth Secret exists (see README).
-          envFrom:
-            - secretRef:
-                name: oauth
-                optional: true
           ports:
             - containerPort: 8080
           readinessProbe:

@@ -209,7 +209,6 @@ func (e *env) serverAt(now func() time.Time) *Server {
 		Location:      e.loc,
 		Auth: Auth{
 			PublicURL: &url.URL{Scheme: "http", Host: "certdaily.test"},
-			Providers: map[string]*OAuthProvider{},
 			Mailer:    e.mailer,
 		},
 		Now: now,

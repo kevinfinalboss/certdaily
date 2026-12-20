@@ -4,7 +4,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { useApi, useLoad } from "@/lib/useApi";
 import { currentTrack, useChosenTrack } from "@/lib/tracks";
 import { useAppData } from "./AppData";
-import { ActivityPanel, ApiDown, BoardPanel, DailyJobsPanel, TodayPanel, UpsellPanel } from "./panels";
+import { ActivityPanel, ApiDown, BoardPanel, DailyJobsPanel, TodayPanel } from "./panels";
 import { TrackHeader, TrackPipeline } from "./TrackPipeline";
 import { ShiftCard } from "./ShiftCard";
 import { TrackSwitcher } from "./TrackSwitcher";
@@ -49,7 +49,6 @@ export function LearnHome() {
         <DailyJobsPanel me={me} />
         <BoardPanel board={board.data} />
         <ActivityPanel activity={activity.data} />
-        <UpsellPanel />
       </aside>
     </div>
   );

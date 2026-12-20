@@ -12,6 +12,8 @@ secret_settings(disable_scrub=True)
 #   MAIL=resend                   send email through Resend instead of Mailpit (needs the resend Secret)
 #   MAIL_FROM=Name <a@b.com>      sender for Resend, from a domain verified there
 #   MAIL_REPLY_TO=Name <a@b.com>  where replies to our emails go
+#   AUTH_MODE=multi               guests and sign-in by email instead of a single owner
+#                                 (the default with PUBLIC_HOST, which makes the site public)
 def dev_settings():
     settings = {}
     for line in str(read_file('.dev.env', '')).splitlines():
@@ -51,6 +53,14 @@ RESEND_ENV = '''            - name: SMTP_ADDR
               value: "%s"
 ''' % (MAIL_FROM, MAIL_REPLY_TO)
 PUBLIC_URL = 'https://' + PUBLIC_HOST if PUBLIC_HOST else 'http://certdaily.localhost'
+AUTH_MODE = SETTINGS.get('AUTH_MODE', 'multi' if PUBLIC_HOST else 'single')
+if AUTH_MODE not in ['single', 'multi']:
+    fail('AUTH_MODE in .dev.env must be single or multi, got %s' % AUTH_MODE)
+if AUTH_MODE == 'single' and PUBLIC_HOST:
+    warn('AUTH_MODE=single with PUBLIC_HOST: anyone who opens https://%s is the owner' % PUBLIC_HOST)
+SINGLE_MODE_ENV = '''            - name: AUTH_MODE
+              value: single
+'''
 
 def dev_yaml(path):
     """Applies a dev manifest, pointed at PUBLIC_HOST when the tunnel is on."""
@@ -59,6 +69,10 @@ def dev_yaml(path):
         text = text.replace('value: http://certdaily.localhost', 'value: ' + PUBLIC_URL)
         text = text.replace('hostnames: ["certdaily.localhost"]', 'hostnames: ["certdaily.localhost", "%s"]' % PUBLIC_HOST)
         text = text.replace('value: "certdaily.localhost"', 'value: "certdaily.localhost,%s"' % PUBLIC_HOST)
+    if AUTH_MODE != 'single' and (path.endswith('/api.yaml') or path.endswith('/web.yaml')):
+        if SINGLE_MODE_ENV not in text:
+            fail('AUTH_MODE: the AUTH_MODE setting in %s changed; update SINGLE_MODE_ENV in the Tiltfile' % path)
+        text = text.replace(SINGLE_MODE_ENV, SINGLE_MODE_ENV.replace('value: single', 'value: ' + AUTH_MODE))
     if MAIL == 'resend' and (path.endswith('/api.yaml') or path.endswith('/notifier.yaml')):
         if MAILPIT_ENV not in text:
             fail('MAIL=resend: the Mailpit settings in %s changed; update MAILPIT_ENV in the Tiltfile' % path)

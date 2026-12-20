@@ -9,7 +9,6 @@ import { SiteNav } from "./SiteNav";
 import { SiteFooter } from "./SiteFooter";
 import { HeroTerminal } from "./HeroTerminal";
 import { LabTerminal } from "./LabTerminal";
-import { PricingPlans } from "./PricingPlans";
 
 const STEP_STYLE: { icon: IconName; color: string }[] = [
   { icon: "compass", color: "var(--accent)" },
@@ -59,9 +58,6 @@ export function Landing({ locale, t }: { locale: Locale; t: Dictionary }) {
                 <Link className="btn lg" href={learn}>
                   <span>{t.hero.cta}</span>
                   <kbd>⏎</kbd>
-                </Link>
-                <Link className="btn ghost lg" href={`/${locale}/pricing`}>
-                  {t.hero.plans}
                 </Link>
               </div>
               <div className="hero-meta">
@@ -289,16 +285,6 @@ export function Landing({ locale, t }: { locale: Locale; t: Dictionary }) {
                 </div>
               </div>
             </div>
-          </div>
-        </section>
-
-        <section className="section alt" id="pricing">
-          <div className="wrap">
-            <div className="sec-head center">
-              <span className="kicker">{t.pricing.kicker}</span>
-              <h2>{t.pricing.title}</h2>
-            </div>
-            <PricingPlans />
           </div>
         </section>
 

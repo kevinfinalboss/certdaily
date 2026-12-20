@@ -141,21 +141,6 @@ export function ActivityPanel({ activity }: { activity: Activity | null }) {
   );
 }
 
-export function UpsellPanel() {
-  const { locale, t } = useI18n();
-  return (
-    <section className="upsell">
-      <span className="mono">$ certdaily upgrade --plan pro</span>
-      <h2>{t.learn.upsellTitle}</h2>
-      <p>{t.learn.upsellText}</p>
-      <Link className="btn" href={`/${locale}/pricing`}>
-        <span>{t.learn.upsellCta}</span>
-        <kbd>⏎</kbd>
-      </Link>
-    </section>
-  );
-}
-
 export function ApiDown({ onRetry }: { onRetry: () => void }) {
   const { t } = useI18n();
   return (

@@ -8,7 +8,6 @@
 .auth-card h1 { font-size: clamp(26px, 4vw, 32px); font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
 .auth-card > p { color: var(--muted); }
 .auth-card .btn { width: 100%; }
-.auth-providers { display: grid; gap: 10px; margin-top: 6px; }
 .auth-form { display: grid; gap: 8px; margin-top: 4px; }
 .auth-form label { font-size: 13.5px; font-weight: 600; }
 .auth-form input {
@@ -17,11 +16,6 @@
 }
 .auth-form input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
 .auth-form .btn { margin-top: 6px; }
-.auth-or {
-  display: flex; align-items: center; gap: 12px; margin: 8px 0 6px;
-  font-family: var(--font-mono); font-size: 12px; color: var(--muted);
-}
-.auth-or::before, .auth-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .auth-error { color: var(--fail); background: var(--fail-tint); border-radius: 10px; padding: 10px 12px; font-size: 14px; }
 .auth-fine { font-size: 12.5px; color: var(--muted); }
 

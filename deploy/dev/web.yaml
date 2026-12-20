@@ -32,6 +32,9 @@ spec:
               value: "true"
             - name: ALLOWED_DEV_ORIGINS
               value: "certdaily.localhost"
+            # Must match the API: single skips the landing page and sign-in.
+            - name: AUTH_MODE
+              value: single
           ports:
             - containerPort: 3000
           readinessProbe:

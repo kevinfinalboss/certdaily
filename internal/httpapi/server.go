@@ -48,13 +48,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /readyz", s.ready)
 
 	mux.HandleFunc("GET /api/v1/media/{path...}", s.media)
-	mux.HandleFunc("GET /api/v1/auth/providers", s.providers)
-	mux.HandleFunc("POST /api/v1/auth/guest", s.startGuest)
-	mux.HandleFunc("POST /api/v1/auth/email", s.requestEmailLink)
-	mux.HandleFunc("POST /api/v1/auth/email/verify", s.verifyEmailLink)
-	mux.HandleFunc("GET /api/v1/auth/{provider}/start", s.oauthStart)
-	mux.HandleFunc("GET /api/v1/auth/{provider}/callback", s.oauthCallback)
-	mux.HandleFunc("POST /api/v1/auth/logout", s.logout)
+	// A single-user install has no sign-in: withUser signs every browser in as the owner.
+	if s.Auth.Mode != ModeSingle {
+		mux.HandleFunc("POST /api/v1/auth/guest", s.startGuest)
+		mux.HandleFunc("POST /api/v1/auth/email", s.requestEmailLink)
+		mux.HandleFunc("POST /api/v1/auth/email/verify", s.verifyEmailLink)
+		mux.HandleFunc("POST /api/v1/auth/logout", s.logout)
+	}
 	mux.HandleFunc("GET /api/v1/me", s.withUser(s.me))
 	mux.HandleFunc("PATCH /api/v1/me", s.withAccount(s.updateMe))
 	mux.HandleFunc("GET /api/v1/me/emails", s.withAccount(s.emailPrefs))
@@ -107,7 +107,9 @@ func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
 }
 
 type meResponse struct {
-	ID             string      `json:"id"`
+	ID string `json:"id"`
+	// Mode tells the web app whether sign-in exists at all.
+	Mode           Mode        `json:"mode"`
 	Guest          bool        `json:"guest"`
 	Name           string      `json:"name,omitempty"`
 	Email          string      `json:"email,omitempty"`
@@ -251,6 +253,7 @@ func (s *Server) meFrom(u store.User) meResponse {
 	today := s.today()
 	return meResponse{
 		ID:             u.ID,
+		Mode:           s.Auth.mode(),
 		Guest:          u.Guest(),
 		Name:           u.Name,
 		Email:          u.Email,

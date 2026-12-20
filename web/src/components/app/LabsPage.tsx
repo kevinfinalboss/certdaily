@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ApiError, type LabSession } from "@/lib/api";
@@ -20,6 +20,19 @@ export function LabsPage() {
   const [starting, setStarting] = useState<string | null>(null);
   const [busy, setBusy] = useState<LabSession | null>(null);
   const [full, setFull] = useState(false);
+
+  // With cacheComponents, Next keeps this page in a hidden <Activity> after
+  // start() navigates to the lab, state included. Coming back would show the
+  // old "starting" state and every Start button disabled, so clear it when the
+  // page is hidden.
+  useEffect(
+    () => () => {
+      setStarting(null);
+      setBusy(null);
+      setFull(false);
+    },
+    [],
+  );
 
   const active = labs.data?.active ?? null;
   const published = new Set(labs.data?.labs.map((l) => l.name));

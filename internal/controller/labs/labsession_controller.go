@@ -42,9 +42,13 @@ import (
 )
 
 const (
-	finalizer            = "labs.certdaily.io/environment"
-	NetworkPolicyNone    = "none"
-	NetworkPolicyCilium  = "cilium"
+	finalizer           = "labs.certdaily.io/environment"
+	NetworkPolicyNone   = "none"
+	NetworkPolicyCilium = "cilium"
+	// GatewayEnvoy is Envoy Gateway, whose proxy runs as pods in envoy-gateway-system.
+	GatewayEnvoy = "envoy"
+	// GatewayCilium is Cilium's Gateway API, whose proxy is the node's Envoy.
+	GatewayCilium        = "cilium"
 	pollInterval         = 2 * time.Second
 	expiredRetention     = time.Hour
 	conditionReady       = "Ready"
@@ -59,6 +63,9 @@ type Config struct {
 	Image string
 	// NetworkPolicy is "cilium" to isolate sandboxes or "none".
 	NetworkPolicy string
+	// GatewayProvider is GatewayEnvoy or GatewayCilium: the network policies
+	// that let the Gateway reach a lab depend on where its proxy runs.
+	GatewayProvider string
 	// Gateway that previews attach to.
 	GatewayName      string
 	GatewayNamespace string

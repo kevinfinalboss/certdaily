@@ -182,7 +182,7 @@ func (r *LabSessionReconciler) workspacePod(session *labsv1alpha1.LabSession, la
 }
 
 // ciliumPolicies isolate the sandbox. It may reach DNS, the Kubernetes API, the
-// Gateway's proxy and its own namespace, and accept traffic only from the gateway
+// Gateway's proxy and its own namespace, and accept traffic only from the Gateway
 // (previews), the checkers and, unless a pod is labeled LabelDefaultDeny, its own
 // namespace.
 //
@@ -234,35 +234,46 @@ func (r *LabSessionReconciler) ciliumPolicies(ns string, labels map[string]strin
 		return u
 	}
 
-	isolation := policy(labNetPolicy, map[string]any{
-		"endpointSelector": map[string]any{},
-		"ingress": []any{
-			map[string]any{"fromEndpoints": []any{
-				nsSelector(r.Config.GatewayNamespace),
-				nsSelector(envoyNS),
-				nsSelector(r.Config.LabsNamespace),
-			}},
-		},
-		"ingressDeny": []any{map[string]any{"fromEntities": []any{"world"}}},
-		"egress": []any{
-			map[string]any{ciliumToEndpoints: []any{map[string]any{}}},
-			map[string]any{"toEntities": []any{"kube-apiserver"}},
-			// The Gateway's proxy, so learners can curl the routes they write. Envoy
-			// Gateway listens on the port plus 10000 inside the proxy pod.
-			to(map[string]any{
-				podNamespace: envoyNS,
-				"k8s:gateway.envoyproxy.io/owning-gateway-name":      r.Config.GatewayName,
-				"k8s:gateway.envoyproxy.io/owning-gateway-namespace": r.Config.GatewayNamespace,
-			}, "10080", "TCP"),
-			to(map[string]any{podNamespace: "kube-system", "k8s:k8s-app": "kube-dns"}, "53", "ANY"),
-		},
-		"egressDeny": []any{
-			map[string]any{"toEntities": []any{"world"}},
+	entities := func(key string, names ...any) map[string]any { return map[string]any{key: names} }
+	fromPods := func(selectors ...any) map[string]any { return map[string]any{"fromEndpoints": selectors} }
+	ingress := []any{fromPods(nsSelector(r.Config.LabsNamespace))}
+	egress := []any{
+		map[string]any{ciliumToEndpoints: []any{map[string]any{}}},
+		entities("toEntities", "kube-apiserver"),
+		to(map[string]any{podNamespace: "kube-system", "k8s:k8s-app": "kube-dns"}, "53", "ANY"),
+	}
+	egressDeny := []any{
+		entities("toEntities", "world"),
+		pods(expr(podNamespace, "In", "kube-system"), expr("k8s:k8s-app", "NotIn", "kube-dns")),
+	}
+	if r.Config.GatewayProvider == GatewayCilium {
+		// Cilium's Gateway runs in the node's Envoy, seen as the "ingress" entity.
+		// A pod always reaches it, and Envoy applies the caller's egress rules to
+		// the backend: a lab only gets through to the routes of its own namespace.
+		ingress = append(ingress, entities("fromEntities", "ingress"))
+		egressDeny = append(egressDeny, pods(expr(podNamespace, "NotIn", ns, "kube-system")))
+	} else {
+		ingress = append(ingress, fromPods(nsSelector(r.Config.GatewayNamespace), nsSelector(envoyNS)))
+		// The Gateway's proxy, so learners can curl the routes they write. Envoy
+		// Gateway listens on the port plus 10000 inside the proxy pod.
+		egress = append(egress, to(map[string]any{
+			podNamespace: envoyNS,
+			"k8s:gateway.envoyproxy.io/owning-gateway-name":      r.Config.GatewayName,
+			"k8s:gateway.envoyproxy.io/owning-gateway-namespace": r.Config.GatewayNamespace,
+		}, "10080", "TCP"))
+		egressDeny = append(egressDeny,
 			pods(expr(podNamespace, "NotIn", ns, "kube-system", envoyNS)),
-			pods(expr(podNamespace, "In", "kube-system"), expr("k8s:k8s-app", "NotIn", "kube-dns")),
 			pods(expr(podNamespace, "In", envoyNS), expr("k8s:gateway.envoyproxy.io/owning-gateway-name", "DoesNotExist")),
-		},
-	})
+		)
+	}
+	spec := map[string]any{
+		"endpointSelector": map[string]any{},
+		"ingress":          ingress,
+		"ingressDeny":      []any{entities("fromEntities", "world")},
+		"egress":           egress,
+		"egressDeny":       egressDeny,
+	}
+	isolation := policy(labNetPolicy, spec)
 	// Pods labeled LabelDefaultDeny only take traffic from their namespace when a
 	// NetworkPolicy allows it, so NetworkPolicy labs behave as in a real cluster.
 	peers := policy(labPeersPolicy, map[string]any{

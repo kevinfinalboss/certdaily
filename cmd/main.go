@@ -99,6 +99,8 @@ func main() {
 		"Toolbox image for lab workspaces, setup and checks.")
 	flag.StringVar(&labCfg.NetworkPolicy, "lab-network-policy", labscontroller.NetworkPolicyCilium,
 		"Isolate lab namespaces with \"cilium\" network policies, or \"none\".")
+	flag.StringVar(&labCfg.GatewayProvider, "gateway-provider", labscontroller.GatewayEnvoy,
+		"Gateway API implementation in front of lab previews: \"envoy\" (Envoy Gateway) or \"cilium\".")
 	flag.StringVar(&labCfg.GatewayName, "gateway-name", "certdaily", "Gateway that lab previews attach to.")
 	flag.StringVar(&labCfg.GatewayNamespace, "gateway-namespace", "certdaily", "Namespace of the Gateway.")
 	flag.StringVar(&labCfg.GatewaySection, "gateway-section", "labs", "Gateway listener for lab previews.")
@@ -116,6 +118,10 @@ func main() {
 	labCfg.Now = time.Now
 
 	ctrl.SetLogger(zap.New(zap.UseFlagOptions(&opts)))
+	if labCfg.GatewayProvider != labscontroller.GatewayEnvoy && labCfg.GatewayProvider != labscontroller.GatewayCilium {
+		setupLog.Error(nil, "Invalid --gateway-provider, want envoy or cilium", "value", labCfg.GatewayProvider)
+		os.Exit(1)
+	}
 
 	// if the enable-http2 flag is false (the default), http/2 should be disabled
 	// due to its vulnerabilities. More specifically, disabling http/2 will

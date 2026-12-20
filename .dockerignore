@@ -12,3 +12,8 @@
 # Re-include Go module files
 !go.mod
 !go.sum
+
+# Files embedded in the binaries
+!internal/store/migrations/*.sql
+!internal/emails/layout.html
+!content/media/**

@@ -32,4 +32,4 @@ go.work
 # Local dev settings (see Tiltfile)
 .dev.env
 # Local credentials file, never commit
-crds
+/crds

@@ -13,9 +13,11 @@ CertDaily is meant for a homelab: you install it on your cluster, it runs as a p
 - **Lessons** with five exercise types: multiple choice, fill in the blank, build a command from blocks, find the bug, and type the command as in a shell. Answers are graded on the server.
 - **Manual**: a short reading for every concept, with animated diagrams, linked from the lessons and labs that practice it.
 - **Labs** in a browser terminal: each session gets a namespace with quotas, network policies and a workspace pod, and automated checks tell you when you are done. Shell labs cover Linux and Git; Kubernetes labs cover workloads, storage, RBAC, NetworkPolicies, autoscaling, Gateway API, Kustomize, Argo CD and a troubleshooting incident.
-- **Review shifts**: every exercise you pass comes back on a spaced-repetition schedule.
+- **Flashcards**: a `card` exercise shows a question, you flip it and rate how well you remembered (forgot, hard, good, easy). The rating sets when it comes back.
+- **Review shifts**: every exercise and flashcard you pass comes back on a spaced-repetition schedule.
+- **Certification tracks**: a track with a `certification` block prepares for an exam, one module (unit) per domain of the official guide, with its weight. Modules unlock in order: each one ends with a checkpoint, a sample of its exercises answered once each, that passes at 80%. When every module is done, the track shows the prep as complete. CertDaily does not issue certificates; the exam is taken with its issuer.
 - **Streaks and XP** with an SRE flavor: the streak is uptime, mistakes spend error budget and the daily goal is an SLO.
-- **Content as CRDs**: tracks, lessons, concepts and labs are YAML applied to the cluster, validated by the API server with CEL.
+- **Content as CRDs**: tracks, lessons, concepts and labs are YAML applied to the cluster, validated by the API server with CEL. Texts can be in English, Brazilian Portuguese or both; a text in a single language is shown in it everywhere, so a private track can be written only in Portuguese and applied next to the bundled content.
 
 | Track | Concepts | Lessons | Labs |
 |---|---|---|---|

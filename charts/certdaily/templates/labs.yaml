@@ -1,0 +1,221 @@
+# Lab platform: the namespace for LabSessions and their Jobs, the roles the
+# operator binds in each lab namespace and the admission policies that keep
+# learners inside their lab. Mirrors deploy/dev/labs.yaml.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ include "certdaily.labsNamespace" . }}
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+# Runs LabTemplate setup scripts; bound to "edit" inside each lab namespace by the operator.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: lab-setup
+  namespace: {{ include "certdaily.labsNamespace" . }}
+---
+# Runs LabTemplate checks; bound to "view" inside each lab namespace by the operator.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: lab-checker
+  namespace: {{ include "certdaily.labsNamespace" . }}
+---
+# Bound to the terminal gateway inside each lab namespace by the operator.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: certdaily-lab-terminal
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["pods/exec"]
+    verbs: ["get", "create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: certdaily-api-labs
+  namespace: {{ include "certdaily.labsNamespace" . }}
+rules:
+  - apiGroups: ["labs.certdaily.io"]
+    resources: ["labsessions"]
+    verbs: ["get", "list", "watch", "create", "patch", "update", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: certdaily-api-labs
+  namespace: {{ include "certdaily.labsNamespace" . }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: certdaily-api-labs
+subjects:
+  - kind: ServiceAccount
+    name: api
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: certdaily-terminal-sessions
+  namespace: {{ include "certdaily.labsNamespace" . }}
+rules:
+  - apiGroups: ["labs.certdaily.io"]
+    resources: ["labsessions"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: certdaily-terminal-sessions
+  namespace: {{ include "certdaily.labsNamespace" . }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: certdaily-terminal-sessions
+subjects:
+  - kind: ServiceAccount
+    name: terminal-gateway
+    namespace: {{ .Release.Namespace }}
+---
+# Learners write HTTPRoutes (Gateway API labs) and Argo CD Applications (GitOps
+# labs) in their lab namespace. These rules join the built-in edit and view
+# roles, which the operator binds there.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: certdaily-lab-extra-edit
+  labels:
+    rbac.authorization.k8s.io/aggregate-to-edit: "true"
+rules:
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources: ["httproutes"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["argoproj.io"]
+    resources: ["applications", "appprojects"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: certdaily-lab-extra-view
+  labels:
+    rbac.authorization.k8s.io/aggregate-to-view: "true"
+rules:
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources: ["httproutes", "gateways"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["argoproj.io"]
+    resources: ["applications", "appprojects"]
+    verbs: ["get", "list", "watch"]
+---
+# Every lab namespace may attach routes to the shared "labs" listener, so a
+# route there could claim another learner's preview hostname, or every
+# hostname when it lists none. Routes in a lab namespace must name hostnames,
+# and each must belong to the session: <session>.<domain> or a subdomain of it.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: certdaily-lab-route-hostnames
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        certdaily.io/lab-namespace: "true"
+    resourceRules:
+      - apiGroups: ["gateway.networking.k8s.io"]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["httproutes", "grpcroutes", "tlsroutes"]
+  variables:
+    - name: session
+      expression: "namespaceObject.metadata.?labels[?'certdaily.io/lab-session'].orValue('')"
+  validations:
+    - expression: >-
+        variables.session != '' && has(object.spec.hostnames) && size(object.spec.hostnames) > 0 &&
+        object.spec.hostnames.all(h, h.startsWith(variables.session + '.') || h.contains('.' + variables.session + '.'))
+      messageExpression: >-
+        'routes in this lab must set spec.hostnames, and each hostname must be ' + variables.session +
+        '.<lab domain> or a subdomain of it (echo $LAB_HOST shows yours)'
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: certdaily-lab-route-hostnames
+spec:
+  policyName: certdaily-lab-route-hostnames
+  validationActions: ["Deny"]
+---
+# Bound to the learner and to setup in each lab namespace by the operator, so RBAC
+# labs can write Roles and RoleBindings. Kubernetes still refuses a Role or binding
+# that grants more than the writer holds, and the policy below keeps bindings on
+# subjects of the lab.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: certdaily-lab-rbac
+rules:
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["roles", "rolebindings"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["authorization.k8s.io"]
+    resources: ["localsubjectaccessreviews"]
+    verbs: ["create"]
+---
+# Bound to the checker in each lab namespace by the operator.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: certdaily-lab-rbac-view
+rules:
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["roles", "rolebindings"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["authorization.k8s.io"]
+    resources: ["localsubjectaccessreviews"]
+    verbs: ["create"]
+---
+# A lab's RoleBindings may only name its own ServiceAccounts, or users and groups
+# that no one can sign in as. Binding edit to system:unauthenticated or to another
+# namespace's ServiceAccount would hand the lab to someone else.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: certdaily-lab-rolebinding-subjects
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["rbac.authorization.k8s.io"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["rolebindings"]
+    namespaceSelector:
+      matchLabels:
+        certdaily.io/lab-namespace: "true"
+  matchConditions:
+    # The operator's own bindings name the lab's service accounts in certdaily-labs.
+    - name: not-the-operator
+      expression: "request.userInfo.username != 'system:serviceaccount:{{ .Release.Namespace }}:operator'"
+  validations:
+    # "namespace" is a CEL keyword, so the subject's field is read as a map key.
+    - expression: |
+        !has(object.subjects) || object.subjects.all(s,
+          (s.kind == 'ServiceAccount' && 'namespace' in s && s['namespace'] == object.metadata.namespace) ||
+          (s.kind != 'ServiceAccount' && !s.name.startsWith('system:')))
+      message: "in a lab, a RoleBinding may only name ServiceAccounts of this namespace, or users and groups whose names do not start with system:"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: certdaily-lab-rolebinding-subjects
+spec:
+  policyName: certdaily-lab-rolebinding-subjects
+  validationActions: [Deny]

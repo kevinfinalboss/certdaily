@@ -1,0 +1,11 @@
+apiVersion: v2
+name: certdaily
+description: Self-hosted study lab for Linux, Git, Docker and Kubernetes, with lessons, spaced review and hands-on labs in your own cluster.
+type: application
+version: 0.3.0
+appVersion: "0.3.0"
+home: https://github.com/kevinfinalboss/certdaily
+sources:
+  - https://github.com/kevinfinalboss/certdaily
+keywords: [learning, kubernetes, homelab, labs, cka, ckad]
+kubeVersion: ">=1.30.0-0"

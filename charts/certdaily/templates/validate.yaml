@@ -1,0 +1,12 @@
+{{- if ne .Release.Namespace "certdaily" }}
+{{- fail "install CertDaily in the namespace certdaily: the labs refer to the Gateway certdaily/certdaily" }}
+{{- end }}
+{{- if not (has .Values.authMode (list "single" "multi")) }}
+{{- fail "authMode must be single or multi" }}
+{{- end }}
+{{- if not (has .Values.gateway.provider (list "cilium" "envoy")) }}
+{{- fail "gateway.provider must be cilium or envoy" }}
+{{- end }}
+{{- if and (eq .Values.authMode "multi") .Values.tls.enabled (not .Values.smtp.address) }}
+{{- fail "smtp.address is required for sign-in links when authMode is multi and tls is enabled" }}
+{{- end }}

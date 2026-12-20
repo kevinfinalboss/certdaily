@@ -1,0 +1,51 @@
+{{- if .Values.notifier.enabled }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: notifier
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "certdaily.labels" . | nindent 4 }}
+---
+# Sends the email queue.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notifier
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "certdaily.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: notifier
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: notifier
+        app.kubernetes.io/part-of: certdaily
+    spec:
+      {{- include "certdaily.notifierPod" (dict "root" . "args" (list "send")) | nindent 6 }}
+{{- /* Each job queues one kind of email, at a time in the install's time zone. */}}
+{{- range $job, $schedule := dict "streak-risk" "0 19 * * *" "streak-lost" "0 10 * * *" "review-due" "0 12 * * *" "weekly" "0 9 * * 1" }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: notify-{{ $job }}
+  namespace: {{ $.Release.Namespace }}
+  labels: {{- include "certdaily.labels" $ | nindent 4 }}
+spec:
+  schedule: {{ $schedule | quote }}
+  timeZone: {{ $.Values.timezone | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          {{- include "certdaily.notifierPod" (dict "root" $ "args" (list "run" $job) "job" true) | nindent 10 }}
+{{- end }}
+{{- end }}

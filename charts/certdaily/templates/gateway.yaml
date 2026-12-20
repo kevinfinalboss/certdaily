@@ -1,0 +1,132 @@
+{{- $host := required "host is required" .Values.host }}
+{{- $previews := required "labs.previewDomain is required" .Values.labs.previewDomain }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: certdaily
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "certdaily.labels" . | nindent 4 }}
+spec:
+  gatewayClassName: {{ required "gateway.className is required" .Values.gateway.className }}
+  {{- with .Values.gateway.infrastructure }}
+  {{- if or .annotations .labels }}
+  infrastructure:
+    {{- with .annotations }}
+    annotations: {{- toYaml . | nindent 6 }}
+    {{- end }}
+    {{- with .labels }}
+    labels: {{- toYaml . | nindent 6 }}
+    {{- end }}
+  {{- end }}
+  {{- end }}
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      hostname: {{ $host | quote }}
+      allowedRoutes:
+        namespaces:
+          from: Same
+    {{- if .Values.tls.enabled }}
+    - name: https
+      protocol: HTTPS
+      port: 443
+      hostname: {{ $host | quote }}
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: {{ .Values.tls.secretName }}
+      allowedRoutes:
+        namespaces:
+          from: Same
+    {{- end }}
+    # Lab previews and the routes learners write: one HTTPRoute per session, from
+    # its namespace. The policy certdaily-lab-route-hostnames keeps each on its own hostname.
+    - name: labs
+      protocol: HTTP
+      port: 80
+      hostname: {{ printf "*.%s" $previews | quote }}
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              certdaily.io/lab-namespace: "true"
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: api
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "certdaily.labels" . | nindent 4 }}
+spec:
+  parentRefs:
+    - name: certdaily
+      sectionName: {{ ternary "https" "http" .Values.tls.enabled }}
+  hostnames: [{{ $host | quote }}]
+  rules:
+    - matches:
+        - path: {type: PathPrefix, value: /api/v1/terminal}
+      backendRefs:
+        - name: terminal-gateway
+          port: 8080
+    - matches:
+        - path: {type: PathPrefix, value: /api}
+      backendRefs:
+        - name: api
+          port: 8080
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: web
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "certdaily.labels" . | nindent 4 }}
+spec:
+  parentRefs:
+    - name: certdaily
+      sectionName: {{ ternary "https" "http" .Values.tls.enabled }}
+  hostnames: [{{ $host | quote }}]
+  rules:
+    - backendRefs:
+        - name: web
+          port: 3000
+{{- if .Values.tls.enabled }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: https-redirect
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "certdaily.labels" . | nindent 4 }}
+spec:
+  parentRefs:
+    - name: certdaily
+      sectionName: http
+  hostnames: [{{ $host | quote }}]
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301
+{{- with .Values.tls.certManager.issuer }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: certdaily
+  namespace: {{ $.Release.Namespace }}
+  labels: {{- include "certdaily.labels" $ | nindent 4 }}
+spec:
+  secretName: {{ $.Values.tls.secretName }}
+  issuerRef:
+    kind: ClusterIssuer
+    name: {{ . }}
+  dnsNames:
+    - {{ $host | quote }}
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+{{- end }}
+{{- end }}

@@ -1,0 +1,115 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: operator
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "certdaily.labels" . | nindent 4 }}
+---
+# Rules generated from the operator's RBAC markers (config/rbac/role.yaml, copied by make chart).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: certdaily-operator
+  labels: {{- include "certdaily.labels" . | nindent 4 }}
+rules:
+  {{- (.Files.Get "files/operator-role.yaml" | fromYaml).rules | toYaml | nindent 2 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: certdaily-operator
+  labels: {{- include "certdaily.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: certdaily-operator
+subjects:
+  - kind: ServiceAccount
+    name: operator
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: operator-leader-election
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "certdaily.labels" . | nindent 4 }}
+rules:
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: operator-leader-election
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "certdaily.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: operator-leader-election
+subjects:
+  - kind: ServiceAccount
+    name: operator
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: operator
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "certdaily.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: operator
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: operator
+        app.kubernetes.io/part-of: certdaily
+    spec:
+      serviceAccountName: operator
+      securityContext: {{- include "certdaily.podSecurity" . | nindent 8 }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.operator.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      terminationGracePeriodSeconds: 10
+      containers:
+        - name: manager
+          image: {{ include "certdaily.image" (dict "root" . "name" "operator") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - --leader-elect
+            - --health-probe-bind-address=:8081
+            - --labs-namespace={{ include "certdaily.labsNamespace" . }}
+            - --lab-image={{ include "certdaily.image" (dict "root" . "name" "lab-toolbox") }}
+            - --lab-network-policy={{ .Values.labs.networkPolicy }}
+            - --gateway-provider={{ .Values.gateway.provider }}
+            - --gateway-name=certdaily
+            - --gateway-namespace={{ .Release.Namespace }}
+            - --gateway-section=labs
+            - --lab-preview-domain={{ required "labs.previewDomain is required" .Values.labs.previewDomain }}
+            - --lab-gateway-url={{ include "certdaily.gatewayURL" . }}
+            - --terminal-service-account={{ .Release.Namespace }}/terminal-gateway
+          ports:
+            - containerPort: 8081
+              name: health
+          livenessProbe:
+            httpGet: {path: /healthz, port: 8081}
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          readinessProbe:
+            httpGet: {path: /readyz, port: 8081}
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources: {{- toYaml .Values.operator.resources | nindent 12 }}
+          securityContext: {{- include "certdaily.containerSecurity" . | nindent 12 }}

@@ -24,13 +24,36 @@ CertDaily is meant for a homelab: you install it on your cluster, it runs as a p
 | Docker | 11 | 15 | 0 |
 | Kubernetes (CKA and CKAD) | 32 | 29 | 18 |
 
+## Installing on your cluster
+
+CertDaily installs with the Helm chart in `charts/certdaily`, in the namespace `certdaily`, and its content is a Kustomize folder applied next to it. Images for `linux/amd64` and `linux/arm64` are published to `ghcr.io/kevinfinalboss/certdaily/*` from every commit on `main` (`sha-<commit>`) and every release.
+
+The cluster needs:
+
+- **Gateway API** and an implementation: **Cilium** (`gateway.provider: cilium`) or **Envoy Gateway** (`envoy`). The chart creates the Gateway `certdaily/certdaily`, which the labs use;
+- **Cilium** as the CNI, so each lab namespace is isolated by CiliumNetworkPolicies (`labs.networkPolicy: none` turns that off: only for clusters where every user is trusted);
+- **metrics-server** for the autoscaling lab and a **default StorageClass** for claims and StatefulSets;
+- optionally **cert-manager**, to get the site's certificate, and the **Argo CD** CRDs for the GitOps labs.
+
+```sh
+helm install certdaily ./charts/certdaily --namespace certdaily --create-namespace \
+  --set host=certdaily.home.example \
+  --set labs.previewDomain=labs.certdaily.home.example \
+  --set image.tag=sha-<commit>
+kubectl apply -k "https://github.com/kevinfinalboss/certdaily//content?ref=<commit>"
+```
+
+Point `host` and the wildcard `*.<labs.previewDomain>` at the Gateway's address in your DNS. Lab previews are served over HTTP. See [`charts/certdaily/values.yaml`](charts/certdaily/values.yaml) for TLS, SMTP, an external Postgres and the multi-user mode. With Argo CD, set `postgres.existingSecret`: the generated password only survives upgrades made by Helm itself.
+
+The default install is single-user with no sign-in: anyone who reaches `host` is the owner, so keep it on your LAN or a VPN.
+
 ## Status
 
-CertDaily is young and runs on its author's homelab. Today the supported way to run it is the development environment below (kind, Tilt). Still to come:
+CertDaily is young and runs on its author's homelab (k3s with Cilium and Argo CD). Still to come:
 
-- install manifests or a Helm chart for an existing cluster (k3s, kubeadm), with your own Gateway and domain;
 - Docker labs, which need Docker-in-Docker or a separate node;
-- labs with a cluster of their own (vcluster or kind), for control plane, upgrades and etcd backups.
+- labs with a cluster of their own (vcluster or kind), for control plane, upgrades and etcd backups;
+- backups of the bundled Postgres.
 
 Issues and pull requests are welcome.
 

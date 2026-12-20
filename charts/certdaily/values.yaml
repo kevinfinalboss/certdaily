@@ -1,0 +1,113 @@
+# CertDaily installs in the namespace "certdaily": the lab content refers to
+# the Gateway certdaily/certdaily. Install with --namespace certdaily.
+
+# Where the site is served, without a scheme: certdaily.example.com.
+host: ""
+
+# single: a personal install with no sign-in, where every visitor is the owner.
+#   Keep the site on a private network (LAN, VPN) or behind an authenticating proxy.
+# multi: guests, and accounts that sign in with a link by email (needs SMTP).
+authMode: single
+# The owner's address in single mode, where reminders go when SMTP is set.
+ownerEmail: ""
+timezone: America/Sao_Paulo
+
+image:
+  # Each component is <registry>/<name>:<tag>, such as ghcr.io/kevinfinalboss/certdaily/api.
+  registry: ghcr.io/kevinfinalboss/certdaily
+  # Defaults to the chart's appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+gateway:
+  # Gateway API implementation: cilium or envoy (Envoy Gateway). It decides the
+  # lab network policies and the in-cluster address of the Gateway.
+  provider: cilium
+  # The chart creates the Gateway certdaily/certdaily with this GatewayClass.
+  className: cilium
+  # Annotations and labels for what the implementation creates for the Gateway,
+  # such as io.cilium/lb-ipam-ips to pin the load balancer address.
+  infrastructure:
+    annotations: {}
+    labels: {}
+  # In-cluster URL of the Gateway, given to labs as GATEWAY_URL. With cilium it
+  # defaults to the Service Cilium creates; with envoy it is required.
+  url: ""
+
+tls:
+  # Serve the site over HTTPS on the Gateway, and redirect HTTP to it.
+  enabled: false
+  # Secret with the certificate for host. Created by cert-manager when issuer is set.
+  secretName: certdaily-tls
+  certManager:
+    # A ClusterIssuer that can sign host, such as letsencrypt with DNS-01.
+    issuer: ""
+
+labs:
+  # Lab previews are served at <session>.<previewDomain>, over HTTP on the Gateway.
+  # Point a wildcard DNS record *.<previewDomain> at the Gateway.
+  previewDomain: ""
+  # Lab sessions running at once, across all learners.
+  maxActive: 3
+  # cilium isolates each lab namespace with CiliumNetworkPolicies; none turns that off.
+  networkPolicy: cilium
+
+operator:
+  resources:
+    requests: {cpu: 10m, memory: 64Mi}
+    limits: {memory: 256Mi}
+  nodeSelector: {}
+
+api:
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {memory: 256Mi}
+  nodeSelector: {}
+  extraEnv: []
+
+web:
+  resources:
+    requests: {cpu: 20m, memory: 128Mi}
+    limits: {memory: 512Mi}
+  nodeSelector: {}
+
+terminalGateway:
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 128Mi}
+  nodeSelector: {}
+
+# Reminders and weekly reports by email. Needs SMTP in smtp.
+notifier:
+  enabled: false
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 128Mi}
+  nodeSelector: {}
+
+smtp:
+  # host:port. Without it, emails are written to the logs.
+  address: ""
+  from: ""
+  replyTo: ""
+  # Secret with SMTP_USER and SMTP_PASSWORD.
+  existingSecret: ""
+
+postgres:
+  # Runs Postgres in the release. Set enabled: false and database.existingSecret to use your own.
+  enabled: true
+  image: postgres:18-alpine
+  # Secret with POSTGRES_PASSWORD (URL-safe). Without it the chart creates one,
+  # which only survives upgrades with Helm itself: with Argo CD, set this.
+  existingSecret: ""
+  storageClass: ""
+  size: 2Gi
+  resources:
+    requests: {cpu: 20m, memory: 128Mi}
+    limits: {memory: 512Mi}
+  nodeSelector: {}
+
+database:
+  # Secret with DATABASE_URL, when postgres.enabled is false.
+  existingSecret: ""

@@ -34,6 +34,7 @@ type diagram struct {
 	Nodes    []struct {
 		ID    string    `json:"id"`
 		Icon  string    `json:"icon"`
+		Image string    `json:"image"`
 		Label string    `json:"label"`
 		Note  string    `json:"note"`
 		At    []float64 `json:"at"`
@@ -52,6 +53,7 @@ type diagram struct {
 		ID    string   `json:"id"`
 		Label string   `json:"label"`
 		Icon  string   `json:"icon"`
+		Image string   `json:"image"`
 		Nodes []string `json:"nodes"`
 	} `json:"groups"`
 	Steps []struct {
@@ -118,6 +120,27 @@ func concepts(t *testing.T) []concept {
 	return out
 }
 
+// mediaImage is a media path a diagram may show as an icon, as in spec.ts.
+var mediaImage = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*(/[a-z0-9][a-z0-9._-]*)*\.(svg|png|webp)$`)
+
+// checkGlyph checks a node's or group's icon: a built-in icon or a media
+// image, never both. Nodes need one; groups may have none.
+func checkGlyph(icon, image string, icons map[string]bool, required bool) string {
+	switch {
+	case icon != "" && image != "":
+		return "use icon or image, not both"
+	case image != "" && (!mediaImage.MatchString(image) || strings.Contains(image, "..")):
+		return fmt.Sprintf("bad image %q", image)
+	case image != "":
+		return ""
+	case icon == "" && !required:
+		return ""
+	case !icons[icon]:
+		return fmt.Sprintf("unknown icon %q", icon)
+	}
+	return ""
+}
+
 func checkDiagram(src string, icons map[string]bool) []string {
 	var d diagram
 	if err := yaml.UnmarshalStrict([]byte(src), &d); err != nil {
@@ -130,8 +153,8 @@ func checkDiagram(src string, icons map[string]bool) []string {
 			errs = append(errs, fmt.Sprintf("nodes[%d]: missing or duplicate id %q", i, n.ID))
 		}
 		nodes[n.ID] = true
-		if !icons[n.Icon] {
-			errs = append(errs, fmt.Sprintf("nodes[%d]: unknown icon %q", i, n.Icon))
+		if err := checkGlyph(n.Icon, n.Image, icons, true); err != "" {
+			errs = append(errs, fmt.Sprintf("nodes[%d]: %s", i, err))
 		}
 		if n.Label == "" || len(n.At) != 2 {
 			errs = append(errs, fmt.Sprintf("nodes[%d]: label and at: [column, row] are required", i))
@@ -159,8 +182,8 @@ func checkDiagram(src string, icons map[string]bool) []string {
 		if g.Label == "" || len(g.Nodes) == 0 {
 			errs = append(errs, fmt.Sprintf("groups[%d]: label and nodes are required", i))
 		}
-		if g.Icon != "" && !icons[g.Icon] {
-			errs = append(errs, fmt.Sprintf("groups[%d]: unknown icon %q", i, g.Icon))
+		if err := checkGlyph(g.Icon, g.Image, icons, false); err != "" {
+			errs = append(errs, fmt.Sprintf("groups[%d]: %s", i, err))
 		}
 		for _, n := range g.Nodes {
 			if !nodes[n] {

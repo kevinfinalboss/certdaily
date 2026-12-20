@@ -5,6 +5,7 @@ package content
 
 import (
 	"embed"
+	"errors"
 	"io/fs"
 )
 
@@ -34,4 +35,24 @@ func Media() fs.FS {
 		panic(err)
 	}
 	return sub
+}
+
+// Overlay looks a file up in each file system in turn, so media mounted at
+// run time, such as a private track's icons, is served next to content/media.
+// Earlier file systems win.
+func Overlay(fsys ...fs.FS) fs.FS { return overlay(fsys) }
+
+type overlay []fs.FS
+
+func (o overlay) Open(name string) (fs.File, error) {
+	for _, f := range o {
+		file, err := f.Open(name)
+		if err == nil {
+			return file, nil
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			return nil, err
+		}
+	}
+	return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
 }

@@ -65,6 +65,13 @@ api:
     limits: {memory: 256Mi}
   nodeSelector: {}
   extraEnv: []
+  # ConfigMaps of extra media for the manual, such as icons for private
+  # tracks. Each one is mounted at <path> under the media root, so a key
+  # functions.svg in a ConfigMap with path azure is served as
+  # media:azure/functions.svg. The ConfigMaps must be in the release namespace.
+  #   - configMap: certdaily-azure-icons
+  #     path: azure
+  extraMedia: []
 
 web:
   resources:

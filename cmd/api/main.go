@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -134,7 +135,7 @@ func run(log *slog.Logger) error {
 		Notifier: &notify.Notifier{
 			Store: db, Catalog: cat, SiteURL: auth.PublicURL.String(), Location: loc, Now: time.Now, Log: log,
 		},
-		Media: content.Media(),
+		Media: media(),
 		Now:   time.Now,
 		Log:   log,
 	}
@@ -204,4 +205,15 @@ func authConfig(ctx context.Context, log *slog.Logger, db *store.Store) (httpapi
 	}
 	log.Info("Configured sign-in", "mode", mode, "publicURL", public.String())
 	return a, nil
+}
+
+// media is content/media, plus the files in EXTRA_MEDIA_DIR when it is set,
+// such as icons for private tracks mounted from ConfigMaps. Files in
+// content/media win over files with the same path.
+func media() fs.FS {
+	dir := os.Getenv("EXTRA_MEDIA_DIR")
+	if dir == "" {
+		return content.Media()
+	}
+	return content.Overlay(content.Media(), os.DirFS(dir))
 }

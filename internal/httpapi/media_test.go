@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"testing"
 	"testing/fstest"
+
+	"github.com/doublekt-corporate/certdaily/content"
 )
 
 func TestMedia(t *testing.T) {
@@ -68,5 +70,28 @@ func TestMedia(t *testing.T) {
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusPartialContent || rec.Body.String() != "234" {
 		t.Errorf("range request: %d %q", rec.Code, rec.Body.String())
+	}
+}
+
+func TestMediaOverlay(t *testing.T) {
+	s := &Server{Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Media: content.Overlay(
+		fstest.MapFS{"k8s/a.svg": {Data: []byte("<svg>public</svg>")}},
+		fstest.MapFS{"azure/functions.svg": {Data: []byte("<svg>extra</svg>")}, "k8s/a.svg": {Data: []byte("<svg>override</svg>")}},
+	)}
+	h := s.Handler()
+	for path, want := range map[string]string{
+		"/api/v1/media/azure/functions.svg": "<svg>extra</svg>",
+		"/api/v1/media/k8s/a.svg":           "<svg>public</svg>",
+	} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != http.StatusOK || rec.Body.String() != want {
+			t.Errorf("%s: %d %q, want %q", path, rec.Code, rec.Body.String(), want)
+		}
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/media/azure/missing.svg", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("missing file: %d", rec.Code)
 	}
 }

@@ -101,6 +101,17 @@ spec:
                         type: string
                       maxItems: 16
                       type: array
+                    back:
+                      additionalProperties:
+                        type: string
+                      description: back is the answer side of a flashcard (card).
+                        Inline `code` in backticks is allowed.
+                      maxProperties: 8
+                      minProperties: 1
+                      type: object
+                      x-kubernetes-validations:
+                      - message: supported locales are en and pt-BR
+                        rule: self.all(k, k in ['en', 'pt-BR'])
                     before:
                       description: before is the command text before the blank (fill).
                       maxLength: 300
@@ -118,8 +129,6 @@ spec:
                       minProperties: 1
                       type: object
                       x-kubernetes-validations:
-                      - message: an English (en) text is required
-                        rule: '''en'' in self'
                       - message: supported locales are en and pt-BR
                         rule: self.all(k, k in ['en', 'pt-BR'])
                     file:
@@ -153,14 +162,13 @@ spec:
                         additionalProperties:
                           type: string
                         description: |-
-                          LocalizedText maps a locale (en, pt-BR) to text shown to learners.
-                          English is required and is the fallback when a locale is missing.
+                          LocalizedText maps a locale (en, pt-BR) to text shown to learners. At least
+                          one locale is required. English is the fallback when a locale is missing,
+                          and a text with a single locale is shown in it everywhere.
                         maxProperties: 8
                         minProperties: 1
                         type: object
                         x-kubernetes-validations:
-                        - message: an English (en) text is required
-                          rule: '''en'' in self'
                         - message: supported locales are en and pt-BR
                           rule: self.all(k, k in ['en', 'pt-BR'])
                       maxItems: 6
@@ -173,8 +181,6 @@ spec:
                       minProperties: 1
                       type: object
                       x-kubernetes-validations:
-                      - message: an English (en) text is required
-                        rule: '''en'' in self'
                       - message: supported locales are en and pt-BR
                         rule: self.all(k, k in ['en', 'pt-BR'])
                     tokens:
@@ -193,6 +199,7 @@ spec:
                       - build
                       - bug
                       - command
+                      - card
                       type: string
                   required:
                   - id
@@ -216,6 +223,8 @@ spec:
                   - message: command exercises need at least one accepted command
                     rule: self.type != 'command' || (has(self.accept) && size(self.accept)
                       >= 1)
+                  - message: card exercises need a back
+                    rule: self.type != 'card' || has(self.back)
                 maxItems: 20
                 minItems: 1
                 type: array
@@ -235,8 +244,6 @@ spec:
                 minProperties: 1
                 type: object
                 x-kubernetes-validations:
-                - message: an English (en) text is required
-                  rule: '''en'' in self'
                 - message: supported locales are en and pt-BR
                   rule: self.all(k, k in ['en', 'pt-BR'])
               trackRef:

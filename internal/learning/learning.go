@@ -186,3 +186,45 @@ func FirstInterval(rightFirstTime bool) int {
 	}
 	return 1
 }
+
+// Recall is how well a learner remembered a flashcard.
+type Recall string
+
+const (
+	RecallAgain Recall = "again"
+	RecallHard  Recall = "hard"
+	RecallGood  Recall = "good"
+	RecallEasy  Recall = "easy"
+)
+
+// Valid reports whether r is one of the four ratings.
+func (r Recall) Valid() bool {
+	return r == RecallAgain || r == RecallHard || r == RecallGood || r == RecallEasy
+}
+
+// Remembered reports whether the rating counts as a right answer.
+func (r Recall) Remembered() bool { return r == RecallHard || r == RecallGood || r == RecallEasy }
+
+// RecallInterval is the interval after reviewing a flashcard rated r with the
+// current interval: hard keeps it, good moves one step, easy moves two. Again
+// is a wrong answer and is handled like one.
+func RecallInterval(current int, r Recall) int {
+	switch r {
+	case RecallHard:
+		return max(current, 1)
+	case RecallEasy:
+		return NextInterval(NextInterval(current))
+	default:
+		return NextInterval(current)
+	}
+}
+
+// Module checkpoints of certification tracks.
+const (
+	// CheckpointSize is the most exercises a checkpoint asks.
+	CheckpointSize = 10
+	// CheckpointPassPercent is the share of right answers that passes.
+	CheckpointPassPercent = 80
+	// CheckpointXP is paid the first time a learner passes a module.
+	CheckpointXP = 50
+)

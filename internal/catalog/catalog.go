@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"time"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
@@ -13,6 +14,7 @@ import (
 
 	contentv1alpha1 "github.com/doublekt-corporate/certdaily/api/content/v1alpha1"
 	labsv1alpha1 "github.com/doublekt-corporate/certdaily/api/labs/v1alpha1"
+	"github.com/doublekt-corporate/certdaily/internal/learning"
 )
 
 var ErrNotFound = errors.New("not found")
@@ -46,6 +48,32 @@ type Unit struct {
 	Concepts    []ConceptSummary `json:"concepts"`
 	Lessons     []LessonSummary  `json:"lessons"`
 	Labs        []LabSummary     `json:"labs"`
+	// Weight, Locked and Checkpoint are only set in a certification track.
+	Weight int `json:"weight,omitempty"`
+	// Locked is true while an earlier module is not complete.
+	Locked     bool        `json:"locked,omitempty"`
+	Checkpoint *Checkpoint `json:"checkpoint,omitempty"`
+}
+
+// Checkpoint is the state of the round that closes a module.
+type Checkpoint struct {
+	// Ready is true once every lesson of the module is done.
+	Ready    bool       `json:"ready"`
+	Passed   bool       `json:"passed"`
+	PassedAt *time.Time `json:"passedAt,omitempty"`
+	// Size is how many exercises the checkpoint asks.
+	Size        int `json:"size"`
+	PassPercent int `json:"passPercent"`
+}
+
+// Certification describes the exam a certification track prepares for.
+type Certification struct {
+	Code         string `json:"code"`
+	Issuer       string `json:"issuer"`
+	GuideURL     string `json:"guideUrl,omitempty"`
+	GuideVersion string `json:"guideVersion,omitempty"`
+	// EarnedAt is set once every module is complete.
+	EarnedAt *time.Time `json:"earnedAt,omitempty"`
 }
 
 type Track struct {
@@ -56,6 +84,8 @@ type Track struct {
 	Units       []Unit `json:"units"`
 	// Labs of the track that are not placed in a unit.
 	Labs []LabSummary `json:"labs"`
+	// Certification is set when the track prepares for an exam.
+	Certification *Certification `json:"certification,omitempty"`
 }
 
 // Exercise is what a learner sees: no answers, no explanation.
@@ -70,6 +100,9 @@ type Exercise struct {
 	Tokens  []string `json:"tokens,omitempty"`
 	File    string   `json:"file,omitempty"`
 	Lines   []string `json:"lines,omitempty"`
+	// Back is the answer side of a flashcard. It is not secret: the learner
+	// flips the card and grades their own recall.
+	Back string `json:"back,omitempty"`
 	// Manual names the Concept learners can open while answering.
 	Manual string `json:"manual,omitempty"`
 	// Source is the title of the lesson the exercise comes from, set in review shifts.
@@ -90,6 +123,8 @@ type Progress struct {
 	CompletedLessons map[string]bool
 	PassedLabs       map[string]bool
 	ReadConcepts     map[string]bool
+	// PassedCheckpoints maps a unit, as "<track>/<unit>", to when its checkpoint was first passed.
+	PassedCheckpoints map[string]time.Time
 }
 
 // Tracks lists every ready track in the given locale, with each unit's
@@ -122,7 +157,7 @@ func (c *Catalog) Tracks(ctx context.Context, locale string, p Progress) ([]Trac
 		if !apimeta.IsStatusConditionTrue(t.Status.Conditions, conditionReady) {
 			continue
 		}
-		tr := toTrack(t, locale, byName, p.CompletedLessons)
+		tr := toTrack(t, locale, byName, p)
 		placeConcepts(&tr, concepts, locale, p.ReadConcepts)
 		placeLabs(&tr, labs.Items, locale, p.PassedLabs)
 		out = append(out, tr)
@@ -131,7 +166,7 @@ func (c *Catalog) Tracks(ctx context.Context, locale string, p Progress) ([]Trac
 	return out, nil
 }
 
-func toTrack(t *contentv1alpha1.Track, locale string, lessons map[string]*contentv1alpha1.Lesson, completed map[string]bool) Track {
+func toTrack(t *contentv1alpha1.Track, locale string, lessons map[string]*contentv1alpha1.Lesson, p Progress) Track {
 	syllabus := make(map[string][]string, len(t.Status.Syllabus))
 	for _, su := range t.Status.Syllabus {
 		syllabus[su.ID] = su.Lessons
@@ -157,12 +192,89 @@ func toTrack(t *contentv1alpha1.Track, locale string, lessons map[string]*conten
 				Name:          l.Name,
 				Title:         l.Spec.Title.In(locale),
 				ExerciseCount: len(l.Spec.Exercises),
-				Completed:     completed[l.Name],
+				Completed:     p.CompletedLessons[l.Name],
 			})
 		}
 		tr.Units = append(tr.Units, unit)
 	}
+	if c := t.Spec.Certification; c != nil {
+		tr.Certification = &Certification{Code: c.Code, Issuer: c.Issuer, GuideURL: c.GuideURL, GuideVersion: c.GuideVersion}
+		placeModules(&tr, t, syllabus, lessons, p.PassedCheckpoints)
+	}
 	return tr
+}
+
+// placeModules sets the weight, lock and checkpoint of every unit of a
+// certification track. Modules are taken in order: a module is complete when
+// its lessons are done and its checkpoint is passed, and the next one stays
+// locked until then. A module with nothing to ask in a checkpoint (only
+// flashcards) is complete with its lessons. The certification is earned when
+// every module is complete.
+func placeModules(tr *Track, t *contentv1alpha1.Track, syllabus map[string][]string, lessons map[string]*contentv1alpha1.Lesson, passed map[string]time.Time) {
+	locked := false
+	var earned time.Time
+	for i, u := range t.Spec.Units {
+		unit := &tr.Units[i]
+		unit.Weight = int(u.Weight)
+		unit.Locked = locked
+		lessonsDone := len(unit.Lessons) > 0
+		for _, l := range unit.Lessons {
+			lessonsDone = lessonsDone && l.Completed
+		}
+		complete := lessonsDone
+		if size := len(CheckpointPool(syllabus[u.ID], lessons)); size > 0 {
+			cp := &Checkpoint{
+				Ready:       lessonsDone && !locked,
+				Size:        min(size, learning.CheckpointSize),
+				PassPercent: learning.CheckpointPassPercent,
+			}
+			if at, ok := passed[UnitKey(t.Name, u.ID)]; ok {
+				cp.Passed, cp.PassedAt = true, &at
+				earned = later(earned, at)
+			}
+			unit.Checkpoint = cp
+			complete = lessonsDone && cp.Passed
+		}
+		locked = locked || !complete
+	}
+	if !locked && !earned.IsZero() {
+		tr.Certification.EarnedAt = &earned
+	}
+}
+
+func later(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+	return a
+}
+
+// UnitKey identifies a unit of a track, as the store does.
+func UnitKey(track, unit string) string { return track + "/" + unit }
+
+// PoolItem is an exercise a checkpoint can ask.
+type PoolItem struct {
+	Lesson     string
+	ExerciseID string
+}
+
+// CheckpointPool lists, in syllabus order, the exercises of a unit's lessons
+// that a checkpoint can ask: every exercise graded by the server, which leaves
+// out flashcards.
+func CheckpointPool(lessonNames []string, lessons map[string]*contentv1alpha1.Lesson) []PoolItem {
+	var out []PoolItem
+	for _, name := range lessonNames {
+		l, ok := lessons[name]
+		if !ok {
+			continue
+		}
+		for _, e := range l.Spec.Exercises {
+			if e.Type != contentv1alpha1.ExerciseCard {
+				out = append(out, PoolItem{Lesson: name, ExerciseID: e.ID})
+			}
+		}
+	}
+	return out
 }
 
 // RawLesson returns the full lesson, answers included. Never send it to a client.
@@ -198,7 +310,7 @@ func PublicExercise(e *contentv1alpha1.Exercise, locale string) Exercise {
 	return Exercise{
 		ID: e.ID, Type: string(e.Type), Prompt: e.Prompt.In(locale), Code: e.Code,
 		Before: e.Before, After: e.After, Options: options,
-		Tokens: e.Tokens, File: e.File, Lines: e.Lines, Manual: e.Manual,
+		Tokens: e.Tokens, File: e.File, Lines: e.Lines, Back: e.Back.In(locale), Manual: e.Manual,
 	}
 }
 
@@ -219,4 +331,74 @@ func compareStrings(a, b string) int {
 		return 1
 	}
 	return 0
+}
+
+// Module is a unit of a certification track as the learner sees it now, with
+// the exercises its checkpoint can ask.
+type Module struct {
+	Track Track
+	Unit  Unit
+	Pool  []PoolItem
+}
+
+// Module returns a unit of a certification track with the learner's progress.
+// It returns ErrNotFound when the track is not a certification or has no such unit.
+func (c *Catalog) Module(ctx context.Context, track, unit, locale string, p Progress) (Module, error) {
+	tracks, err := c.Tracks(ctx, locale, p)
+	if err != nil {
+		return Module{}, err
+	}
+	for _, t := range tracks {
+		if t.Name != track || t.Certification == nil {
+			continue
+		}
+		for _, u := range t.Units {
+			if u.ID != unit {
+				continue
+			}
+			var raw contentv1alpha1.Track
+			if err := c.reader.Get(ctx, client.ObjectKey{Namespace: c.namespace, Name: track}, &raw); err != nil {
+				return Module{}, err
+			}
+			var names []string
+			for _, su := range raw.Status.Syllabus {
+				if su.ID == unit {
+					names = su.Lessons
+				}
+			}
+			lessons := map[string]*contentv1alpha1.Lesson{}
+			for _, n := range names {
+				if l, err := c.RawLesson(ctx, n); err == nil {
+					lessons[n] = l
+				}
+			}
+			return Module{Track: t, Unit: u, Pool: CheckpointPool(names, lessons)}, nil
+		}
+	}
+	return Module{}, ErrNotFound
+}
+
+// LessonModule returns the module a lesson belongs to when its track is a
+// certification. ok is false for lessons of other tracks.
+func (c *Catalog) LessonModule(ctx context.Context, l *contentv1alpha1.Lesson, locale string, p Progress) (Unit, bool, error) {
+	m, err := c.Module(ctx, l.Spec.TrackRef.Name, l.Spec.Unit, locale, p)
+	if errors.Is(err, ErrNotFound) {
+		return Unit{}, false, nil
+	}
+	return m.Unit, err == nil, err
+}
+
+// UnitTitle returns the title of a unit in locale, or its id when the track or
+// unit no longer exists.
+func (c *Catalog) UnitTitle(ctx context.Context, track, unit, locale string) string {
+	var t contentv1alpha1.Track
+	if err := c.reader.Get(ctx, client.ObjectKey{Namespace: c.namespace, Name: track}, &t); err != nil {
+		return unit
+	}
+	for _, u := range t.Spec.Units {
+		if u.ID == unit {
+			return u.Title.In(locale)
+		}
+	}
+	return unit
 }

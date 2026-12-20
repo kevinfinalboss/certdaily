@@ -75,8 +75,6 @@ spec:
                       minProperties: 1
                       type: object
                       x-kubernetes-validations:
-                      - message: an English (en) text is required
-                        rule: '''en'' in self'
                       - message: supported locales are en and pt-BR
                         rule: self.all(k, k in ['en', 'pt-BR'])
                   required:
@@ -116,8 +114,6 @@ spec:
                 minProperties: 1
                 type: object
                 x-kubernetes-validations:
-                - message: an English (en) text is required
-                  rule: '''en'' in self'
                 - message: supported locales are en and pt-BR
                   rule: self.all(k, k in ['en', 'pt-BR'])
               preview:
@@ -159,8 +155,6 @@ spec:
                 minProperties: 1
                 type: object
                 x-kubernetes-validations:
-                - message: an English (en) text is required
-                  rule: '''en'' in self'
                 - message: supported locales are en and pt-BR
                   rule: self.all(k, k in ['en', 'pt-BR'])
               title:
@@ -171,8 +165,6 @@ spec:
                 minProperties: 1
                 type: object
                 x-kubernetes-validations:
-                - message: an English (en) text is required
-                  rule: '''en'' in self'
                 - message: supported locales are en and pt-BR
                   rule: self.all(k, k in ['en', 'pt-BR'])
               track:

@@ -100,6 +100,36 @@ var _ = Describe("Track Controller", func() {
 		Expect(apimeta.IsStatusConditionTrue(got.Status.Conditions, ConditionReady)).To(BeTrue())
 	})
 
+	It("accepts a pt-BR-only certification whose module weights add up to 100", func() {
+		pt := func(s string) contentv1alpha1.LocalizedText { return contentv1alpha1.LocalizedText{"pt-BR": s} }
+		cert := &contentv1alpha1.Track{
+			ObjectMeta: metav1.ObjectMeta{Name: "az-900", Namespace: "default"},
+			Spec: contentv1alpha1.TrackSpec{
+				Title:         pt("AZ-900"),
+				Locales:       []string{"pt-BR"},
+				Certification: &contentv1alpha1.Certification{Code: "AZ-900", Issuer: "Microsoft", GuideURL: "https://learn.microsoft.com/"},
+				Units: []contentv1alpha1.Unit{
+					{ID: "cloud", Title: pt("Conceitos de nuvem"), Weight: 30},
+					{ID: "services", Title: pt("Serviços"), Weight: 70},
+				},
+			},
+		}
+		Expect(k8sClient.Create(ctx, cert)).To(Succeed())
+		DeferCleanup(func() { Expect(k8sClient.Delete(ctx, cert)).To(Succeed()) })
+
+		bad := cert.DeepCopy()
+		bad.ObjectMeta = metav1.ObjectMeta{Name: "bad-weights", Namespace: "default"}
+		bad.Spec.Units[1].Weight = 50
+		err := k8sClient.Create(ctx, bad)
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("must add up to 100"))
+
+		insecure := cert.DeepCopy()
+		insecure.ObjectMeta = metav1.ObjectMeta{Name: "http-guide", Namespace: "default"}
+		insecure.Spec.Certification.GuideURL = "http://example.com"
+		Expect(k8sClient.Create(ctx, insecure)).NotTo(Succeed())
+	})
+
 	It("is not ready while no lesson references it", func() {
 		track := newTrack("empty", "basics")
 		Expect(k8sClient.Create(ctx, track)).To(Succeed())

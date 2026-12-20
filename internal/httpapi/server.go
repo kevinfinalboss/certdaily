@@ -73,6 +73,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/lessons/{lesson}/attempts", s.withUser(s.startAttempt))
 	mux.HandleFunc("POST /api/v1/attempts/{attempt}/answers", s.withUser(s.answer))
 	mux.HandleFunc("POST /api/v1/attempts/{attempt}/complete", s.withUser(s.complete))
+	mux.HandleFunc("POST /api/v1/tracks/{track}/units/{unit}/checkpoints", s.withUser(s.startCheckpoint))
+	mux.HandleFunc("POST /api/v1/checkpoints/{checkpoint}/answers", s.withUser(s.answerCheckpoint))
+	mux.HandleFunc("POST /api/v1/checkpoints/{checkpoint}/complete", s.withUser(s.completeCheckpoint))
 	mux.HandleFunc("GET /api/v1/shift", s.withUser(s.shift))
 	mux.HandleFunc("POST /api/v1/shifts", s.withUser(s.startShift))
 	mux.HandleFunc("POST /api/v1/shifts/{shift}/answers", s.withUser(s.answerShift))
@@ -204,7 +207,10 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request) {
 	loc := locale(r)
 	for _, c := range recent {
 		title := c.Lesson
-		if c.Kind == "lab" {
+		if c.Kind == "checkpoint" {
+			track, unit, _ := strings.Cut(c.Lesson, "/")
+			title = s.Catalog.UnitTitle(ctx, track, unit, loc)
+		} else if c.Kind == "lab" {
 			if l, err := s.Catalog.Lab(ctx, c.Lesson); err == nil {
 				title = l.Spec.Title.In(loc)
 			}
@@ -276,7 +282,10 @@ func (s *Server) progress(ctx context.Context) (catalog.Progress, error) {
 	if p.PassedLabs, err = s.Store.PassedLabs(ctx, id); err != nil {
 		return p, err
 	}
-	p.ReadConcepts, err = s.Store.ReadConcepts(ctx, id)
+	if p.ReadConcepts, err = s.Store.ReadConcepts(ctx, id); err != nil {
+		return p, err
+	}
+	p.PassedCheckpoints, err = s.Store.PassedCheckpoints(ctx, id)
 	return p, err
 }
 
@@ -300,6 +309,18 @@ func (s *Server) startAttempt(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	p, err := s.progress(r.Context())
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if unit, ok, err := s.Catalog.LessonModule(r.Context(), lesson, locale(r), p); err != nil {
+		s.fail(w, r, err)
+		return
+	} else if ok && unit.Locked {
+		writeJSON(w, http.StatusForbidden, apiError("an earlier module is not complete yet", "module_locked"))
+		return
+	}
 	a, err := s.Store.CreateAttempt(r.Context(), userID(r.Context()), lesson.Name)
 	if err != nil {
 		s.fail(w, r, err)
@@ -310,7 +331,7 @@ func (s *Server) startAttempt(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{"attemptId": a.ID, "lesson": pub})
+	writeJSON(w, http.StatusCreated, roundStart{AttemptID: a.ID, Lesson: pub})
 }
 
 func (s *Server) concept(w http.ResponseWriter, r *http.Request) {
@@ -345,6 +366,14 @@ func (s *Server) readConcept(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// roundStart opens a round of exercises: a lesson attempt, a review shift or a checkpoint.
+type roundStart struct {
+	AttemptID string         `json:"attemptId"`
+	Lesson    catalog.Lesson `json:"lesson"`
+	// PassPercent is the share of right answers a checkpoint needs.
+	PassPercent int `json:"passPercent,omitempty"`
+}
+
 type answerRequest struct {
 	ExerciseID string `json:"exerciseId"`
 	catalog.Submission
@@ -368,6 +397,10 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request) {
 	ex, found := catalog.FindExercise(lesson, req.ExerciseID)
 	if !found {
 		writeError(w, http.StatusBadRequest, "exercise is not part of this lesson")
+		return
+	}
+	if !catalog.Answerable(ex, req.Submission) {
+		writeError(w, http.StatusBadRequest, "a flashcard needs a recall rating: again, hard, good or easy")
 		return
 	}
 	correct, sol := catalog.Grade(ex, req.Submission, locale(r))

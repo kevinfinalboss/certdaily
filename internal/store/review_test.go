@@ -106,7 +106,7 @@ func TestShiftReschedulesOnTheFirstAnswer(t *testing.T) {
 		item    ShiftItem
 		correct bool
 	}{{a, true}, {b, false}, {b, true}, {a, false}} {
-		if err := s.AnswerShift(ctx, sh.ID, "ana", step.item, step.correct, today); err != nil {
+		if err := s.AnswerShift(ctx, sh.ID, "ana", step.item, step.correct, "", today); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -142,7 +142,7 @@ func TestOneShiftADayPays(t *testing.T) {
 		if _, err := s.CompleteShift(ctx, sh.ID, "ana", 20, on(date)); !errors.Is(err, ErrAlreadyCompleted) {
 			t.Fatalf("completed twice: %v", err)
 		}
-		if err := s.AnswerShift(ctx, sh.ID, "ana", item[0], true, day(date)); !errors.Is(err, ErrAlreadyCompleted) {
+		if err := s.AnswerShift(ctx, sh.ID, "ana", item[0], true, "", day(date)); !errors.Is(err, ErrAlreadyCompleted) {
 			t.Fatalf("answered a closed shift: %v", err)
 		}
 		// Completions are stamped with now(); move this one to noon of its day.
@@ -173,5 +173,35 @@ func TestOneShiftADayPays(t *testing.T) {
 	recent, err := s.RecentCompletions(ctx, "ana", 1)
 	if err != nil || len(recent) != 1 || recent[0].Kind != "review" {
 		t.Fatalf("recent: %+v %v", recent, err)
+	}
+}
+
+func TestShiftSchedulesFlashcardsByRecall(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	newUser(t, s, "bia")
+	// Three cards learned wrong first, so each starts at 1 day.
+	finishWith(t, s, "bia", "deck", day("2026-11-01"),
+		learning.Answer{ExerciseID: "hard", Correct: false}, learning.Answer{ExerciseID: "hard", Correct: true},
+		learning.Answer{ExerciseID: "good", Correct: false}, learning.Answer{ExerciseID: "good", Correct: true},
+		learning.Answer{ExerciseID: "easy", Correct: false}, learning.Answer{ExerciseID: "easy", Correct: true},
+	)
+	hard, good, easy := ShiftItem{"deck", "hard"}, ShiftItem{"deck", "good"}, ShiftItem{"deck", "easy"}
+	sh, err := s.CreateShift(ctx, "bia", []ShiftItem{hard, good, easy})
+	if err != nil {
+		t.Fatal(err)
+	}
+	today := day("2026-11-02")
+	for item, recall := range map[ShiftItem]learning.Recall{hard: learning.RecallHard, good: learning.RecallGood, easy: learning.RecallEasy} {
+		if err := s.AnswerShift(ctx, sh.ID, "bia", item, true, recall, today); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// hard keeps 1 day, good moves to 3, easy to 7.
+	for date, want := range map[string]int{"2026-11-03": 1, "2026-11-05": 2, "2026-11-09": 3} {
+		due, err := s.DueReviews(ctx, "bia", day(date), 10)
+		if err != nil || len(due) != want {
+			t.Fatalf("due on %s: %v %v, want %d", date, due, err, want)
+		}
 	}
 }

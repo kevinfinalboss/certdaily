@@ -144,3 +144,25 @@ func TestReviewIntervals(t *testing.T) {
 		t.Fatal("first intervals")
 	}
 }
+
+func TestRecallInterval(t *testing.T) {
+	cases := []struct {
+		current int
+		recall  Recall
+		want    int
+	}{
+		{3, RecallHard, 3},
+		{0, RecallHard, 1},
+		{3, RecallGood, 7},
+		{3, RecallEasy, 14},
+		{60, RecallEasy, 60},
+	}
+	for _, c := range cases {
+		if got := RecallInterval(c.current, c.recall); got != c.want {
+			t.Errorf("RecallInterval(%d, %s) = %d, want %d", c.current, c.recall, got, c.want)
+		}
+	}
+	if Recall("").Valid() || !RecallAgain.Valid() || RecallAgain.Remembered() || !RecallHard.Remembered() {
+		t.Fatal("Valid or Remembered is wrong")
+	}
+}

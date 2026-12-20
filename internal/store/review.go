@@ -133,8 +133,10 @@ func (s *Store) Shift(ctx context.Context, id, userID string) (Shift, error) {
 
 // AnswerShift records an answer in an open shift. The first answer to each
 // exercise reschedules it: right moves it further out, wrong brings it back
-// tomorrow. Later answers in the same shift only count for the score.
-func (s *Store) AnswerShift(ctx context.Context, shiftID, userID string, item ShiftItem, correct bool, today time.Time) error {
+// tomorrow. A flashcard passes its rating in recall, which sets how far out it
+// moves; other exercises pass an empty recall. Later answers in the same shift
+// only count for the score.
+func (s *Store) AnswerShift(ctx context.Context, shiftID, userID string, item ShiftItem, correct bool, recall learning.Recall, today time.Time) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		var completedAt *time.Time
 		err := tx.QueryRow(ctx,
@@ -174,9 +176,12 @@ func (s *Store) AnswerShift(ctx context.Context, shiftID, userID string, item Sh
 		if err != nil {
 			return err
 		}
-		if correct {
+		switch {
+		case correct && recall.Valid():
+			interval = learning.RecallInterval(interval, recall)
+		case correct:
 			interval = learning.NextInterval(interval)
-		} else {
+		default:
 			interval, lapses = 1, lapses+1
 		}
 		_, err = tx.Exec(ctx, `

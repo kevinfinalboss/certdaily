@@ -86,7 +86,7 @@ func (s *Server) startShift(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{"attemptId": sh.ID, "lesson": lesson})
+	writeJSON(w, http.StatusCreated, roundStart{AttemptID: sh.ID, Lesson: lesson})
 }
 
 // openShift loads a shift of the current user that is still open.
@@ -133,8 +133,12 @@ func (s *Server) answerShift(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not found")
 		return
 	}
+	if !catalog.Answerable(ex, req.Submission) {
+		writeError(w, http.StatusBadRequest, "a flashcard needs a recall rating: again, hard, good or easy")
+		return
+	}
 	correct, sol := catalog.Grade(ex, req.Submission, locale(r))
-	if err := s.Store.AnswerShift(r.Context(), sh.ID, sh.UserID, item, correct, s.today()); err != nil {
+	if err := s.Store.AnswerShift(r.Context(), sh.ID, sh.UserID, item, correct, req.Recall, s.today()); err != nil {
 		s.fail(w, r, err)
 		return
 	}

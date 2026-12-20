@@ -19,6 +19,8 @@ import (
 var (
 	ErrNotFound         = errors.New("not found")
 	ErrAlreadyCompleted = errors.New("attempt already completed")
+	// ErrUnanswered is returned when completing a round with exercises left.
+	ErrUnanswered = errors.New("some exercises have no answer yet")
 )
 
 //go:embed migrations/*.sql

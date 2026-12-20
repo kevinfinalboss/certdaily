@@ -22,7 +22,7 @@ import (
 )
 
 // ExerciseType selects how an exercise is rendered and graded.
-// +kubebuilder:validation:Enum=choice;fill;build;bug;command
+// +kubebuilder:validation:Enum=choice;fill;build;bug;command;card
 type ExerciseType string
 
 const (
@@ -36,6 +36,9 @@ const (
 	ExerciseBug ExerciseType = "bug"
 	// ExerciseCommand: type the command. Uses accept, optional code.
 	ExerciseCommand ExerciseType = "command"
+	// ExerciseCard: a flashcard. The learner reads the prompt, recalls the
+	// answer, flips the card to see back and rates how well they remembered.
+	ExerciseCard ExerciseType = "card"
 )
 
 // Exercise is a single step of a lesson.
@@ -43,6 +46,7 @@ const (
 // +kubebuilder:validation:XValidation:rule="self.type != 'build' || (has(self.tokens) && has(self.answerTokens) && self.answerTokens.all(t, t in self.tokens))",message="build exercises need tokens and answerTokens, and every answer token must be in tokens"
 // +kubebuilder:validation:XValidation:rule="self.type != 'bug' || (has(self.lines) && size(self.lines) >= 2 && has(self.answer) && self.answer < size(self.lines))",message="bug exercises need at least 2 lines and an answer index within lines"
 // +kubebuilder:validation:XValidation:rule="self.type != 'command' || (has(self.accept) && size(self.accept) >= 1)",message="command exercises need at least one accepted command"
+// +kubebuilder:validation:XValidation:rule="self.type != 'card' || has(self.back)",message="card exercises need a back"
 type Exercise struct {
 	// id is stable across edits so learner progress survives content changes.
 	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
@@ -115,6 +119,10 @@ type Exercise struct {
 	// +kubebuilder:validation:items:MaxLength=300
 	// +optional
 	Accept []string `json:"accept,omitempty"`
+
+	// back is the answer side of a flashcard (card). Inline `code` in backticks is allowed.
+	// +optional
+	Back LocalizedText `json:"back,omitempty"`
 
 	// manual is the Concept learners can open while answering, to look things up
 	// as they would in a real terminal. It must be one of the lesson's concepts.

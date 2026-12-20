@@ -56,6 +56,39 @@ spec:
           spec:
             description: spec defines the desired state of Track
             properties:
+              certification:
+                description: |-
+                  certification makes the track a study path for an exam, taken one
+                  unit (module) at a time.
+                properties:
+                  code:
+                    description: code of the exam, such as AZ-900.
+                    maxLength: 40
+                    minLength: 1
+                    type: string
+                  guideURL:
+                    description: guideURL links to the official exam guide the modules
+                      follow.
+                    maxLength: 500
+                    type: string
+                    x-kubernetes-validations:
+                    - message: guideURL must be an https URL
+                      rule: self.startsWith('https://')
+                  guideVersion:
+                    description: |-
+                      guideVersion is the version or date of the exam guide, to tell when the
+                      modules need an update.
+                    maxLength: 80
+                    type: string
+                  issuer:
+                    description: issuer of the exam, such as Microsoft or AWS.
+                    maxLength: 80
+                    minLength: 1
+                    type: string
+                required:
+                - code
+                - issuer
+                type: object
               description:
                 additionalProperties:
                   type: string
@@ -64,8 +97,6 @@ spec:
                 minProperties: 1
                 type: object
                 x-kubernetes-validations:
-                - message: an English (en) text is required
-                  rule: '''en'' in self'
                 - message: supported locales are en and pt-BR
                   rule: self.all(k, k in ['en', 'pt-BR'])
               level:
@@ -91,9 +122,6 @@ spec:
                 minItems: 1
                 type: array
                 x-kubernetes-list-type: set
-                x-kubernetes-validations:
-                - message: en is always required
-                  rule: '''en'' in self'
               title:
                 additionalProperties:
                   type: string
@@ -102,8 +130,6 @@ spec:
                 minProperties: 1
                 type: object
                 x-kubernetes-validations:
-                - message: an English (en) text is required
-                  rule: '''en'' in self'
                 - message: supported locales are en and pt-BR
                   rule: self.all(k, k in ['en', 'pt-BR'])
               units:
@@ -120,8 +146,6 @@ spec:
                       minProperties: 1
                       type: object
                       x-kubernetes-validations:
-                      - message: an English (en) text is required
-                        rule: '''en'' in self'
                       - message: supported locales are en and pt-BR
                         rule: self.all(k, k in ['en', 'pt-BR'])
                     id:
@@ -137,10 +161,16 @@ spec:
                       minProperties: 1
                       type: object
                       x-kubernetes-validations:
-                      - message: an English (en) text is required
-                        rule: '''en'' in self'
                       - message: supported locales are en and pt-BR
                         rule: self.all(k, k in ['en', 'pt-BR'])
+                    weight:
+                      description: |-
+                        weight is the share of the exam, in percent, that this unit covers. Only
+                        used in a certification track, where each unit is a module of the exam.
+                      format: int32
+                      maximum: 100
+                      minimum: 1
+                      type: integer
                   required:
                   - id
                   - title
@@ -155,6 +185,10 @@ spec:
             - title
             - units
             type: object
+            x-kubernetes-validations:
+            - message: the weights of a certification's units must add up to 100
+              rule: '!has(self.certification) || !self.units.exists(u, has(u.weight))
+                || self.units.map(u, has(u.weight) ? u.weight : 0).sum() == 100'
           status:
             description: status defines the observed state of Track
             properties:

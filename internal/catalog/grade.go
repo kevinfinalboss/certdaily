@@ -6,14 +6,17 @@ import (
 	"unicode"
 
 	contentv1alpha1 "github.com/doublekt-corporate/certdaily/api/content/v1alpha1"
+	"github.com/doublekt-corporate/certdaily/internal/learning"
 )
 
 // Submission is a learner's answer. Choice is used by choice, fill and bug
-// exercises; Tokens by build exercises; Text by command exercises.
+// exercises; Tokens by build exercises; Text by command exercises; Recall by
+// flashcards (card).
 type Submission struct {
-	Choice *int32   `json:"choice,omitempty"`
-	Tokens []string `json:"tokens,omitempty"`
-	Text   string   `json:"text,omitempty"`
+	Choice *int32          `json:"choice,omitempty"`
+	Tokens []string        `json:"tokens,omitempty"`
+	Text   string          `json:"text,omitempty"`
+	Recall learning.Recall `json:"recall,omitempty"`
 }
 
 // Solution is revealed after grading so the learner can see the right answer.
@@ -34,10 +37,19 @@ func FindExercise(l *contentv1alpha1.Lesson, id string) (*contentv1alpha1.Exerci
 	return nil, false
 }
 
+// Answerable reports whether a submission has what the exercise needs to be
+// graded. Only flashcards are checked: a card needs one of the four ratings.
+func Answerable(e *contentv1alpha1.Exercise, s Submission) bool {
+	return e.Type != contentv1alpha1.ExerciseCard || s.Recall.Valid()
+}
+
 // Grade checks a submission against an exercise. The explanation is returned in locale.
 func Grade(e *contentv1alpha1.Exercise, s Submission, locale string) (bool, Solution) {
 	sol := Solution{Explanation: e.Explanation.In(locale)}
 	switch e.Type {
+	case contentv1alpha1.ExerciseCard:
+		// The learner grades a flashcard: it counts as right when they remembered it.
+		return s.Recall.Remembered(), sol
 	case contentv1alpha1.ExerciseBuild:
 		sol.Tokens = e.AnswerTokens
 		return slices.Equal(s.Tokens, e.AnswerTokens), sol

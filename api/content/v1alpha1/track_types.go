@@ -31,11 +31,11 @@ const (
 	LevelAdvanced     Level = "advanced"
 )
 
-// LocalizedText maps a locale (en, pt-BR) to text shown to learners.
-// English is required and is the fallback when a locale is missing.
+// LocalizedText maps a locale (en, pt-BR) to text shown to learners. At least
+// one locale is required. English is the fallback when a locale is missing,
+// and a text with a single locale is shown in it everywhere.
 // +kubebuilder:validation:MinProperties=1
 // +kubebuilder:validation:MaxProperties=8
-// +kubebuilder:validation:XValidation:rule="'en' in self",message="an English (en) text is required"
 // +kubebuilder:validation:XValidation:rule="self.all(k, k in ['en', 'pt-BR'])",message="supported locales are en and pt-BR"
 type LocalizedText map[string]string
 
@@ -54,9 +54,46 @@ type Unit struct {
 	// description shown under the unit title.
 	// +optional
 	Description LocalizedText `json:"description,omitempty"`
+
+	// weight is the share of the exam, in percent, that this unit covers. Only
+	// used in a certification track, where each unit is a module of the exam.
+	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:validation:Maximum=100
+	// +optional
+	Weight int32 `json:"weight,omitempty"`
+}
+
+// Certification turns a track into a study path for an exam: each unit is a
+// module, taken in order, that ends with a checkpoint. The exam itself is
+// taken with its issuer; CertDaily only tracks the preparation.
+type Certification struct {
+	// code of the exam, such as AZ-900.
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=40
+	// +required
+	Code string `json:"code"`
+
+	// issuer of the exam, such as Microsoft or AWS.
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=80
+	// +required
+	Issuer string `json:"issuer"`
+
+	// guideURL links to the official exam guide the modules follow.
+	// +kubebuilder:validation:MaxLength=500
+	// +kubebuilder:validation:XValidation:rule="self.startsWith('https://')",message="guideURL must be an https URL"
+	// +optional
+	GuideURL string `json:"guideURL,omitempty"`
+
+	// guideVersion is the version or date of the exam guide, to tell when the
+	// modules need an update.
+	// +kubebuilder:validation:MaxLength=80
+	// +optional
+	GuideVersion string `json:"guideVersion,omitempty"`
 }
 
 // TrackSpec defines the desired state of Track.
+// +kubebuilder:validation:XValidation:rule="!has(self.certification) || !self.units.exists(u, has(u.weight)) || self.units.map(u, has(u.weight) ? u.weight : 0).sum() == 100",message="the weights of a certification's units must add up to 100"
 type TrackSpec struct {
 	// title shown to learners.
 	// +required
@@ -72,10 +109,14 @@ type TrackSpec struct {
 	// +kubebuilder:validation:MinItems=1
 	// +kubebuilder:validation:MaxItems=8
 	// +kubebuilder:validation:items:Enum=en;pt-BR
-	// +kubebuilder:validation:XValidation:rule="'en' in self",message="en is always required"
 	// +listType=set
 	// +optional
 	Locales []string `json:"locales,omitempty"`
+
+	// certification makes the track a study path for an exam, taken one
+	// unit (module) at a time.
+	// +optional
+	Certification *Certification `json:"certification,omitempty"`
 
 	// level is the target difficulty.
 	// +kubebuilder:default=beginner

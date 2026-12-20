@@ -70,8 +70,6 @@ spec:
                 x-kubernetes-validations:
                 - message: each body must be at most 30000 characters
                   rule: self.all(k, size(self[k]) <= 30000)
-                - message: an English (en) text is required
-                  rule: '''en'' in self'
                 - message: supported locales are en and pt-BR
                   rule: self.all(k, k in ['en', 'pt-BR'])
               order:
@@ -101,8 +99,6 @@ spec:
                 minProperties: 1
                 type: object
                 x-kubernetes-validations:
-                - message: an English (en) text is required
-                  rule: '''en'' in self'
                 - message: supported locales are en and pt-BR
                   rule: self.all(k, k in ['en', 'pt-BR'])
               title:
@@ -113,8 +109,6 @@ spec:
                 minProperties: 1
                 type: object
                 x-kubernetes-validations:
-                - message: an English (en) text is required
-                  rule: '''en'' in self'
                 - message: supported locales are en and pt-BR
                   rule: self.all(k, k in ['en', 'pt-BR'])
               trackRef:

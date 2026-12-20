@@ -101,18 +101,33 @@ var _ = Describe("Lesson Controller", func() {
 		Expect(apimeta.IsStatusConditionTrue(got.Status.Conditions, ConditionTranslated)).To(BeTrue())
 	})
 
-	It("requires English text and rejects unknown locales", func() {
-		noEnglish := newLesson("no-english", "git", "basics", 1)
-		noEnglish.Spec.Title = contentv1alpha1.LocalizedText{"pt-BR": "Sem inglês"}
-		err := k8sClient.Create(ctx, noEnglish)
-		Expect(err).To(HaveOccurred())
-		Expect(err.Error()).To(ContainSubstring("an English (en) text is required"))
+	It("accepts text in a single locale and rejects unknown locales", func() {
+		ptOnly := newLesson("pt-only", "git", "basics", 1)
+		ptOnly.Spec.Title = contentv1alpha1.LocalizedText{"pt-BR": "Só em português"}
+		Expect(k8sClient.Create(ctx, ptOnly)).To(Succeed())
+		DeferCleanup(func() { Expect(k8sClient.Delete(ctx, ptOnly)).To(Succeed()) })
+
+		empty := newLesson("no-text", "git", "basics", 1)
+		empty.Spec.Title = contentv1alpha1.LocalizedText{}
+		Expect(k8sClient.Create(ctx, empty)).NotTo(Succeed())
 
 		unknown := newLesson("unknown-locale", "git", "basics", 1)
 		unknown.Spec.Title["fr"] = "Bonjour"
-		err = k8sClient.Create(ctx, unknown)
+		err := k8sClient.Create(ctx, unknown)
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(ContainSubstring("supported locales are en and pt-BR"))
+	})
+
+	It("requires a back on flashcards", func() {
+		lesson := newLesson("no-back", "git", "basics", 1)
+		lesson.Spec.Exercises[0] = contentv1alpha1.Exercise{ID: "c1", Type: contentv1alpha1.ExerciseCard, Prompt: en("What is a region?")}
+		err := k8sClient.Create(ctx, lesson)
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("card exercises need a back"))
+
+		lesson.Spec.Exercises[0].Back = en("A set of datacenters in one geography.")
+		Expect(k8sClient.Create(ctx, lesson)).To(Succeed())
+		DeferCleanup(func() { Expect(k8sClient.Delete(ctx, lesson)).To(Succeed()) })
 	})
 
 	It("rejects exercises whose answer is out of range", func() {

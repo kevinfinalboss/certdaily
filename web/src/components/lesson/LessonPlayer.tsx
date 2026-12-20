@@ -514,6 +514,7 @@ export function LessonPlayer({
               exercise={current}
               selection={selection}
               verdict={verdict}
+              order={optionOrder[current.id]}
               active={matchRow}
               onActivate={(row) => !feedback && setMatchRow(row)}
               onPlace={(row, option) => {

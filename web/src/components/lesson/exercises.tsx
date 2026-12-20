@@ -296,11 +296,13 @@ export function MatchExercise({
   exercise,
   selection,
   verdict,
+  order,
   active,
   onActivate,
   onPlace,
   onClear,
 }: Omit<Props, "onChoose"> & {
+  order?: number[];
   active: number;
   onActivate: (row: number) => void;
   onPlace: (row: number, option: number) => void;
@@ -312,7 +314,7 @@ export function MatchExercise({
     <div className={`match ${verdict ?? ""}`}>
       <p className="choose-n">{t.lesson.exam.matchHint}</p>
       <div className="match-bank">
-        {options.map((o, i) => (
+        {displayOrder(options.length, order).map((i) => (
           <button
             key={i}
             className="chip"
@@ -320,7 +322,7 @@ export function MatchExercise({
             onDragStart={(e) => e.dataTransfer.setData("text/plain", String(i))}
             onClick={() => onPlace(active, i)}
           >
-            <RichText text={o} />
+            <RichText text={options[i]} />
           </button>
         ))}
       </div>

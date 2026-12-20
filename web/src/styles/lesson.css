@@ -114,3 +114,15 @@
 .manual-body { overflow-y: auto; padding: 20px 20px 40px; }
 .manual-body h2 { font-size: 24px; font-weight: 800; }
 .manual-summary { color: var(--muted); margin: 6px 0 16px !important; }
+
+/* Flashcards: the front is the prompt; tapping the card shows the back. */
+.flashcard { width: 100%; min-height: 180px; display: grid; place-items: center; padding: 28px 24px; text-align: center; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 16px; box-shadow: inset 0 -3px 0 var(--sunken); cursor: pointer; transition: border-color .15s, transform .25s var(--spring); }
+.flashcard:hover:not(:disabled) { border-color: var(--accent); }
+.flashcard .hint { color: var(--muted); font-size: 15px; }
+.flashcard.flipped { cursor: default; border-color: var(--accent); background: var(--accent-tint); animation: flip .35s var(--ease); }
+.flashcard .back { font-size: 18px; line-height: 1.5; color: var(--ink); }
+@keyframes flip { from { transform: rotateX(80deg); opacity: .3; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .flashcard.flipped { animation: none; } }
+.card-foot .recall { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; }
+.card-foot .recall .btn { justify-content: center; padding-inline: 8px; }
+@media (max-width: 520px) { .card-foot .recall { grid-template-columns: repeat(2, 1fr); } .card-foot .recall kbd { display: none; } }

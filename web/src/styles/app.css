@@ -306,3 +306,21 @@ a.job:hover, button.job:hover { background: color-mix(in srgb, var(--sunken) 60%
 .shift-card .btn { justify-self: start; margin-top: 4px; }
 .shift-card .btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .lsource { font-size: 12px; color: var(--muted); margin-left: 8px; }
+
+/* Certification tracks: modules unlock in order. */
+.stage.locked .stage-head h2, .stage.locked .stage-head .mono { color: var(--muted); }
+.stage-head .sdot svg { width: 13px; height: 13px; }
+.cert-banner { display: grid; gap: 8px; margin: 4px 0 22px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.cert-banner.earned { border-color: var(--run); background: var(--run-tint); }
+.cert-id { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.cert-id b { font-family: var(--font-mono); font-size: 16px; }
+.cert-id span:last-child { color: var(--muted); font-size: 14px; }
+.cert-meta { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13.5px; color: var(--muted); }
+.cert-meta a { color: var(--accent); text-decoration: none; }
+.cert-earned { font-size: 14.5px; }
+.cert-note { font-size: 12.5px; color: var(--muted); }
+.cert-list { display: grid; gap: 8px; }
+.cert-row { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; text-decoration: none; color: var(--ink); }
+.cert-row span:last-child { color: var(--muted); font-size: 13px; }
+.cert-row.earned { border-color: var(--run); }
+.cert-row.earned span:last-child { color: var(--run); }

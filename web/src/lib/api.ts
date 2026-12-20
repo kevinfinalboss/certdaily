@@ -1,4 +1,4 @@
-export type ExerciseType = "choice" | "fill" | "build" | "bug" | "command";
+export type ExerciseType = "choice" | "fill" | "build" | "bug" | "command" | "card";
 
 export type Exercise = {
   id: string;
@@ -11,6 +11,8 @@ export type Exercise = {
   tokens?: string[];
   file?: string;
   lines?: string[];
+  /** The answer side of a flashcard (card). */
+  back?: string;
   /** The manual page (concept) learners can open while answering. */
   manual?: string;
   /** In a review shift, the title of the lesson the exercise comes from. */
@@ -38,6 +40,15 @@ export type Concept = ConceptSummary & {
   lessons: LessonSummary[];
   labs: LabSummary[];
 };
+/** The round of exercises that closes a module of a certification track. */
+export type CheckpointState = {
+  /** Every lesson of the module is done. */
+  ready: boolean;
+  passed: boolean;
+  passedAt?: string;
+  size: number;
+  passPercent: number;
+};
 /** A unit holds, in order, the concepts to read, the lessons to practice and the labs to apply them. */
 export type Unit = {
   id: string;
@@ -46,9 +57,24 @@ export type Unit = {
   concepts: ConceptSummary[];
   lessons: LessonSummary[];
   labs: LabSummary[];
+  /** In a certification track: the share of the exam the module covers, in percent. */
+  weight?: number;
+  /** In a certification track: an earlier module is not complete yet. */
+  locked?: boolean;
+  checkpoint?: CheckpointState;
 };
+/** The exam a certification track prepares for. */
+export type Certification = { code: string; issuer: string; guideUrl?: string; guideVersion?: string; earnedAt?: string };
 /** labs holds the labs of the track that are not placed in a unit. */
-export type Track = { name: string; title: string; description?: string; level: string; units: Unit[]; labs: LabSummary[] };
+export type Track = {
+  name: string;
+  title: string;
+  description?: string;
+  level: string;
+  units: Unit[];
+  labs: LabSummary[];
+  certification?: Certification;
+};
 
 export type Today = { xp: number; goalXp: number; lessons: number; labs: number };
 export type Me = {
@@ -69,7 +95,7 @@ export type Me = {
 
 export type Activity = {
   days: { date: string; xp: number }[];
-  recent: { kind: "lesson" | "lab" | "review"; lesson: string; title: string; xp: number; completedAt: string }[];
+  recent: { kind: "lesson" | "lab" | "review" | "checkpoint"; lesson: string; title: string; xp: number; completedAt: string }[];
 };
 
 /** Today's review queue: due exercises, how many the next shift asks and when more come due. */
@@ -81,7 +107,9 @@ export type Leaderboard = {
   resetsInSeconds: number;
 };
 
-export type Submission = { choice?: number; tokens?: string[]; text?: string };
+/** How well a learner remembered a flashcard. */
+export type Recall = "again" | "hard" | "good" | "easy";
+export type Submission = { choice?: number; tokens?: string[]; text?: string; recall?: Recall };
 export type Solution = { choice?: number; tokens?: string[]; command?: string; explanation?: string };
 export type AnswerResult = { correct: boolean; solution: Solution };
 
@@ -98,6 +126,17 @@ export type Score = {
 /** How a completion was paid: full XP the first time, less on a later day, none again the same day. */
 export type Reward = "first" | "review" | "practice";
 export type Completion = { score: Score; xpAwarded: number; reward: Reward; durationSeconds: number; streakExtended: boolean; me: Me };
+
+export type CheckpointResult = {
+  correct: number;
+  total: number;
+  passed: boolean;
+  passPercent: number;
+  xpAwarded: number;
+  durationSeconds: number;
+  streakExtended: boolean;
+  me: Me;
+};
 
 export type LabSummary = { name: string; title: string; summary?: string; track?: string; minutes: number; xp: number; passed: boolean };
 
@@ -220,6 +259,18 @@ export function apiFor(locale: string) {
         body: JSON.stringify({ exerciseId, ...submission }),
       }),
     completeShift: (shiftId: string) => call<Completion>(`/shifts/${shiftId}/complete`, locale, { method: "POST" }),
+    startCheckpoint: (track: string, unit: string) =>
+      call<{ attemptId: string; lesson: Lesson; passPercent: number }>(
+        `/tracks/${encodeURIComponent(track)}/units/${encodeURIComponent(unit)}/checkpoints`,
+        locale,
+        { method: "POST" },
+      ),
+    answerCheckpoint: (id: string, exerciseId: string, submission: Submission) =>
+      call<AnswerResult>(`/checkpoints/${id}/answers`, locale, {
+        method: "POST",
+        body: JSON.stringify({ exerciseId, ...submission }),
+      }),
+    completeCheckpoint: (id: string) => call<CheckpointResult>(`/checkpoints/${id}/complete`, locale, { method: "POST" }),
     labs: () => call<{ labs: LabSummary[]; active: LabSession | null }>("/labs", locale),
     startLab: (lab: string) => call<LabSession>(`/labs/${encodeURIComponent(lab)}/sessions`, locale, { method: "POST" }),
     labSession: (id: string) => call<LabSession>(`/lab-sessions/${encodeURIComponent(id)}`, locale),

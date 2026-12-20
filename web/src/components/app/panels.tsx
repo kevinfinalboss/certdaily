@@ -131,7 +131,13 @@ export function ActivityPanel({ activity }: { activity: Activity | null }) {
               <div key={`${e.kind}-${e.completedAt}`}>
                 <span className="t">{logTime(e.completedAt, tag)}</span>
                 <span className="lvl-ok">OK</span>
-                <span title={e.title}>{e.kind === "lab" ? t.learn.labPassed(e.title, e.xp) : e.kind === "review" ? t.learn.shiftDone(e.xp) : t.learn.lessonPassed(e.title, e.xp)}</span>
+                <span title={e.title}>{e.kind === "lab"
+                    ? t.learn.labPassed(e.title, e.xp)
+                    : e.kind === "review"
+                      ? t.learn.shiftDone(e.xp)
+                      : e.kind === "checkpoint"
+                        ? t.learn.checkpointDone(e.title, e.xp)
+                        : t.learn.lessonPassed(e.title, e.xp)}</span>
               </div>
             ))}
           </div>

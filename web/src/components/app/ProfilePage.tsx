@@ -27,6 +27,7 @@ export function ProfilePage() {
     () => (activity.data ? buildHeat(new Map(activity.data.days.map((d) => [d.date, d.xp]))) : null),
     [activity.data],
   );
+  const certs = (tracks.data ?? []).filter((tr) => tr.certification);
   const lessonsPassed = (tracks.data ?? []).flatMap((tr) => tr.units.flatMap((u) => u.lessons)).filter((l) => l.completed).length;
 
   return (
@@ -63,6 +64,29 @@ export function ProfilePage() {
           <span>{p.lessons}</span>
         </div>
       </div>
+      {certs.length > 0 && (
+        <section className="panel">
+          <div className="panel-head">
+            <h2>{t.cert.profileTitle}</h2>
+          </div>
+          <div className="panel-body cert-list">
+            {certs.map((tr) => {
+              const done = tr.units.filter((u) => u.lessons.length > 0 && u.lessons.every((l) => l.completed) && (!u.checkpoint || u.checkpoint.passed)).length;
+              return (
+                <Link key={tr.name} href={`/${locale}/tracks/${tr.name}`} className={`cert-row ${tr.certification!.earnedAt ? "earned" : ""}`}>
+                  <b className="mono">{tr.certification!.code}</b>
+                  <span>{tr.title}</span>
+                  <span className="mono">
+                    {tr.certification!.earnedAt
+                      ? `✓ ${new Date(tr.certification!.earnedAt).toLocaleDateString(tag)}`
+                      : t.cert.modules(done, tr.units.length)}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
       <div className="two-col">
         <section className="panel">
           <div className="panel-head">
@@ -95,7 +119,15 @@ export function ProfilePage() {
                       <tr key={`${e.kind}-${e.completedAt}`}>
                         <td className="wrap-cell">
                           <Link
-                            href={e.kind === "lab" ? `/${locale}/labs` : e.kind === "review" ? `/${locale}/review` : `/${locale}/lesson/${e.lesson}`}
+                            href={
+                              e.kind === "lab"
+                                ? `/${locale}/labs`
+                                : e.kind === "review"
+                                  ? `/${locale}/review`
+                                  : e.kind === "checkpoint"
+                                    ? `/${locale}/tracks/${e.lesson.split("/")[0]}`
+                                    : `/${locale}/lesson/${e.lesson}`
+                            }
                             style={{ textDecoration: "none" }}
                           >
                             {e.kind === "review" ? t.shift.title : e.title}

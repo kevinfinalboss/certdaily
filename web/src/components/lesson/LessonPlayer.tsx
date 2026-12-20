@@ -3,16 +3,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ApiError, type AnswerResult, type Completion, type Exercise, type Lesson } from "@/lib/api";
+import { ApiError, type AnswerResult, type CheckpointResult, type Completion, type Exercise, type Lesson, type Recall } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { setSoundEnabled, sfx } from "@/lib/sound";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { Dictionary } from "@/i18n/dictionaries";
 import { RichText } from "@/components/RichText";
 import { Icon } from "@/components/icons";
-import { BugExercise, BuildExercise, ChoiceExercise, CommandExercise, FillExercise, type Selection, type Verdict } from "./exercises";
+import { BugExercise, BuildExercise, CardExercise, ChoiceExercise, CommandExercise, FillExercise, type Selection, type Verdict } from "./exercises";
 import { ManualDrawer } from "./ManualDrawer";
 import { LessonResult } from "./LessonResult";
+import { CheckpointResultView } from "./CheckpointResult";
 
 const BUDGET = 5;
 const EMPTY: Selection = { choice: null, built: [], text: "" };
@@ -41,8 +42,15 @@ function expected(ex: Exercise, r: AnswerResult, t: Dictionary) {
       return t.lesson.line((s.choice ?? 0) + 1);
     case "command":
       return `\`${s.command ?? ""}\``;
+    case "card":
+      return ex.back ?? "";
   }
 }
+
+const RECALLS: Recall[] = ["again", "hard", "good", "easy"];
+
+/** A round of a certification module's checkpoint. */
+export type CheckpointRef = { track: string; unit: string };
 
 /** The manual page for an exercise: its own, or else the lesson's first concept. */
 function manualFor(ex: Exercise, lesson: Lesson | null): string | undefined {
@@ -50,10 +58,20 @@ function manualFor(ex: Exercise, lesson: Lesson | null): string | undefined {
 }
 
 /**
- * Plays a lesson, or with shift a daily review shift. Both share the player;
- * only the API calls and a few labels differ.
+ * Plays a lesson, with shift a daily review shift, or with checkpoint the round
+ * that closes a module of a certification track. They share the player; only
+ * the API calls, a few labels and the rules differ: a checkpoint asks each
+ * exercise once, with no second tries and no error budget.
  */
-export function LessonPlayer({ lessonName, shift = false }: { lessonName?: string; shift?: boolean }) {
+export function LessonPlayer({
+  lessonName,
+  shift = false,
+  checkpoint,
+}: {
+  lessonName?: string;
+  shift?: boolean;
+  checkpoint?: CheckpointRef;
+}) {
   const { locale, t } = useI18n();
   const api = useApi();
   const reduceMotion = useReducedMotion();
@@ -76,16 +94,31 @@ export function LessonPlayer({ lessonName, shift = false }: { lessonName?: strin
   const [feedback, setFeedback] = useState<AnswerResult | null>(null);
   const [checking, setChecking] = useState(false);
   const [completion, setCompletion] = useState<Completion | null>(null);
+  const [checkpointResult, setCheckpointResult] = useState<CheckpointResult | null>(null);
+  const [flipped, setFlipped] = useState(false);
   const [sound, setSound] = useState(true);
 
   const started = useRef<string | null>(null);
+  const cpTrack = checkpoint?.track;
+  const cpUnit = checkpoint?.unit;
   const source = useMemo(
     () =>
-      shift
-        ? { start: api.startShift, answer: api.answerShift, complete: api.completeShift }
-        : { start: () => api.startAttempt(lessonName ?? ""), answer: api.answer, complete: api.complete },
-    [api, lessonName, shift],
+      cpTrack && cpUnit
+        ? {
+            start: () => api.startCheckpoint(cpTrack, cpUnit),
+            answer: api.answerCheckpoint,
+            complete: async (id: string) => {
+              setCheckpointResult(await api.completeCheckpoint(id));
+              return null;
+            },
+          }
+        : shift
+          ? { start: api.startShift, answer: api.answerShift, complete: api.completeShift }
+          : { start: () => api.startAttempt(lessonName ?? ""), answer: api.answer, complete: api.complete },
+    [api, lessonName, shift, cpTrack, cpUnit],
   );
+  const isCheckpoint = Boolean(cpTrack && cpUnit);
+  const trackHref = cpTrack ? `/${locale}/tracks/${cpTrack}` : `/${locale}/learn`;
 
   const start = useCallback(() => {
     setPhase("loading");
@@ -103,28 +136,34 @@ export function LessonPlayer({ lessonName, shift = false }: { lessonName?: strin
         setSelection(EMPTY);
         setFeedback(null);
         setCompletion(null);
+        setCheckpointResult(null);
+        setFlipped(false);
         setTurn((n) => n + 1);
         setPhase("playing");
       })
       .catch((e: unknown) => {
-        if (shift && e instanceof ApiError && e.status === 409) setError(t.shift.nothingDue);
+        const code = e instanceof ApiError ? e.body.code : undefined;
+        if (code === "lessons_pending") setError(t.checkpoint.errorPending);
+        else if (code === "module_locked") setError(isCheckpoint ? t.checkpoint.errorLocked : t.cert.locked);
+        else if (shift && e instanceof ApiError && e.status === 409) setError(t.shift.nothingDue);
         else setError(e instanceof ApiError && e.status === 404 ? t.lesson.errorNotFound : t.lesson.errorLoad);
         setPhase("error");
       });
-  }, [source, shift, t]);
+  }, [source, shift, isCheckpoint, t]);
 
   useEffect(() => {
-    const key = `${locale}:${shift ? "shift" : lessonName}`;
+    const key = `${locale}:${isCheckpoint ? `checkpoint:${cpTrack}/${cpUnit}` : shift ? "shift" : lessonName}`;
     if (started.current === key) return;
     started.current = key;
     start();
-  }, [locale, lessonName, shift, start]);
+  }, [locale, lessonName, shift, isCheckpoint, cpTrack, cpUnit, start]);
 
   const current = lesson && queue.length > 0 ? lesson.exercises[queue[0]] : null;
   const verdict: Verdict = feedback ? (feedback.correct ? "ok" : "bad") : null;
 
   const canCheck = useMemo(() => {
     if (!current || feedback || checking) return false;
+    if (current.type === "card") return false;
     if (current.type === "build") return selection.built.length > 0;
     if (current.type === "command") return selection.text.trim() !== "";
     return selection.choice !== null;
@@ -159,8 +198,10 @@ export function LessonPlayer({ lessonName, shift = false }: { lessonName?: strin
       } else {
         sfx.bad();
         setCombo(0);
-        setBudget((b) => b - 1);
-        setBudgetHit((n) => n + 1);
+        if (!isCheckpoint) {
+          setBudget((b) => b - 1);
+          setBudgetHit((n) => n + 1);
+        }
       }
     } catch {
       setError(t.lesson.errorConnection);
@@ -168,38 +209,83 @@ export function LessonPlayer({ lessonName, shift = false }: { lessonName?: strin
     } finally {
       setChecking(false);
     }
-  }, [source, attemptId, canCheck, current, queue, selection, t]);
+  }, [source, attemptId, canCheck, current, queue, selection, isCheckpoint, t]);
+
+  /**
+   * Moves on after an answer: a right one leaves the queue, a wrong one comes
+   * back at the end, except in a checkpoint, where each exercise is asked once.
+   */
+  const advance = useCallback(
+    async (correct: boolean, spendsBudget: boolean) => {
+      const [head, ...rest] = queue;
+      const remaining = correct || isCheckpoint ? rest : [...rest, head];
+      setFeedback(null);
+      setSelection(EMPTY);
+      setFlipped(false);
+
+      if (!correct && spendsBudget && !isCheckpoint && budget <= 0) {
+        setPhase("exhausted");
+        return;
+      }
+      if (remaining.length === 0) {
+        setPhase("finishing");
+        try {
+          const c = await source.complete(attemptId);
+          if (c) setCompletion(c);
+          setPhase("done");
+        } catch {
+          setError(t.lesson.errorSave);
+          setPhase("error");
+        }
+        return;
+      }
+      setQueue(remaining);
+      setTurn((n) => n + 1);
+    },
+    [source, attemptId, budget, queue, isCheckpoint, t],
+  );
 
   const next = useCallback(async () => {
     if (!feedback) return;
-    const [head, ...rest] = queue;
-    const remaining = feedback.correct ? rest : [...rest, head];
-    setFeedback(null);
-    setSelection(EMPTY);
+    await advance(feedback.correct, true);
+  }, [advance, feedback]);
 
-    if (!feedback.correct && budget <= 0) {
-      setPhase("exhausted");
-      return;
-    }
-    if (remaining.length === 0) {
-      setPhase("finishing");
+  /** Rates a flashcard. Forgetting it brings it back later in the lesson, at no cost. */
+  const rate = useCallback(
+    async (recall: Recall) => {
+      if (!current || current.type !== "card" || !flipped || checking) return;
+      setChecking(true);
       try {
-        setCompletion(await source.complete(attemptId));
-        setPhase("done");
+        const result = await source.answer(attemptId, current.id, { recall });
+        const idx = queue[0];
+        if (result.correct) {
+          sfx.ok();
+          setDone((d) => new Set(d).add(idx));
+        } else {
+          sfx.tap();
+        }
+        await advance(result.correct, false);
       } catch {
-        setError(t.lesson.errorSave);
+        setError(t.lesson.errorConnection);
         setPhase("error");
+      } finally {
+        setChecking(false);
       }
-      return;
-    }
-    setQueue(remaining);
-    setTurn((n) => n + 1);
-  }, [source, attemptId, budget, feedback, queue, t]);
+    },
+    [source, attemptId, advance, checking, current, flipped, queue, t],
+  );
+
+  const flip = useCallback(() => {
+    if (current?.type !== "card" || flipped) return;
+    sfx.tap();
+    setFlipped(true);
+  }, [current, flipped]);
 
   const skip = useCallback(() => {
     if (feedback || queue.length < 2) return;
     setQueue(([head, ...rest]) => [...rest, head]);
     setSelection(EMPTY);
+    setFlipped(false);
     setTurn((n) => n + 1);
   }, [feedback, queue.length]);
 
@@ -208,6 +294,16 @@ export function LessonPlayer({ lessonName, shift = false }: { lessonName?: strin
       if (manualOpen) return;
       const target = e.target as HTMLElement | null;
       if (target?.closest("button, a") && (e.key === "Enter" || e.key === " ")) return;
+      if (current?.type === "card" && !feedback) {
+        const n = Number.parseInt(e.key, 10);
+        if (!flipped && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          flip();
+        } else if (flipped && n >= 1 && n <= RECALLS.length) {
+          rate(RECALLS[n - 1]);
+        }
+        return;
+      }
       if (e.key === "Enter") {
         e.preventDefault();
         if (feedback) next();
@@ -221,7 +317,7 @@ export function LessonPlayer({ lessonName, shift = false }: { lessonName?: strin
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [check, choose, current, feedback, next, optionOrder, manualOpen]);
+  }, [check, choose, current, feedback, next, optionOrder, manualOpen, flip, flipped, rate]);
 
   const toggleSound = () => {
     setSoundEnabled(!sound);
@@ -234,7 +330,11 @@ export function LessonPlayer({ lessonName, shift = false }: { lessonName?: strin
 
   let body: React.ReactNode = null;
   if (phase === "loading" || phase === "finishing") {
-    body = <p className="loading">{phase === "loading" ? t.lesson.preparing : t.lesson.saving}</p>;
+    body = (
+      <p className="loading">
+        {phase === "loading" ? (isCheckpoint ? t.checkpoint.preparing : t.lesson.preparing) : t.lesson.saving}
+      </p>
+    );
   } else if (phase === "error" || phase === "exhausted") {
     const exhausted = phase === "exhausted";
     body = (
@@ -252,6 +352,8 @@ export function LessonPlayer({ lessonName, shift = false }: { lessonName?: strin
         </button>
       </section>
     );
+  } else if (phase === "done" && checkpointResult && lesson) {
+    body = <CheckpointResultView result={checkpointResult} module={lesson.title} trackHref={trackHref} onRetry={start} />;
   } else if (phase === "done" && completion && lesson) {
     body = (
       <LessonResult
@@ -319,6 +421,7 @@ export function LessonPlayer({ lessonName, shift = false }: { lessonName?: strin
             />
           )}
           {current.type === "bug" && <BugExercise exercise={current} selection={selection} verdict={verdict} onChoose={choose} />}
+          {current.type === "card" && <CardExercise exercise={current} flipped={flipped} onFlip={flip} />}
           {current.type === "command" && (
             <CommandExercise
               exercise={current}
@@ -338,7 +441,7 @@ export function LessonPlayer({ lessonName, shift = false }: { lessonName?: strin
   return (
     <div className="lesson">
       <header className="lesson-top">
-        <Link href={`/${locale}/learn`} className="icon-btn" aria-label={t.lesson.exit}>
+        <Link href={isCheckpoint ? trackHref : `/${locale}/learn`} className="icon-btn" aria-label={t.lesson.exit}>
           <Icon name="close" />
         </Link>
         <div
@@ -353,6 +456,9 @@ export function LessonPlayer({ lessonName, shift = false }: { lessonName?: strin
             <i key={i} className={phase === "done" || done.has(i) ? "done" : queue[0] === i && phase === "playing" ? "now" : ""} />
           ))}
         </div>
+        {isCheckpoint ? (
+          <span className="pill mono">checkpoint</span>
+        ) : (
         <span
           key={budgetHit}
           className={`pill ${budgetHit > 0 ? "hit" : ""}`}
@@ -365,6 +471,7 @@ export function LessonPlayer({ lessonName, shift = false }: { lessonName?: strin
             ))}
           </span>
         </span>
+        )}
         <button className="icon-btn" onClick={toggleSound} aria-label={sound ? t.lesson.soundOff : t.lesson.soundOn}>
           <Icon name={sound ? "soundOn" : "soundOff"} />
         </button>
@@ -376,7 +483,34 @@ export function LessonPlayer({ lessonName, shift = false }: { lessonName?: strin
         <ManualDrawer name={manualFor(current, lesson)!} onClose={() => setManualOpen(false)} />
       )}
 
-      {playing && !feedback && (
+      {playing && !feedback && current?.type === "card" && (
+        <footer className="lfoot">
+          <div className="lfoot-inner card-foot">
+            {flipped ? (
+              <div className="recall" role="group" aria-label={t.lesson.card.rate}>
+                {RECALLS.map((r, i) => (
+                  <button key={r} className={`btn ${r === "again" ? "ghost danger" : r === "easy" ? "" : "ghost"}`} onClick={() => rate(r)} disabled={checking}>
+                    <span>{t.lesson.card[r]}</span>
+                    <kbd>{i + 1}</kbd>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <>
+                <button className="btn ghost" onClick={skip} disabled={queue.length < 2}>
+                  {t.lesson.skip}
+                </button>
+                <button className="btn" onClick={flip}>
+                  <span>{t.lesson.card.show}</span>
+                  <kbd>⏎</kbd>
+                </button>
+              </>
+            )}
+          </div>
+        </footer>
+      )}
+
+      {playing && !feedback && current?.type !== "card" && (
         <footer className="lfoot">
           <div className="lfoot-inner">
             <button className="btn ghost" onClick={skip} disabled={queue.length < 2}>

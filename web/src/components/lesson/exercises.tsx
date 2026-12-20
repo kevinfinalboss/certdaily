@@ -198,3 +198,19 @@ export function CommandExercise({
     </Term>
   );
 }
+
+/** A flashcard: the prompt is the front; flipping shows the back, then the learner rates their recall. */
+export function CardExercise({ exercise, flipped, onFlip }: { exercise: Exercise; flipped: boolean; onFlip: () => void }) {
+  const { t } = useI18n();
+  return (
+    <button type="button" className={`flashcard ${flipped ? "flipped" : ""}`} onClick={onFlip} disabled={flipped} aria-live="polite">
+      {flipped ? (
+        <span className="back">
+          <RichText text={exercise.back ?? ""} />
+        </span>
+      ) : (
+        <span className="hint">{t.lesson.card.hint}</span>
+      )}
+    </button>
+  );
+}

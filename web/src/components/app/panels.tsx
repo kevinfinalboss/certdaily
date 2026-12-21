@@ -137,6 +137,8 @@ export function ActivityPanel({ activity }: { activity: Activity | null }) {
                       ? t.learn.shiftDone(e.xp)
                       : e.kind === "checkpoint"
                         ? t.learn.checkpointDone(e.title, e.xp)
+                        : e.kind === "exam"
+                          ? t.learn.examDone(e.title, e.xp)
                         : t.learn.lessonPassed(e.title, e.xp)}</span>
               </div>
             ))}

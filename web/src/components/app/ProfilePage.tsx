@@ -126,6 +126,8 @@ export function ProfilePage() {
                                   ? `/${locale}/review`
                                   : e.kind === "checkpoint"
                                     ? `/${locale}/tracks/${e.lesson.split("/")[0]}`
+                                    : e.kind === "exam"
+                                      ? `/${locale}/tracks/${e.lesson}`
                                     : `/${locale}/lesson/${e.lesson}`
                             }
                             style={{ textDecoration: "none" }}

@@ -170,3 +170,53 @@
   .match-row { grid-template-columns: 1fr; }
   .yesno-head, .yesno-row { grid-template-columns: 1fr 52px 52px; }
 }
+
+/* Practice exam (simulado): player and report. */
+.exam-bar { flex: 1; height: 8px; border-radius: 99px; background: var(--sunken); border: 1px solid var(--line); overflow: hidden; }
+.exam-bar i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+.exam-bar.ok i { background: var(--run); }
+.exam-bar.bad i { background: var(--fail); }
+.exam-hurry { color: var(--fail); border-color: var(--fail); }
+.exam-alert { padding: 10px 14px; border: 1px solid var(--pend); background: var(--pend-tint); border-radius: 10px; font-size: 15px; }
+.exam-sub { color: var(--muted); font-size: 15px; }
+.exam-prompt { font-family: var(--font-body); font-size: clamp(18px, 3vw, 21px); font-weight: 600; line-height: 1.45; letter-spacing: 0; text-wrap: pretty; white-space: pre-line; }
+.exam .manual-btn svg { fill: none; stroke: currentColor; stroke-width: 2; }
+.manual-btn.flag-on { color: var(--pend); border-color: var(--pend); background: var(--pend-tint); }
+.exam-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 8px; }
+.exam-grid button { position: relative; height: 44px; border: 1px dashed var(--line-strong); border-radius: 10px; background: transparent; font-family: var(--font-mono); font-size: 14px; color: var(--muted); }
+.exam-grid button:hover { border-color: var(--accent); }
+.exam-grid .answered { border-style: solid; border-color: var(--accent); background: var(--accent-tint); color: var(--ink); }
+.exam-grid .flagged::after { content: ""; position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 99px; background: var(--pend); }
+.exam-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); }
+.exam-legend i { width: 14px; height: 14px; border: 1px dashed var(--line-strong); border-radius: 4px; }
+.exam-legend i:not(:first-child) { margin-left: 10px; }
+.exam-legend .answered { border: 1px solid var(--accent); background: var(--accent-tint); }
+.exam-legend .flagged { width: 8px; height: 8px; border: 0; border-radius: 99px; background: var(--pend); }
+
+.exam-report { display: grid; gap: 34px; padding-block: 20px 60px; }
+.exam-report > * { min-width: 0; }
+.exam-report h2 { font-size: 21px; margin-bottom: 12px; }
+.exam-score { display: grid; gap: 10px; }
+.exam-score h1 { font-size: clamp(28px, 5vw, 38px); }
+.exam-score.ok { --c: var(--run); }
+.exam-score.bad { --c: var(--fail); }
+.exam-number { font-family: var(--font-mono); color: var(--muted); font-size: 20px; }
+.exam-number b { font-size: 48px; line-height: 1; color: var(--c); }
+.exam-scale { position: relative; height: 12px; border-radius: 99px; background: var(--sunken); }
+.exam-scale i { display: block; height: 100%; border-radius: 99px; background: var(--c); }
+.exam-scale span { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); }
+.exam-units { display: grid; gap: 14px; }
+.exam-units > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; }
+.exam-units .mono { font-size: 13.5px; color: var(--muted); }
+.exam-units .exam-bar { flex: 0 0 100%; }
+.exam-review-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.exam-review-head label { font-size: 14.5px; color: var(--muted); }
+.exam-review { display: grid; gap: 8px; }
+.exam-review details { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.exam-review summary { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: baseline; padding: 12px 14px; cursor: pointer; font-size: 15px; list-style: none; }
+.exam-review summary .mono { font-size: 13px; color: var(--muted); }
+.exam-review .ok summary .mono:last-child { color: var(--run); }
+.exam-review .bad summary .mono:last-child { color: var(--fail); }
+.exam-answer { display: grid; gap: 12px; padding: 4px 14px 16px; font-size: 15px; }
+.exam-answer > * { min-width: 0; }
+@media (max-width: 440px) { .exam .lfoot-inner .btn { padding-inline: 12px; } }

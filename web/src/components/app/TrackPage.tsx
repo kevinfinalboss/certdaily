@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/I18nProvider";
 import { useApi, useLoad } from "@/lib/useApi";
 import { chooseTrack, currentTrack, progressOf, useChosenTrack } from "@/lib/tracks";
+import { ExamPanel } from "./ExamPanel";
 import { ApiDown } from "./panels";
 import { TrackHeader, TrackPipeline } from "./TrackPipeline";
 
@@ -63,6 +64,7 @@ export function TrackPage({ name }: { name: string }) {
           </button>
         </div>
       </TrackHeader>
+      {track.certification && <ExamPanel track={track} />}
       <TrackPipeline track={track} activity={activity.data} />
     </div>
   );

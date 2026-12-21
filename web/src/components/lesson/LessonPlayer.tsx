@@ -7,30 +7,15 @@ import { ApiError, type AnswerResult, type CheckpointResult, type Completion, ty
 import { useApi } from "@/lib/useApi";
 import { setSoundEnabled, sfx } from "@/lib/sound";
 import { useI18n } from "@/i18n/I18nProvider";
-import type { Dictionary } from "@/i18n/dictionaries";
 import { RichText } from "@/components/RichText";
 import { Icon } from "@/components/icons";
-import {
-  BugExercise,
-  BuildExercise,
-  CardExercise,
-  ChoiceExercise,
-  CommandExercise,
-  FillExercise,
-  MatchExercise,
-  MultiExercise,
-  OrderExercise,
-  SelectExercise,
-  YesNoExercise,
-  type Selection,
-  type Verdict,
-} from "./exercises";
+import { CardExercise, type Selection, type Verdict } from "./exercises";
+import { EMPTY_SELECTION as EMPTY, ExerciseView, expectedAnswer, isComplete, toSubmission, toggleMulti as toggled } from "./ExerciseView";
 import { ManualDrawer } from "./ManualDrawer";
 import { LessonResult } from "./LessonResult";
 import { CheckpointResultView } from "./CheckpointResult";
 
 const BUDGET = 5;
-const EMPTY: Selection = { choice: null, built: [], text: "", pairs: [], yes: [] };
 
 type Phase = "loading" | "playing" | "finishing" | "done" | "exhausted" | "error";
 
@@ -41,34 +26,6 @@ function shuffled(n: number) {
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
-}
-
-function expected(ex: Exercise, r: AnswerResult, t: Dictionary) {
-  const s = r.solution;
-  switch (ex.type) {
-    case "choice":
-      return `\`${ex.options?.[s.choice ?? 0]}\``;
-    case "fill":
-      return `\`${[ex.before, ex.options?.[s.choice ?? 0], ex.after].filter(Boolean).join(" ")}\``;
-    case "build":
-      return `\`${s.tokens?.join(" ")}\``;
-    case "bug":
-      return t.lesson.line((s.choice ?? 0) + 1);
-    case "command":
-      return `\`${s.command ?? ""}\``;
-    case "card":
-      return ex.back ?? "";
-    case "select":
-      return [ex.before, `**${ex.options?.[s.choice ?? 0]}**`, ex.after].filter(Boolean).join(" ");
-    case "multi":
-      return (s.choices ?? []).map((i) => ex.options?.[i]).join(" · ");
-    case "order":
-      return (s.choices ?? []).map((i, pos) => `${pos + 1}. ${ex.items?.[i]}`).join("  ");
-    case "match":
-      return (s.pairs ?? []).map((o, i) => `${ex.items?.[i]} → ${ex.options?.[o]}`).join(" · ");
-    case "yesno":
-      return (s.yes ?? []).map((y, i) => `${ex.statements?.[i]}: ${y ? t.lesson.exam.yes : t.lesson.exam.no}`).join(" · ");
-  }
 }
 
 const RECALLS: Recall[] = ["again", "hard", "good", "easy"];
@@ -120,8 +77,6 @@ export function LessonPlayer({
   const [completion, setCompletion] = useState<Completion | null>(null);
   const [checkpointResult, setCheckpointResult] = useState<CheckpointResult | null>(null);
   const [flipped, setFlipped] = useState(false);
-  // The item a tapped option goes to in a match exercise.
-  const [matchRow, setMatchRow] = useState(0);
   const [sound, setSound] = useState(true);
 
   const started = useRef<string | null>(null);
@@ -191,15 +146,7 @@ export function LessonPlayer({
 
   const canCheck = useMemo(() => {
     if (!current || feedback || checking) return false;
-    if (current.type === "card") return false;
-    if (current.type === "build") return selection.built.length > 0;
-    if (current.type === "multi") return selection.built.length === (current.choose ?? 0);
-    if (current.type === "order") return selection.built.length === (current.items?.length ?? 0);
-    if (current.type === "match")
-      return (current.items ?? []).every((_, i) => selection.pairs[i] !== null && selection.pairs[i] !== undefined);
-    if (current.type === "yesno") return (current.statements ?? []).every((_, i) => typeof selection.yes[i] === "boolean");
-    if (current.type === "command") return selection.text.trim() !== "";
-    return selection.choice !== null;
+    return isComplete(current, selection);
   }, [current, feedback, checking, selection]);
 
   const choose = useCallback(
@@ -215,12 +162,7 @@ export function LessonPlayer({
     (i: number) => {
       if (feedback || !current) return;
       sfx.tap();
-      setSelection((s) => {
-        if (s.built.includes(i)) return { ...s, built: s.built.filter((x) => x !== i) };
-        // Picking one more than asked drops the oldest pick, like a radio group with N slots.
-        const built = [...s.built, i];
-        return { ...s, built: built.length > (current.choose ?? 0) ? built.slice(1) : built };
-      });
+      setSelection((s) => toggled(s, i, current.choose ?? 0));
     },
     [feedback, current],
   );
@@ -229,18 +171,7 @@ export function LessonPlayer({
     if (!canCheck || !current) return;
     setChecking(true);
     try {
-      const submission =
-        current.type === "build"
-          ? { tokens: selection.built.map((i) => current.tokens![i]) }
-          : current.type === "command"
-            ? { text: selection.text }
-            : current.type === "multi" || current.type === "order"
-              ? { choices: selection.built }
-              : current.type === "match"
-                ? { pairs: selection.pairs.map((p) => p ?? -1) }
-                : current.type === "yesno"
-                  ? { yes: selection.yes.map(Boolean) }
-                  : { choice: selection.choice! };
+      const submission = toSubmission(current, selection);
       const result = await source.answer(attemptId, current.id, submission);
       const idx = queue[0];
       setFeedback(result);
@@ -275,7 +206,6 @@ export function LessonPlayer({
       setFeedback(null);
       setSelection(EMPTY);
       setFlipped(false);
-      setMatchRow(0);
 
       if (!correct && spendsBudget && !isCheckpoint && budget <= 0) {
         setPhase("exhausted");
@@ -340,7 +270,6 @@ export function LessonPlayer({
     setQueue(([head, ...rest]) => [...rest, head]);
     setSelection(EMPTY);
     setFlipped(false);
-    setMatchRow(0);
     setTurn((n) => n + 1);
   }, [feedback, queue.length]);
 
@@ -447,126 +376,18 @@ export function LessonPlayer({
           <h2 className="prompt">
             <RichText text={current.prompt} />
           </h2>
-          {current.type === "choice" && (
-            <ChoiceExercise exercise={current} selection={selection} verdict={verdict} order={optionOrder[current.id]} onChoose={choose} />
-          )}
-          {current.type === "fill" && (
-            <FillExercise
+          {current.type === "card" ? (
+            <CardExercise exercise={current} flipped={flipped} onFlip={flip} />
+          ) : (
+            <ExerciseView
+              key={`${current.id}-${turn}`}
               exercise={current}
               selection={selection}
+              onChange={setSelection}
               verdict={verdict}
+              locked={!!feedback}
               order={optionOrder[current.id]}
-              onChoose={choose}
-              onClear={() => !feedback && setSelection(EMPTY)}
-            />
-          )}
-          {current.type === "build" && (
-            <BuildExercise
-              exercise={current}
-              selection={selection}
-              verdict={verdict}
-              order={tokenOrder[current.id] ?? []}
-              onAdd={(i) => {
-                if (feedback) return;
-                sfx.tap();
-                setSelection((s) => ({ ...s, built: [...s.built, i] }));
-              }}
-              onRemove={(pos) => {
-                if (feedback) return;
-                sfx.tap();
-                setSelection((s) => ({ ...s, built: s.built.filter((_, p) => p !== pos) }));
-              }}
-            />
-          )}
-          {current.type === "bug" && <BugExercise exercise={current} selection={selection} verdict={verdict} onChoose={choose} />}
-          {current.type === "card" && <CardExercise exercise={current} flipped={flipped} onFlip={flip} />}
-          {current.type === "multi" && (
-            <MultiExercise exercise={current} selection={selection} verdict={verdict} order={optionOrder[current.id]} onToggle={toggleMulti} />
-          )}
-          {current.type === "select" && (
-            <SelectExercise
-              exercise={current}
-              selection={selection}
-              verdict={verdict}
-              order={optionOrder[current.id]}
-              onChoose={choose}
-              onClear={() => !feedback && setSelection(EMPTY)}
-            />
-          )}
-          {current.type === "yesno" && (
-            <YesNoExercise
-              exercise={current}
-              selection={selection}
-              verdict={verdict}
-              onAnswer={(row, v) => {
-                if (feedback) return;
-                sfx.tap();
-                setSelection((s) => {
-                  const yes = [...s.yes];
-                  yes[row] = v;
-                  return { ...s, yes };
-                });
-              }}
-            />
-          )}
-          {current.type === "match" && (
-            <MatchExercise
-              exercise={current}
-              selection={selection}
-              verdict={verdict}
-              order={optionOrder[current.id]}
-              active={matchRow}
-              onActivate={(row) => !feedback && setMatchRow(row)}
-              onPlace={(row, option) => {
-                if (feedback) return;
-                sfx.tap();
-                const items = current.items?.length ?? 0;
-                setSelection((s) => {
-                  const pairs = [...s.pairs];
-                  pairs[row] = option;
-                  // Move on to the next item still without an option.
-                  const nextEmpty = Array.from({ length: items }, (_, k) => (row + 1 + k) % items).find(
-                    (k) => pairs[k] === null || pairs[k] === undefined,
-                  );
-                  if (nextEmpty !== undefined) setMatchRow(nextEmpty);
-                  return { ...s, pairs };
-                });
-              }}
-              onClear={(row) => {
-                if (feedback) return;
-                setSelection((s) => {
-                  const pairs = [...s.pairs];
-                  pairs[row] = null;
-                  return { ...s, pairs };
-                });
-                setMatchRow(row);
-              }}
-            />
-          )}
-          {current.type === "order" && (
-            <OrderExercise
-              exercise={current}
-              selection={selection}
-              verdict={verdict}
-              order={optionOrder[current.id]}
-              onAdd={(i) => {
-                if (feedback) return;
-                sfx.tap();
-                setSelection((s) => (s.built.includes(i) ? s : { ...s, built: [...s.built, i] }));
-              }}
-              onRemove={(pos) => {
-                if (feedback) return;
-                sfx.tap();
-                setSelection((s) => ({ ...s, built: s.built.filter((_, p) => p !== pos) }));
-              }}
-            />
-          )}
-          {current.type === "command" && (
-            <CommandExercise
-              exercise={current}
-              selection={selection}
-              verdict={verdict}
-              onType={(text) => !feedback && setSelection((s) => ({ ...s, text }))}
+              tokenOrder={tokenOrder[current.id]}
             />
           )}
         </motion.main>
@@ -686,7 +507,7 @@ export function LessonPlayer({
                 <p className="sheet-body">
                   {!feedback.correct && (
                     <span className="answer">
-                      {t.lesson.correctAnswer} <RichText text={expected(current, feedback, t)} />
+                      {t.lesson.correctAnswer} <RichText text={expectedAnswer(current, feedback.solution, t)} />
                     </span>
                   )}
                   <RichText text={feedback.solution.explanation} />

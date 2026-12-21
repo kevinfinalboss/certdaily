@@ -101,7 +101,7 @@ export type Me = {
 
 export type Activity = {
   days: { date: string; xp: number }[];
-  recent: { kind: "lesson" | "lab" | "review" | "checkpoint"; lesson: string; title: string; xp: number; completedAt: string }[];
+  recent: { kind: "lesson" | "lab" | "review" | "checkpoint" | "exam"; lesson: string; title: string; xp: number; completedAt: string }[];
 };
 
 /** Today's review queue: due exercises, how many the next shift asks and when more come due. */
@@ -162,6 +162,42 @@ export type CheckpointResult = {
   streakExtended: boolean;
   me: Me;
 };
+
+/** The practice exam of a certification track and the learner's past ones. */
+export type ExamInfo = {
+  questions: number;
+  /** How many questions exams draw from. */
+  pool: number;
+  minutes: number;
+  passScore: number;
+  maxScore: number;
+  open?: { id: string; secondsLeft: number };
+  history: { id: string; score: number; passed: boolean; completedAt: string }[];
+};
+
+export type ExamQuestion = {
+  unit: string;
+  exercise: Exercise;
+  submission?: Submission;
+  flagged: boolean;
+  /** Set once the exam is over. */
+  points: number;
+  maxPoints?: number;
+  solution?: Solution;
+};
+
+export type ExamResult = {
+  score: number;
+  passed: boolean;
+  passScore: number;
+  maxScore: number;
+  xpAwarded: number;
+  durationSeconds: number;
+  units: { id: string; title: string; points: number; maxPoints: number }[];
+};
+
+/** A practice exam. result is set once it is over, and then questions carry their solutions. */
+export type Exam = { id: string; track: string; title: string; secondsLeft: number; questions: ExamQuestion[]; result?: ExamResult };
 
 export type LabSummary = { name: string; title: string; summary?: string; track?: string; minutes: number; xp: number; passed: boolean };
 
@@ -296,6 +332,15 @@ export function apiFor(locale: string) {
         body: JSON.stringify({ exerciseId, ...submission }),
       }),
     completeCheckpoint: (id: string) => call<CheckpointResult>(`/checkpoints/${id}/complete`, locale, { method: "POST" }),
+    exams: (track: string) => call<ExamInfo>(`/tracks/${encodeURIComponent(track)}/exams`, locale),
+    startExam: (track: string) => call<{ id: string }>(`/tracks/${encodeURIComponent(track)}/exams`, locale, { method: "POST" }),
+    exam: (id: string) => call<Exam>(`/exams/${encodeURIComponent(id)}`, locale),
+    answerExam: (id: string, exerciseId: string, submission: Submission | null, flagged: boolean) =>
+      call<void>(`/exams/${encodeURIComponent(id)}/answers`, locale, {
+        method: "PUT",
+        body: JSON.stringify({ exerciseId, submission, flagged }),
+      }),
+    completeExam: (id: string) => call<Exam>(`/exams/${encodeURIComponent(id)}/complete`, locale, { method: "POST" }),
     labs: () => call<{ labs: LabSummary[]; active: LabSession | null }>("/labs", locale),
     startLab: (lab: string) => call<LabSession>(`/labs/${encodeURIComponent(lab)}/sessions`, locale, { method: "POST" }),
     labSession: (id: string) => call<LabSession>(`/lab-sessions/${encodeURIComponent(id)}`, locale),

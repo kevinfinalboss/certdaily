@@ -324,3 +324,15 @@ a.job:hover, button.job:hover { background: color-mix(in srgb, var(--sunken) 60%
 .cert-row span:last-child { color: var(--muted); font-size: 13px; }
 .cert-row.earned { border-color: var(--run); }
 .cert-row.earned span:last-child { color: var(--run); }
+
+/* Practice exam entry on a certification track. */
+.exam-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin: 0 0 22px; padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.exam-about { flex: 1 1 320px; display: grid; gap: 4px; font-size: 14.5px; color: var(--muted); }
+.exam-about h2 { font-size: 20px; color: var(--ink); }
+.exam-about .mono { font-size: 13.5px; color: var(--ink); }
+.exam-history { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.exam-history a { display: flex; align-items: baseline; gap: 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; font-size: 13px; color: var(--muted); }
+.exam-history a:hover { border-color: var(--accent); }
+.exam-history b { font-family: var(--font-mono); font-size: 14px; }
+.exam-history .ok b { color: var(--run); }
+.exam-history .bad b { color: var(--fail); }

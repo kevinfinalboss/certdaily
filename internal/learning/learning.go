@@ -232,7 +232,8 @@ const (
 	CheckpointXP = 50
 )
 
-// Practice exams (simulados) of certification tracks, in the format of a
+// Practice exams (simulados) of certification tracks. A track can set its own
+// questions, minutes and passing score; these defaults are the format of a
 // Microsoft fundamentals exam.
 const (
 	// ExamQuestions is how many exercises a practice exam asks, split among

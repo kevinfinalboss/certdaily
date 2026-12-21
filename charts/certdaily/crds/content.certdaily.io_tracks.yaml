@@ -66,6 +66,63 @@ spec:
                     maxLength: 40
                     minLength: 1
                     type: string
+                  exam:
+                    description: |-
+                      exam is the format of the real exam, which the practice exam copies.
+                      Defaults to the format of a Microsoft fundamentals exam.
+                    properties:
+                      allOrNothing:
+                        description: |-
+                          allOrNothing makes every question worth one point, with no partial points
+                          for multi-part answers.
+                        type: boolean
+                      exerciseTypes:
+                        description: |-
+                          exerciseTypes the exam draws, such as choice and multi for an AWS exam.
+                          Defaults to every type but card.
+                        items:
+                          description: ExerciseType selects how an exercise is rendered
+                            and graded.
+                          enum:
+                          - choice
+                          - fill
+                          - build
+                          - bug
+                          - command
+                          - card
+                          - multi
+                          - yesno
+                          - match
+                          - order
+                          - select
+                          type: string
+                        maxItems: 12
+                        type: array
+                        x-kubernetes-list-type: set
+                      minutes:
+                        description: minutes to answer them.
+                        format: int32
+                        maximum: 480
+                        minimum: 1
+                        type: integer
+                      passScore:
+                        description: passScore is the lowest score that passes, out
+                          of 1000.
+                        format: int32
+                        maximum: 1000
+                        minimum: 1
+                        type: integer
+                      questions:
+                        description: questions the exam asks.
+                        format: int32
+                        maximum: 200
+                        minimum: 1
+                        type: integer
+                    required:
+                    - minutes
+                    - passScore
+                    - questions
+                    type: object
                   guideURL:
                     description: guideURL links to the official exam guide the modules
                       follow.

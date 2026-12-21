@@ -90,6 +90,44 @@ type Certification struct {
 	// +kubebuilder:validation:MaxLength=80
 	// +optional
 	GuideVersion string `json:"guideVersion,omitempty"`
+
+	// exam is the format of the real exam, which the practice exam copies.
+	// Defaults to the format of a Microsoft fundamentals exam.
+	// +optional
+	Exam *ExamFormat `json:"exam,omitempty"`
+}
+
+// ExamFormat is the size, duration, passing score and scoring of an exam.
+type ExamFormat struct {
+	// questions the exam asks.
+	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:validation:Maximum=200
+	// +required
+	Questions int32 `json:"questions"`
+
+	// minutes to answer them.
+	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:validation:Maximum=480
+	// +required
+	Minutes int32 `json:"minutes"`
+
+	// passScore is the lowest score that passes, out of 1000.
+	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:validation:Maximum=1000
+	// +required
+	PassScore int32 `json:"passScore"`
+
+	// exerciseTypes the exam draws, such as choice and multi for an AWS exam.
+	// Defaults to every type but card.
+	// +kubebuilder:validation:MaxItems=12
+	// +listType=set
+	// +optional
+	ExerciseTypes []ExerciseType `json:"exerciseTypes,omitempty"`
+
+	// allOrNothing makes every question worth one point, with no partial points
+	// for multi-part answers.
+	// +optional
+	AllOrNothing bool `json:"allOrNothing,omitempty"`
 }
 
 // TrackSpec defines the desired state of Track.

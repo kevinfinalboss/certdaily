@@ -268,10 +268,12 @@ type PoolItem struct {
 // that a checkpoint can ask: every exercise graded by the server, which leaves
 // out flashcards. Question banks are left out too: they are for practice exams.
 func CheckpointPool(lessonNames []string, lessons map[string]*contentv1alpha1.Lesson) []PoolItem {
-	return pool(lessonNames, lessons, false)
+	return pool(lessonNames, lessons, false, nil)
 }
 
-func pool(lessonNames []string, lessons map[string]*contentv1alpha1.Lesson, banks bool) []PoolItem {
+// pool lists the graded exercises of the lessons, of the given types when there
+// are any, with those of question banks when banks is set.
+func pool(lessonNames []string, lessons map[string]*contentv1alpha1.Lesson, banks bool, types []contentv1alpha1.ExerciseType) []PoolItem {
 	var out []PoolItem
 	for _, name := range lessonNames {
 		l, ok := lessons[name]
@@ -279,7 +281,7 @@ func pool(lessonNames []string, lessons map[string]*contentv1alpha1.Lesson, bank
 			continue
 		}
 		for _, e := range l.Spec.Exercises {
-			if e.Type != contentv1alpha1.ExerciseCard {
+			if e.Type != contentv1alpha1.ExerciseCard && (len(types) == 0 || slices.Contains(types, e.Type)) {
 				out = append(out, PoolItem{Lesson: name, ExerciseID: e.ID})
 			}
 		}
@@ -404,8 +406,41 @@ func (c *Catalog) Module(ctx context.Context, track, unit, locale string, p Prog
 // unit, in the track's order, its weight and every graded exercise of its
 // lessons and question banks.
 type ExamPool struct {
-	Track Track
-	Units []ExamUnit
+	Track  Track
+	Format ExamFormat
+	Units  []ExamUnit
+}
+
+// ExamFormat is the size, duration, passing score and scoring of a practice exam.
+type ExamFormat struct {
+	Questions int
+	Minutes   int
+	PassScore int
+	// Types the exam draws; empty for every type but card.
+	Types []contentv1alpha1.ExerciseType
+	// AllOrNothing gives no partial points.
+	AllOrNothing bool
+}
+
+func examFormat(t *contentv1alpha1.Track) ExamFormat {
+	if c := t.Spec.Certification; c != nil && c.Exam != nil {
+		return ExamFormat{
+			Questions: int(c.Exam.Questions), Minutes: int(c.Exam.Minutes), PassScore: int(c.Exam.PassScore),
+			Types: c.Exam.ExerciseTypes, AllOrNothing: c.Exam.AllOrNothing,
+		}
+	}
+	return ExamFormat{Questions: learning.ExamQuestions, Minutes: learning.ExamMinutes, PassScore: learning.ExamPassScore}
+}
+
+// ExamFormat returns the practice exam format of a track. A track that no
+// longer exists gets the default, so its exams can still be graded.
+func (c *Catalog) ExamFormat(ctx context.Context, track string) (ExamFormat, error) {
+	var t contentv1alpha1.Track
+	err := c.reader.Get(ctx, client.ObjectKey{Namespace: c.namespace, Name: track}, &t)
+	if client.IgnoreNotFound(err) != nil {
+		return ExamFormat{}, err
+	}
+	return examFormat(&t), nil
 }
 
 type ExamUnit struct {
@@ -443,9 +478,9 @@ func (c *Catalog) ExamPool(ctx context.Context, track, locale string, p Progress
 	for _, su := range raw.Status.Syllabus {
 		syllabus[su.ID] = su.Lessons
 	}
-	out := ExamPool{Track: tracks[i]}
+	out := ExamPool{Track: tracks[i], Format: examFormat(&raw)}
 	for _, u := range raw.Spec.Units {
-		out.Units = append(out.Units, ExamUnit{ID: u.ID, Weight: int(u.Weight), Items: pool(syllabus[u.ID], lessons, true)})
+		out.Units = append(out.Units, ExamUnit{ID: u.ID, Weight: int(u.Weight), Items: pool(syllabus[u.ID], lessons, true, out.Format.Types)})
 	}
 	return out, nil
 }

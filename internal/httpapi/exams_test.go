@@ -170,3 +170,43 @@ func TestPracticeExamRunsOutOfTime(t *testing.T) {
 		t.Fatal("a finished exam was resumed")
 	}
 }
+
+func TestPracticeExamFormat(t *testing.T) {
+	objs := withBank(4)
+	objs[0].(*contentv1alpha1.Track).Spec.Certification.Exam = &contentv1alpha1.ExamFormat{
+		Questions: 3, Minutes: 90, PassScore: 720, AllOrNothing: true,
+		ExerciseTypes: []contentv1alpha1.ExerciseType{contentv1alpha1.ExerciseMulti},
+	}
+	bank := objs[len(objs)-1].(*contentv1alpha1.Lesson)
+	for i := range bank.Spec.Exercises {
+		e := &bank.Spec.Exercises[i]
+		e.Type, e.Answer, e.Answers = contentv1alpha1.ExerciseMulti, nil, []int32{0, 1}
+		e.Options = append(e.Options, pt("outra"))
+	}
+	h := newEnv(t, objs...).as("ana")
+
+	// Only the bank has multi exercises.
+	if l := listExams(t, h); l.Questions != 3 || l.Pool != 4 || l.Minutes != 90 || l.PassScore != 720 {
+		t.Fatalf("exam format = %+v", l)
+	}
+	id := startExam(t, h, http.StatusCreated)
+	ex := getExam(t, h, id)
+	if len(ex.Questions) != 3 || ex.SecondsLeft < 89*60 {
+		t.Fatalf("open exam = %+v", ex)
+	}
+	// Two right and one half right: 667 without partial points, so it fails.
+	for i, q := range ex.Questions {
+		picks := []int{0, 1}
+		if i == 2 {
+			picks = []int{0, 2}
+		}
+		expect(t, putAnswer(t, h, id, q.Exercise.ID, map[string]any{"choices": picks}, false), http.StatusNoContent)
+	}
+	r := call(t, h, http.MethodPost, "/api/v1/exams/"+id+"/complete", nil)
+	expect(t, r, http.StatusOK)
+	var done examResponse
+	r.decode(t, &done)
+	if res := done.Result; res == nil || res.Score != 667 || res.Passed || res.PassScore != 720 {
+		t.Fatalf("result = %+v", res)
+	}
+}

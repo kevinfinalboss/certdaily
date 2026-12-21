@@ -14,7 +14,7 @@ import (
 	"github.com/doublekt-corporate/certdaily/internal/store"
 )
 
-// A practice exam (simulado) is a timed round of learning.ExamQuestions from
+// A practice exam (simulado) is a timed round of questions from
 // every module of a certification track, as the real exam: answers can change
 // until the end, and nothing is graded or revealed before it. The server keeps
 // the time. An exam left open is graded with what it has the first time it is
@@ -60,8 +60,8 @@ func (s *Server) exams(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := examsResponse{
-		Questions: min(learning.ExamQuestions, pool.Size()), Pool: pool.Size(), Minutes: learning.ExamMinutes,
-		PassScore: learning.ExamPassScore, MaxScore: learning.ExamMaxScore, History: []examSummary{},
+		Questions: min(pool.Format.Questions, pool.Size()), Pool: pool.Size(), Minutes: pool.Format.Minutes,
+		PassScore: pool.Format.PassScore, MaxScore: learning.ExamMaxScore, History: []examSummary{},
 	}
 	for _, e := range list {
 		if e.CompletedAt == nil {
@@ -112,13 +112,13 @@ func (s *Server) startExam(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	drawn := pool.Draw(learning.ExamQuestions, func(it catalog.PoolItem) int { return asked[store.ShiftItem(it)] })
+	drawn := pool.Draw(pool.Format.Questions, func(it catalog.PoolItem) int { return asked[store.ShiftItem(it)] })
 	items := make([]store.ExamItem, len(drawn))
 	for i, q := range drawn {
 		items[i] = store.ExamItem{Unit: q.Unit, ShiftItem: store.ShiftItem(q.PoolItem)}
 	}
 	now := s.Now()
-	id, created, err := s.Store.CreateExam(ctx, userID(ctx), track, now, now.Add(learning.ExamMinutes*time.Minute), items)
+	id, created, err := s.Store.CreateExam(ctx, userID(ctx), track, now, now.Add(time.Duration(pool.Format.Minutes)*time.Minute), items)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -144,7 +144,7 @@ func (s *Server) closeOverdueExam(ctx context.Context, track string) (string, er
 		if !s.overdue(e) {
 			return e.ID, nil
 		}
-		if err := s.gradeExam(ctx, e.ID); err != nil && !errors.Is(err, store.ErrAlreadyCompleted) {
+		if err := s.gradeExam(ctx, e); err != nil && !errors.Is(err, store.ErrAlreadyCompleted) {
 			return "", err
 		}
 	}
@@ -160,8 +160,12 @@ func (s *Server) secondsLeft(e store.Exam) int {
 }
 
 // gradeExam scores the saved answers of an exam and closes it.
-func (s *Server) gradeExam(ctx context.Context, id string) error {
-	return s.Store.CompleteExam(ctx, id, userID(ctx), learning.ExamXP, s.day(), s.Now(), learning.ExamGrace,
+func (s *Server) gradeExam(ctx context.Context, e store.Exam) error {
+	format, err := s.Catalog.ExamFormat(ctx, e.Track)
+	if err != nil {
+		return err
+	}
+	return s.Store.CompleteExam(ctx, e.ID, userID(ctx), learning.ExamXP, s.day(), s.Now(), learning.ExamGrace,
 		func(items []store.ExamItem) (store.ExamGrade, error) {
 			var g store.ExamGrade
 			points, maxPoints := 0, 0
@@ -179,6 +183,9 @@ func (s *Server) gradeExam(ctx context.Context, id string) error {
 							return g, err
 						}
 						p.Points, p.Max, _ = catalog.Score(ex, sub, "")
+						if format.AllOrNothing {
+							p.Points, p.Max = p.Points/p.Max, 1
+						}
 					}
 				}
 				points += p.Points
@@ -186,7 +193,7 @@ func (s *Server) gradeExam(ctx context.Context, id string) error {
 				g.Points = append(g.Points, p)
 			}
 			g.Score = learning.ExamScore(points, maxPoints)
-			g.Passed = g.Score >= learning.ExamPassScore
+			g.Passed = g.Score >= format.PassScore
 			return g, nil
 		})
 }
@@ -244,7 +251,7 @@ func (s *Server) getExam(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("exam")
 	e, err := s.Store.Exam(ctx, id, userID(ctx))
 	if err == nil && e.CompletedAt == nil && s.overdue(e) {
-		if err = s.gradeExam(ctx, e.ID); err == nil || errors.Is(err, store.ErrAlreadyCompleted) {
+		if err = s.gradeExam(ctx, e); err == nil || errors.Is(err, store.ErrAlreadyCompleted) {
 			e, err = s.Store.Exam(ctx, id, userID(ctx))
 		}
 	}
@@ -299,10 +306,15 @@ func (s *Server) writeExam(w http.ResponseWriter, r *http.Request, e store.Exam)
 		out.Questions = append(out.Questions, q)
 	}
 	if done {
+		format, err := s.Catalog.ExamFormat(ctx, e.Track)
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
 		order := s.Catalog.UnitOrder(ctx, e.Track)
 		slices.SortStableFunc(units, func(a, b examUnitResult) int { return order[a.ID] - order[b.ID] })
 		out.Result = &examResult{
-			Score: e.Score, Passed: e.Passed, PassScore: learning.ExamPassScore, MaxScore: learning.ExamMaxScore,
+			Score: e.Score, Passed: e.Passed, PassScore: format.PassScore, MaxScore: learning.ExamMaxScore,
 			XPAwarded: e.XP, DurationSeconds: int(e.CompletedAt.Sub(e.StartedAt).Seconds()), Units: units,
 		}
 	} else {
@@ -352,11 +364,12 @@ func (s *Server) answerExam(w http.ResponseWriter, r *http.Request) {
 func (s *Server) completeExam(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := r.PathValue("exam")
-	if err := s.gradeExam(ctx, id); err != nil && !errors.Is(err, store.ErrAlreadyCompleted) {
-		s.fail(w, r, err)
-		return
-	}
 	e, err := s.Store.Exam(ctx, id, userID(ctx))
+	if err == nil && e.CompletedAt == nil {
+		if err = s.gradeExam(ctx, e); err == nil || errors.Is(err, store.ErrAlreadyCompleted) {
+			e, err = s.Store.Exam(ctx, id, userID(ctx))
+		}
+	}
 	if err != nil {
 		s.fail(w, r, err)
 		return

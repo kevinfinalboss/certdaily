@@ -1,6 +1,7 @@
 package learning
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -164,5 +165,32 @@ func TestRecallInterval(t *testing.T) {
 	}
 	if Recall("").Valid() || !RecallAgain.Valid() || RecallAgain.Remembered() || !RecallHard.Remembered() {
 		t.Fatal("Valid or Remembered is wrong")
+	}
+}
+
+func TestSplitQuestions(t *testing.T) {
+	for _, tc := range []struct {
+		n              int
+		weights, sizes []int
+		want           []int
+	}{
+		{10, []int{50, 50}, []int{99, 99}, []int{5, 5}},
+		{10, []int{50, 50}, []int{2, 99}, []int{2, 8}},
+		{10, []int{50, 50}, []int{2, 3}, []int{2, 3}},
+		{4, []int{75, 25}, []int{9, 9}, []int{3, 1}},
+		{5, []int{0, 100}, []int{9, 3}, []int{2, 3}},
+	} {
+		if got := SplitQuestions(tc.n, tc.weights, tc.sizes); !slices.Equal(got, tc.want) {
+			t.Errorf("SplitQuestions(%d, %v, %v) = %v, want %v", tc.n, tc.weights, tc.sizes, got, tc.want)
+		}
+	}
+}
+
+func TestExamScore(t *testing.T) {
+	if got := ExamScore(7, 10); got != ExamPassScore {
+		t.Errorf("7 of 10 = %d", got)
+	}
+	if got := ExamScore(0, 0); got != 0 {
+		t.Errorf("no points = %d", got)
 	}
 }

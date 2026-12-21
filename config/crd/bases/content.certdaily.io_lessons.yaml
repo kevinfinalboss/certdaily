@@ -58,6 +58,12 @@ spec:
           spec:
             description: spec defines the desired state of Lesson
             properties:
+              bank:
+                description: |-
+                  bank marks a question bank of a certification track: the lesson is not
+                  listed in the track or needed to finish a module, and its exercises are
+                  asked only in practice exams (simulados), next to those of the lessons.
+                type: boolean
               concepts:
                 description: |-
                   concepts the lesson practices, by Concept name. They are linked from the

@@ -182,7 +182,7 @@ func (c *Catalog) Concept(ctx context.Context, name, locale string, p Progress) 
 	})
 	for i := range lessons.Items {
 		l := &lessons.Items[i]
-		if !slices.Contains(l.Spec.Concepts, x.Name) || !apimeta.IsStatusConditionTrue(l.Status.Conditions, conditionReady) {
+		if l.Spec.Bank || !slices.Contains(l.Spec.Concepts, x.Name) || !apimeta.IsStatusConditionTrue(l.Status.Conditions, conditionReady) {
 			continue
 		}
 		out.Lessons = append(out.Lessons, LessonSummary{

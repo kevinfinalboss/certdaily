@@ -191,7 +191,7 @@ func toTrack(t *contentv1alpha1.Track, locale string, lessons map[string]*conten
 		}
 		for _, name := range syllabus[u.ID] {
 			l, ok := lessons[name]
-			if !ok {
+			if !ok || l.Spec.Bank {
 				continue
 			}
 			unit.Lessons = append(unit.Lessons, LessonSummary{
@@ -266,12 +266,16 @@ type PoolItem struct {
 
 // CheckpointPool lists, in syllabus order, the exercises of a unit's lessons
 // that a checkpoint can ask: every exercise graded by the server, which leaves
-// out flashcards.
+// out flashcards. Question banks are left out too: they are for practice exams.
 func CheckpointPool(lessonNames []string, lessons map[string]*contentv1alpha1.Lesson) []PoolItem {
+	return pool(lessonNames, lessons, false)
+}
+
+func pool(lessonNames []string, lessons map[string]*contentv1alpha1.Lesson, banks bool) []PoolItem {
 	var out []PoolItem
 	for _, name := range lessonNames {
 		l, ok := lessons[name]
-		if !ok {
+		if !ok || (l.Spec.Bank && !banks) {
 			continue
 		}
 		for _, e := range l.Spec.Exercises {
@@ -396,6 +400,56 @@ func (c *Catalog) Module(ctx context.Context, track, unit, locale string, p Prog
 	return Module{}, ErrNotFound
 }
 
+// ExamPool is what a practice exam of a certification track can ask: for each
+// unit, in the track's order, its weight and every graded exercise of its
+// lessons and question banks.
+type ExamPool struct {
+	Track Track
+	Units []ExamUnit
+}
+
+type ExamUnit struct {
+	ID     string
+	Weight int
+	Items  []PoolItem
+}
+
+// ExamPool returns the exercises a practice exam of track can ask. It returns
+// ErrNotFound when the track is not a certification.
+func (c *Catalog) ExamPool(ctx context.Context, track, locale string, p Progress) (ExamPool, error) {
+	tracks, err := c.Tracks(ctx, locale, p)
+	if err != nil {
+		return ExamPool{}, err
+	}
+	i := slices.IndexFunc(tracks, func(t Track) bool { return t.Name == track && t.Certification != nil })
+	if i < 0 {
+		return ExamPool{}, ErrNotFound
+	}
+	var raw contentv1alpha1.Track
+	if err := c.reader.Get(ctx, client.ObjectKey{Namespace: c.namespace, Name: track}, &raw); err != nil {
+		return ExamPool{}, err
+	}
+	var all contentv1alpha1.LessonList
+	if err := c.reader.List(ctx, &all, client.InNamespace(c.namespace)); err != nil {
+		return ExamPool{}, err
+	}
+	lessons := map[string]*contentv1alpha1.Lesson{}
+	for k := range all.Items {
+		if l := &all.Items[k]; apimeta.IsStatusConditionTrue(l.Status.Conditions, conditionReady) {
+			lessons[l.Name] = l
+		}
+	}
+	syllabus := map[string][]string{}
+	for _, su := range raw.Status.Syllabus {
+		syllabus[su.ID] = su.Lessons
+	}
+	out := ExamPool{Track: tracks[i]}
+	for _, u := range raw.Spec.Units {
+		out.Units = append(out.Units, ExamUnit{ID: u.ID, Weight: int(u.Weight), Items: pool(syllabus[u.ID], lessons, true)})
+	}
+	return out, nil
+}
+
 // LessonModule returns the module a lesson belongs to when its track is a
 // certification. ok is false for lessons of other tracks.
 func (c *Catalog) LessonModule(ctx context.Context, l *contentv1alpha1.Lesson, locale string, p Progress) (Unit, bool, error) {
@@ -404,6 +458,28 @@ func (c *Catalog) LessonModule(ctx context.Context, l *contentv1alpha1.Lesson, l
 		return Unit{}, false, nil
 	}
 	return m.Unit, err == nil, err
+}
+
+// TrackTitle returns the title of a track in locale, or its name when it no longer exists.
+func (c *Catalog) TrackTitle(ctx context.Context, track, locale string) string {
+	var t contentv1alpha1.Track
+	if err := c.reader.Get(ctx, client.ObjectKey{Namespace: c.namespace, Name: track}, &t); err != nil {
+		return track
+	}
+	return t.Spec.Title.In(locale)
+}
+
+// UnitOrder returns the position of each unit of a track, by id.
+func (c *Catalog) UnitOrder(ctx context.Context, track string) map[string]int {
+	var t contentv1alpha1.Track
+	if err := c.reader.Get(ctx, client.ObjectKey{Namespace: c.namespace, Name: track}, &t); err != nil {
+		return nil
+	}
+	order := make(map[string]int, len(t.Spec.Units))
+	for i, u := range t.Spec.Units {
+		order[u.ID] = i
+	}
+	return order
 }
 
 // UnitTitle returns the title of a unit in locale, or its id when the track or

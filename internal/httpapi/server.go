@@ -76,6 +76,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/tracks/{track}/units/{unit}/checkpoints", s.withUser(s.startCheckpoint))
 	mux.HandleFunc("POST /api/v1/checkpoints/{checkpoint}/answers", s.withUser(s.answerCheckpoint))
 	mux.HandleFunc("POST /api/v1/checkpoints/{checkpoint}/complete", s.withUser(s.completeCheckpoint))
+	mux.HandleFunc("GET /api/v1/tracks/{track}/exams", s.withUser(s.exams))
+	mux.HandleFunc("POST /api/v1/tracks/{track}/exams", s.withUser(s.startExam))
+	mux.HandleFunc("GET /api/v1/exams/{exam}", s.withUser(s.getExam))
+	mux.HandleFunc("PUT /api/v1/exams/{exam}/answers", s.withUser(s.answerExam))
+	mux.HandleFunc("POST /api/v1/exams/{exam}/complete", s.withUser(s.completeExam))
 	mux.HandleFunc("GET /api/v1/shift", s.withUser(s.shift))
 	mux.HandleFunc("POST /api/v1/shifts", s.withUser(s.startShift))
 	mux.HandleFunc("POST /api/v1/shifts/{shift}/answers", s.withUser(s.answerShift))
@@ -210,6 +215,8 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request) {
 		if c.Kind == "checkpoint" {
 			track, unit, _ := strings.Cut(c.Lesson, "/")
 			title = s.Catalog.UnitTitle(ctx, track, unit, loc)
+		} else if c.Kind == "exam" {
+			title = s.Catalog.TrackTitle(ctx, c.Lesson, loc)
 		} else if c.Kind == "lab" {
 			if l, err := s.Catalog.Lab(ctx, c.Lesson); err == nil {
 				title = l.Spec.Title.In(loc)
@@ -307,6 +314,10 @@ func (s *Server) startAttempt(w http.ResponseWriter, r *http.Request) {
 	lesson, err := s.Catalog.RawLesson(r.Context(), r.PathValue("lesson"))
 	if err != nil {
 		s.fail(w, r, err)
+		return
+	}
+	if lesson.Spec.Bank {
+		writeError(w, http.StatusNotFound, "not found")
 		return
 	}
 	p, err := s.progress(r.Context())

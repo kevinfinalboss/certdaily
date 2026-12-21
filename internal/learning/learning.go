@@ -1,7 +1,10 @@
 // Package learning holds the rules for scoring lessons and keeping streaks.
 package learning
 
-import "time"
+import (
+	"math"
+	"time"
+)
 
 const (
 	XPPerExercise   = 10
@@ -228,3 +231,49 @@ const (
 	// CheckpointXP is paid the first time a learner passes a module.
 	CheckpointXP = 50
 )
+
+// Practice exams (simulados) of certification tracks, in the format of a
+// Microsoft fundamentals exam.
+const (
+	// ExamQuestions is how many exercises a practice exam asks, split among
+	// the modules by their weight.
+	ExamQuestions = 50
+	// ExamMinutes is the time to answer them.
+	ExamMinutes = 45
+	// ExamMaxScore is the top score; ExamPassScore passes, as on the real exam.
+	ExamMaxScore  = 1000
+	ExamPassScore = 700
+	// ExamXP is paid the first time a learner passes a practice exam of a track.
+	ExamXP = 100
+	// ExamGrace is how long after the end answers still count, for slow networks.
+	ExamGrace = 10 * time.Second
+)
+
+// ExamScore scales points earned to the exam's 0 to 1000 range.
+func ExamScore(points, maxPoints int) int {
+	if maxPoints <= 0 {
+		return 0
+	}
+	return int(math.Round(float64(points) / float64(maxPoints) * ExamMaxScore))
+}
+
+// SplitQuestions splits n questions among modules by weight, never asking a
+// module for more than it has. What a small module cannot fill goes to the
+// ones furthest below their share.
+func SplitQuestions(n int, weights, sizes []int) []int {
+	out := make([]int, len(weights))
+	for range n {
+		best := -1
+		for i := range out {
+			// The module with the most weight per question it would then have.
+			if out[i] < sizes[i] && (best < 0 || weights[i]*(out[best]+1) > weights[best]*(out[i]+1)) {
+				best = i
+			}
+		}
+		if best < 0 {
+			break
+		}
+		out[best]++
+	}
+	return out
+}

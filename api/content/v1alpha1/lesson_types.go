@@ -225,6 +225,12 @@ type LessonSpec struct {
 	// +optional
 	Concepts []string `json:"concepts,omitempty"`
 
+	// bank marks a question bank of a certification track: the lesson is not
+	// listed in the track or needed to finish a module, and its exercises are
+	// asked only in practice exams (simulados), next to those of the lessons.
+	// +optional
+	Bank bool `json:"bank,omitempty"`
+
 	// exercises in the order they are presented.
 	// +listType=map
 	// +listMapKey=id

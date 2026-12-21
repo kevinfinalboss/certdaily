@@ -164,3 +164,42 @@ func Words(cmd string) []string {
 	}
 	return words
 }
+
+// Score grades an answer in a practice exam, where each right part of an
+// answer is worth one point, as Microsoft says of its exams: each right option
+// of a multi exercise, each statement of a yesno and each item of a match.
+// Other exercises are worth one point, all or nothing. Picking more options
+// than asked earns nothing, so picking every option is never worth it.
+func Score(e *contentv1alpha1.Exercise, s Submission, locale string) (points, maxPoints int, sol Solution) {
+	correct, sol := Grade(e, s, locale)
+	switch e.Type {
+	case contentv1alpha1.ExerciseMulti:
+		if len(s.Choices) > len(e.Answers) {
+			return 0, len(e.Answers), sol
+		}
+		for _, c := range slices.Compact(slices.Sorted(slices.Values(s.Choices))) {
+			if slices.Contains(e.Answers, c) {
+				points++
+			}
+		}
+		return points, len(e.Answers), sol
+	case contentv1alpha1.ExerciseYesNo:
+		return countEqual(s.Yes, e.Truths), len(e.Truths), sol
+	case contentv1alpha1.ExerciseMatch:
+		return countEqual(s.Pairs, e.Pairs), len(e.Pairs), sol
+	}
+	if correct {
+		return 1, 1, sol
+	}
+	return 0, 1, sol
+}
+
+func countEqual[T comparable](got, want []T) int {
+	n := 0
+	for i := range min(len(got), len(want)) {
+		if got[i] == want[i] {
+			n++
+		}
+	}
+	return n
+}
